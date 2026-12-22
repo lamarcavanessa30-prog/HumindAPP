@@ -19,7 +19,11 @@ import {
   prepareMemoryStorageRequests,
   type MemoryStorageRequestResult,
 } from "./memoryStorageRequest";
-import { composePromptContext, type PromptContext, type PromptConversationMessage } from "./promptComposer";
+import {
+  composePromptContext,
+  type PromptContext,
+  type PromptConversationMessage,
+} from "./promptComposer";
 import { lookupExistingThoughts, type ThoughtLookupResult } from "./thoughtLookup";
 import type { Thought } from "./thoughts";
 
@@ -48,7 +52,9 @@ export type ConversationPipelineResult = {
   memoryPersistencePlan: MemoryPersistencePlanResult;
 };
 
-export function runConversationPipeline(input: ConversationPipelineInput): ConversationPipelineResult {
+export function runConversationPipeline(
+  input: ConversationPipelineInput,
+): ConversationPipelineResult {
   const promptContext = composePromptContext({
     currentUserMessage: input.currentUserMessage,
     recentConversation: input.recentMessages,

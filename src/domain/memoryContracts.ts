@@ -29,4 +29,3 @@ export type MemoryRecord = {
   reviewState: MemoryReviewState;
   metadata: MemoryMetadata;
 };
-

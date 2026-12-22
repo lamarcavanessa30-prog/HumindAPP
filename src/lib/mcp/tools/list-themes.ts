@@ -9,11 +9,7 @@ export default defineTool({
   inputSchema: {},
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: () => {
-    const themes = [
-      "Architettura interiore",
-      "Letture lente",
-      "Rituali che restituiscono energia",
-    ];
+    const themes = ["Architettura interiore", "Letture lente", "Rituali che restituiscono energia"];
     return {
       content: [{ type: "text", text: themes.join("\n") }],
       structuredContent: { themes },

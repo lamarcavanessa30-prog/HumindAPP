@@ -21,7 +21,9 @@ function getBrowserPreferenceStorage(): PreferenceStorage | undefined {
   return window.localStorage;
 }
 
-export function isConversationModePreference(value: string | null): value is ConversationModePreference {
+export function isConversationModePreference(
+  value: string | null,
+): value is ConversationModePreference {
   return value !== null && VALID_CONVERSATION_MODES.has(value as ConversationModePreference);
 }
 

@@ -1,7 +1,20 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 
 import { loadStoredThoughts, saveStoredThoughts } from "./thoughtStorage";
-import { THOUGHTS_STORAGE_KEY, createThought, type NewThoughtInput, type Thought } from "./thoughts";
+import {
+  THOUGHTS_STORAGE_KEY,
+  createThought,
+  type NewThoughtInput,
+  type Thought,
+} from "./thoughts";
 
 type ThoughtsContextValue = {
   thoughts: Thought[];
@@ -26,23 +39,20 @@ export function ThoughtsProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("storage", handleStorage);
   }, []);
 
-  const addThought = useCallback(
-    (input: NewThoughtInput) => {
-      if (typeof window === "undefined") return null;
+  const addThought = useCallback((input: NewThoughtInput) => {
+    if (typeof window === "undefined") return null;
 
-      const text = input.text.trim();
-      if (!text) return null;
+    const text = input.text.trim();
+    if (!text) return null;
 
-      const thought = createThought({ ...input, text });
-      setThoughts((current) => {
-        const next = [thought, ...current];
-        saveStoredThoughts(next);
-        return next;
-      });
-      return thought;
-    },
-    [],
-  );
+    const thought = createThought({ ...input, text });
+    setThoughts((current) => {
+      const next = [thought, ...current];
+      saveStoredThoughts(next);
+      return next;
+    });
+    return thought;
+  }, []);
 
   const value = useMemo(() => ({ thoughts, addThought }), [addThought, thoughts]);
 

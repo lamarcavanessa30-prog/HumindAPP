@@ -47,7 +47,9 @@ function createCandidateId(category: CognitiveCandidateCategory, index: number) 
   return `memory_candidate_${category}_${index}`;
 }
 
-export function prepareMemoryCandidates(validation: CognitiveValidationResult): MemoryCandidateResult {
+export function prepareMemoryCandidates(
+  validation: CognitiveValidationResult,
+): MemoryCandidateResult {
   const candidates: MemoryCandidate[] = [];
   const skipped: SkippedMemoryCandidate[] = [];
 

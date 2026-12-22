@@ -58,7 +58,8 @@ const DEPTHS: Depth[] = [
     dot: "bg-sky-500",
     ring: "ring-sky-500/40",
     tagline: "Riflettiamo insieme.",
-    description: "Osservazioni leggere, collegamenti semplici, domande aperte. Profondità moderata.",
+    description:
+      "Osservazioni leggere, collegamenti semplici, domande aperte. Profondità moderata.",
     guide: "Hu-Mind propone osservazioni leggere e domande aperte. Modalità predefinita.",
     reply:
       "Mm, resto un attimo qui con te su questa cosa. Posso chiederti — cosa cambierebbe, se invece di trattenerla la lasciassi semplicemente stare?",
@@ -69,7 +70,8 @@ const DEPTHS: Depth[] = [
     dot: "bg-violet-500",
     ring: "ring-violet-500/40",
     tagline: "Cerchiamo significati.",
-    description: "Più curiosità, ricerca di significati, collegamenti tra eventi, Domande Vive più frequenti.",
+    description:
+      "Più curiosità, ricerca di significati, collegamenti tra eventi, Domande Vive più frequenti.",
     guide: "Hu-Mind esplora temi ricorrenti e propone collegamenti tra esperienze diverse.",
     reply:
       "C'è qualcosa che torna, qui. Potrebbe collegarsi a un filo che hai già nominato: il bisogno di rallentare prima che le cose ti chiedano qualcosa. Vivi questi due momenti come parte della stessa domanda?",
@@ -81,7 +83,8 @@ const DEPTHS: Depth[] = [
     dot: "bg-amber-500",
     ring: "ring-amber-500/40",
     tagline: "Guardiamo i pattern.",
-    description: "Analisi di pattern longitudinali e collegamenti tra periodi diversi. Uso più intenso dei framework.",
+    description:
+      "Analisi di pattern longitudinali e collegamenti tra periodi diversi. Uso più intenso dei framework.",
     guide:
       "Hu-Mind osserva ricorrenze narrative e pattern longitudinali. Mai etichette, mai conclusioni su chi sei.",
     advanced: true,
@@ -96,9 +99,9 @@ const DEPTHS: Depth[] = [
     dot: "bg-zinc-700",
     ring: "ring-zinc-500/40",
     tagline: "Ti restituisco ciò che osservo.",
-    description: "Restituzione di pattern, contraddizioni e contrasti tra dichiarazioni e comportamenti. Nessuna interpretazione.",
-    guide:
-      "Lo Specchio osserva e restituisce. Non interpreta, non giudica, non conclude.",
+    description:
+      "Restituzione di pattern, contraddizioni e contrasti tra dichiarazioni e comportamenti. Nessuna interpretazione.",
+    guide: "Lo Specchio osserva e restituisce. Non interpreta, non giudica, non conclude.",
     advanced: true,
     warning: "Questa modalità restituisce osservazioni dirette. Può risultare confrontante.",
     reply:
@@ -128,7 +131,12 @@ function ChatPage() {
   const [acknowledgedAdvanced, setAcknowledgedAdvanced] = useState<Record<string, boolean>>({});
   const [pendingDepth, setPendingDepth] = useState<Depth | null>(null);
   const [messages, setMessages] = useState<Msg[]>([
-    { id: 1, from: "ai", text: "Ehi, bentornata. Scrivi quello che ti attraversa: lo conserverò nella tua memoria narrativa e potremo osservarne i fili nel tempo.", level: "ascolto" },
+    {
+      id: 1,
+      from: "ai",
+      text: "Ehi, bentornata. Scrivi quello che ti attraversa: lo conserverò nella tua memoria narrativa e potremo osservarne i fili nel tempo.",
+      level: "ascolto",
+    },
   ]);
   const [input, setInput] = useState("");
   const [suggestion, setSuggestion] = useState<ReturnType<typeof suggestPracticeForText>>(null);
@@ -152,7 +160,9 @@ function ChatPage() {
   }, [modeId]);
 
   const depth = DEPTHS.find((d) => d.id === depthId) ?? DEPTHS[1];
-  const latestThoughtRefs = thoughts.slice(0, 2).map((thought) => formatThoughtRef(thought.createdAt));
+  const latestThoughtRefs = thoughts
+    .slice(0, 2)
+    .map((thought) => formatThoughtRef(thought.createdAt));
 
   const requestDepth = (next: Depth) => {
     if (next.id === depth.id) {
@@ -218,7 +228,10 @@ function ChatPage() {
     setUserMsgCount(nextCount);
     // Build rolling context: last few user messages, oldest → newest.
     const recentUserTexts = [
-      ...messages.filter((mm) => mm.from === "me").slice(-3).map((mm) => mm.text),
+      ...messages
+        .filter((mm) => mm.from === "me")
+        .slice(-3)
+        .map((mm) => mm.text),
       text,
     ];
     const adaptation =
@@ -239,7 +252,13 @@ function ChatPage() {
     setTimeout(() => {
       setMessages((m) => [
         ...m,
-        { id: Date.now() + 1, from: "ai", text: current.reply, refs: current.refs ?? latestThoughtRefs, level: current.id },
+        {
+          id: Date.now() + 1,
+          from: "ai",
+          text: current.reply,
+          refs: current.refs ?? latestThoughtRefs,
+          level: current.id,
+        },
       ]);
       // Contextual practice suggestion — based on sentiment + recurring themes
       // across the last few user messages. Throttled to at most one every 4
@@ -259,7 +278,9 @@ function ChatPage() {
         <div className="max-w-3xl mx-auto space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <div className="text-[11px] uppercase tracking-widest text-muted-foreground">Conversazione</div>
+              <div className="text-[11px] uppercase tracking-widest text-muted-foreground">
+                Conversazione
+              </div>
               <h1 className="font-display text-2xl mt-1">Conversazione riflessiva</h1>
             </div>
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -294,7 +315,11 @@ function ChatPage() {
                 ].join(" ")}
               >
                 <Sparkles className="size-3.5" />
-                <span className={modeId === DEFAULT_CONVERSATION_MODE ? "text-foreground font-medium" : ""}>
+                <span
+                  className={
+                    modeId === DEFAULT_CONVERSATION_MODE ? "text-foreground font-medium" : ""
+                  }
+                >
                   {AUTO_MODE.label}
                 </span>
               </button>
@@ -319,7 +344,8 @@ function ChatPage() {
               })}
             </div>
             <p className="mt-2 text-xs text-muted-foreground italic">
-              Hu-Mind osserva il modo in cui scrivi e adatta naturalmente profondità, ritmo e stile della conversazione. Puoi sempre scegliere manualmente una modalità.
+              Hu-Mind osserva il modo in cui scrivi e adatta naturalmente profondità, ritmo e stile
+              della conversazione. Puoi sempre scegliere manualmente una modalità.
             </p>
             <p className="mt-1 text-xs text-muted-foreground">{depth.guide}</p>
           </div>
@@ -373,7 +399,10 @@ function ChatPage() {
                     {m.refs && (
                       <div className="mt-3 flex flex-wrap gap-2">
                         {m.refs.map((r) => (
-                          <span key={r} className="inline-flex items-center gap-1.5 text-xs px-3 py-1 rounded-full bg-secondary text-secondary-foreground border border-border/60">
+                          <span
+                            key={r}
+                            className="inline-flex items-center gap-1.5 text-xs px-3 py-1 rounded-full bg-secondary text-secondary-foreground border border-border/60"
+                          >
                             <BookMarked className="size-3" /> {r}
                           </span>
                         ))}
@@ -395,10 +424,12 @@ function ChatPage() {
               <Wind className="size-4 text-primary" />
             </div>
             <div className="flex-1 min-w-0">
-              <div className="text-[10px] uppercase tracking-widest text-muted-foreground">Suggerimento gentile</div>
+              <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
+                Suggerimento gentile
+              </div>
               <p className="mt-1 text-sm leading-relaxed">
-                Potrebbe esserti utile una breve pausa guidata di {suggestion.minutes} minuti prima di continuare:{" "}
-                <span className="font-medium">{suggestion.title}</span>.
+                Potrebbe esserti utile una breve pausa guidata di {suggestion.minutes} minuti prima
+                di continuare: <span className="font-medium">{suggestion.title}</span>.
               </p>
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <Link
@@ -444,7 +475,12 @@ function ChatPage() {
           <textarea
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                send();
+              }
+            }}
             rows={1}
             placeholder={
               modeId === DEFAULT_CONVERSATION_MODE
@@ -453,12 +489,16 @@ function ChatPage() {
             }
             className="flex-1 resize-none bg-transparent outline-none py-2.5 px-2 leading-relaxed max-h-40"
           />
-          <button onClick={send} className="size-10 grid place-items-center rounded-xl bg-primary text-primary-foreground hover:opacity-90 transition shadow-soft">
+          <button
+            onClick={send}
+            className="size-10 grid place-items-center rounded-xl bg-primary text-primary-foreground hover:opacity-90 transition shadow-soft"
+          >
             <Send className="size-4" />
           </button>
         </div>
         <div className="max-w-3xl mx-auto mt-3 text-[11px] text-muted-foreground text-center">
-          Nessuna fretta. Scrivi come parleresti. · Hu-Mind offre memoria narrativa, non giudizi sulla persona.
+          Nessuna fretta. Scrivi come parleresti. · Hu-Mind offre memoria narrativa, non giudizi
+          sulla persona.
         </div>
       </div>
 
@@ -467,7 +507,9 @@ function ChatPage() {
         <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/20 backdrop-blur-sm p-6">
           <div className="max-w-md w-full rounded-2xl bg-card border border-border shadow-soft p-6">
             <div className="flex items-start gap-3">
-              <div className={`size-9 shrink-0 rounded-full grid place-items-center ${pendingDepth.dot}/20`}>
+              <div
+                className={`size-9 shrink-0 rounded-full grid place-items-center ${pendingDepth.dot}/20`}
+              >
                 <AlertTriangle className="size-4 text-foreground" />
               </div>
               <div className="flex-1">
@@ -475,8 +517,12 @@ function ChatPage() {
                   <span className={`size-2 rounded-full ${pendingDepth.dot}`} />
                   <h2 className="font-display text-lg">Modalità {pendingDepth.label}</h2>
                 </div>
-                <p className="mt-2 text-sm text-foreground/80 leading-relaxed">{pendingDepth.warning}</p>
-                <p className="mt-2 text-xs text-muted-foreground leading-relaxed">{pendingDepth.guide}</p>
+                <p className="mt-2 text-sm text-foreground/80 leading-relaxed">
+                  {pendingDepth.warning}
+                </p>
+                <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
+                  {pendingDepth.guide}
+                </p>
               </div>
               <button
                 onClick={() => setPendingDepth(null)}

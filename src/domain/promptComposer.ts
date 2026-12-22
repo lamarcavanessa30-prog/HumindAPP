@@ -32,4 +32,3 @@ export function composePromptContext(params: {
     userProfile: null,
   };
 }
-

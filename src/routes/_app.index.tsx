@@ -7,9 +7,15 @@ export const Route = createFileRoute("/_app/")({
   head: () => ({
     meta: [
       { title: "HuMind — Uno spazio che impara a conoscerti" },
-      { name: "description", content: "Uno spazio privato per conservare il filo dei pensieri e ritrovarlo nel tempo." },
+      {
+        name: "description",
+        content: "Uno spazio privato per conservare il filo dei pensieri e ritrovarlo nel tempo.",
+      },
       { property: "og:title", content: "HuMind — Uno spazio che impara a conoscerti" },
-      { property: "og:description", content: "Pensieri, memoria e continuità, senza decidere al posto tuo." },
+      {
+        property: "og:description",
+        content: "Pensieri, memoria e continuità, senza decidere al posto tuo.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -97,9 +103,13 @@ function HomePage() {
                 Cosa ti restituisce energia quando il riposo non basta?
               </h2>
               <p className="mt-7 max-w-xl text-sm leading-7 text-muted-foreground">
-                È comparsa più di una volta, tra il desiderio di rallentare e la fatica di sentirti davvero ferma.
+                È comparsa più di una volta, tra il desiderio di rallentare e la fatica di sentirti
+                davvero ferma.
               </p>
-              <Link to="/chat" className="mt-8 inline-flex items-center gap-3 text-sm font-medium text-primary hover:opacity-70">
+              <Link
+                to="/chat"
+                className="mt-8 inline-flex items-center gap-3 text-sm font-medium text-primary hover:opacity-70"
+              >
                 Riprendila da qui <ArrowRight className="size-4" />
               </Link>
             </article>
@@ -108,9 +118,13 @@ function HomePage() {
               <article className="editorial-note">
                 <p className="editorial-kicker">L’ultimo ritorno</p>
                 <p className="mt-4 font-display text-2xl leading-snug text-foreground/85">
-                  {latestThought?.text ?? "Hai lasciato spazio a una domanda senza cercare subito una risposta."}
+                  {latestThought?.text ??
+                    "Hai lasciato spazio a una domanda senza cercare subito una risposta."}
                 </p>
-                <Link to="/diario" className="mt-5 inline-flex text-xs font-medium text-muted-foreground hover:text-primary">
+                <Link
+                  to="/diario"
+                  className="mt-5 inline-flex text-xs font-medium text-muted-foreground hover:text-primary"
+                >
                   Ritrova il filo nel Diario
                 </Link>
               </article>
@@ -118,9 +132,13 @@ function HomePage() {
               <article className="editorial-note">
                 <p className="editorial-kicker">Qualcosa torna</p>
                 <p className="mt-4 text-base leading-7 text-foreground/80">
-                  Il bisogno di proteggere il tuo tempo, prima che diventi soltanto tempo da recuperare.
+                  Il bisogno di proteggere il tuo tempo, prima che diventi soltanto tempo da
+                  recuperare.
                 </p>
-                <Link to="/insight" className="mt-5 inline-flex text-xs font-medium text-muted-foreground hover:text-primary">
+                <Link
+                  to="/insight"
+                  className="mt-5 inline-flex text-xs font-medium text-muted-foreground hover:text-primary"
+                >
                   Guarda cosa sta prendendo forma
                 </Link>
               </article>
@@ -134,18 +152,26 @@ function HomePage() {
 
 function IntroScreen({ leaving, onEnter }: { leaving: boolean; onEnter: () => void }) {
   return (
-    <div className={`intro-night fixed inset-0 z-[100] overflow-y-auto text-intro-foreground ${leaving ? "intro-leaving" : ""}`}>
+    <div
+      className={`intro-night fixed inset-0 z-[100] overflow-y-auto text-intro-foreground ${leaving ? "intro-leaving" : ""}`}
+    >
       <div className="intro-stars" aria-hidden="true" />
       <header className="relative z-10 mx-auto flex max-w-[1180px] items-center justify-between px-6 py-7 md:px-12">
         <span className="font-display text-2xl">HuMind</span>
-        <span className="text-[10px] uppercase tracking-[0.18em] text-intro-muted">Demo concept</span>
+        <span className="text-[10px] uppercase tracking-[0.18em] text-intro-muted">
+          Demo concept
+        </span>
       </header>
 
       <main className="relative z-10 mx-auto max-w-[1180px] px-6 pb-20 md:px-12">
         <section className="grid min-h-[76vh] content-center gap-12 py-16 md:grid-cols-[minmax(0,1fr)_16rem] md:gap-20">
           <div>
-            <p className="text-xs uppercase tracking-[0.2em] text-intro-accent">Memoria · continuità · comprensione</p>
-            <h1 className="mt-7 font-display text-[clamp(5rem,12vw,10rem)] leading-[0.82]">HuMind</h1>
+            <p className="text-xs uppercase tracking-[0.2em] text-intro-accent">
+              Memoria · continuità · comprensione
+            </p>
+            <h1 className="mt-7 font-display text-[clamp(5rem,12vw,10rem)] leading-[0.82]">
+              HuMind
+            </h1>
             <p className="mt-9 max-w-2xl font-display text-3xl leading-tight text-intro-soft md:text-5xl">
               Uno spazio che impara a conoscerti nel tempo.
             </p>
@@ -157,21 +183,30 @@ function IntroScreen({ leaving, onEnter }: { leaving: boolean; onEnter: () => vo
           </div>
         </section>
 
-        <div className="intro-thread" aria-hidden="true"><span /></div>
+        <div className="intro-thread" aria-hidden="true">
+          <span />
+        </div>
 
         <section className="intro-section grid gap-12 py-24 md:grid-cols-[14rem_minmax(0,1fr)]">
           <p className="intro-number">01 — Si adatta</p>
           <div>
-            <h2 className="intro-heading">La conversazione non deve avere sempre la stessa profondità.</h2>
-            <p className="intro-copy">HuMind può cambiare ritmo, tono e tipo di domanda. Sei tu a scegliere fin dove andare.</p>
+            <h2 className="intro-heading">
+              La conversazione non deve avere sempre la stessa profondità.
+            </h2>
+            <p className="intro-copy">
+              HuMind può cambiare ritmo, tono e tipo di domanda. Sei tu a scegliere fin dove andare.
+            </p>
             <div className="mt-10 flex flex-wrap items-center gap-x-3 gap-y-4">
               {modes.map((mode, index) => (
                 <span key={mode} className="flex items-center gap-3 text-xs text-intro-soft">
-                  {mode}{index < modes.length - 1 && <ArrowRight className="size-3 text-intro-accent" />}
+                  {mode}
+                  {index < modes.length - 1 && <ArrowRight className="size-3 text-intro-accent" />}
                 </span>
               ))}
             </div>
-            <p className="mt-5 text-xs text-intro-muted">Modalità Automatica disponibile, sempre modificabile.</p>
+            <p className="mt-5 text-xs text-intro-muted">
+              Modalità Automatica disponibile, sempre modificabile.
+            </p>
           </div>
         </section>
 
@@ -182,7 +217,10 @@ function IntroScreen({ leaving, onEnter }: { leaving: boolean; onEnter: () => vo
             <blockquote className="mt-9 max-w-3xl font-display text-3xl leading-snug text-intro-soft md:text-5xl">
               “Quando arriva il momento di raccontarle, spesso una parte è già andata persa.”
             </blockquote>
-            <p className="intro-copy">Con il tuo consenso, HuMind conserva pensieri, conversazioni e temi che ritornano. Non per sorvegliarti: per aiutarti a non perderne il filo.</p>
+            <p className="intro-copy">
+              Con il tuo consenso, HuMind conserva pensieri, conversazioni e temi che ritornano. Non
+              per sorvegliarti: per aiutarti a non perderne il filo.
+            </p>
           </div>
         </section>
 
@@ -190,9 +228,16 @@ function IntroScreen({ leaving, onEnter }: { leaving: boolean; onEnter: () => vo
           <p className="intro-number">03 — Le fondamenta</p>
           <div>
             <h2 className="intro-heading">Non parte dal nulla.</h2>
-            <p className="intro-copy">Usa principi e strumenti come lenti per organizzare riflessioni, domande e restituzioni. Non finge di svolgere psicoterapia.</p>
+            <p className="intro-copy">
+              Usa principi e strumenti come lenti per organizzare riflessioni, domande e
+              restituzioni. Non finge di svolgere psicoterapia.
+            </p>
             <div className="mt-10 grid grid-cols-2 gap-x-8 gap-y-4 border-t border-intro-line pt-8 md:grid-cols-3">
-              {frameworks.map((framework) => <span key={framework} className="text-sm text-intro-soft">{framework}</span>)}
+              {frameworks.map((framework) => (
+                <span key={framework} className="text-sm text-intro-soft">
+                  {framework}
+                </span>
+              ))}
             </div>
           </div>
         </section>
@@ -200,11 +245,24 @@ function IntroScreen({ leaving, onEnter }: { leaving: boolean; onEnter: () => vo
         <section className="intro-section grid gap-12 py-24 md:grid-cols-[14rem_minmax(0,1fr)]">
           <p className="intro-number">04 — Il ponte</p>
           <div>
-            <h2 className="intro-heading">Non al posto della terapia. Tra un incontro e l’altro.</h2>
-            <p className="intro-copy">Può aiutarti a ricordare eventi, conservare domande, osservare ciò che torna e preparare ciò che vuoi portare in seduta.</p>
+            <h2 className="intro-heading">
+              Non al posto della terapia. Tra un incontro e l’altro.
+            </h2>
+            <p className="intro-copy">
+              Può aiutarti a ricordare eventi, conservare domande, osservare ciò che torna e
+              preparare ciò che vuoi portare in seduta.
+            </p>
             <ul className="mt-9 grid gap-4 sm:grid-cols-2">
-              {["Ricordare eventi e pensieri", "Conservare domande aperte", "Preparare una sintesi personale", "Condividere una sintesi solo se lo scegli"].map((item) => (
-                <li key={item} className="flex items-start gap-3 text-sm text-intro-soft"><Check className="mt-0.5 size-4 shrink-0 text-intro-accent" />{item}</li>
+              {[
+                "Ricordare eventi e pensieri",
+                "Conservare domande aperte",
+                "Preparare una sintesi personale",
+                "Condividere una sintesi solo se lo scegli",
+              ].map((item) => (
+                <li key={item} className="flex items-start gap-3 text-sm text-intro-soft">
+                  <Check className="mt-0.5 size-4 shrink-0 text-intro-accent" />
+                  {item}
+                </li>
               ))}
             </ul>
           </div>
@@ -215,18 +273,37 @@ function IntroScreen({ leaving, onEnter }: { leaving: boolean; onEnter: () => vo
           <div>
             <h2 className="intro-heading">Il controllo resta tuo.</h2>
             <div className="mt-9 grid gap-x-10 gap-y-5 sm:grid-cols-2">
-              {["Non diagnostica e non prescrive", "Non sostituisce professionisti o servizi sanitari", "Puoi correggere o rifiutare ogni restituzione", "La memoria resta sotto il tuo controllo", "Nulla viene condiviso senza una tua scelta", "Rischio, privacy e consenso richiedono limiti specifici"].map((item) => (
-                <p key={item} className="border-t border-intro-line pt-4 text-sm leading-6 text-intro-soft">{item}</p>
+              {[
+                "Non diagnostica e non prescrive",
+                "Non sostituisce professionisti o servizi sanitari",
+                "Puoi correggere o rifiutare ogni restituzione",
+                "La memoria resta sotto il tuo controllo",
+                "Nulla viene condiviso senza una tua scelta",
+                "Rischio, privacy e consenso richiedono limiti specifici",
+              ].map((item) => (
+                <p
+                  key={item}
+                  className="border-t border-intro-line pt-4 text-sm leading-6 text-intro-soft"
+                >
+                  {item}
+                </p>
               ))}
             </div>
-            <p className="mt-12 max-w-2xl text-xs leading-6 text-intro-muted">Questa è una demo/concept. Un prodotto reale richiederebbe revisione clinica, safety, privacy e legale.</p>
+            <p className="mt-12 max-w-2xl text-xs leading-6 text-intro-muted">
+              Questa è una demo/concept. Un prodotto reale richiederebbe revisione clinica, safety,
+              privacy e legale.
+            </p>
           </div>
         </section>
 
         <section className="flex min-h-[55vh] flex-col items-center justify-center py-24 text-center">
           <p className="font-display text-4xl text-intro-soft md:text-6xl">Il tuo spazio è qui.</p>
-          <button onClick={onEnter} className="intro-enter group mt-10 inline-flex items-center gap-6 rounded-full px-7 py-4 text-sm font-medium">
-            Entra in HuMind <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
+          <button
+            onClick={onEnter}
+            className="intro-enter group mt-10 inline-flex items-center gap-6 rounded-full px-7 py-4 text-sm font-medium"
+          >
+            Entra in HuMind{" "}
+            <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
           </button>
           <ChevronDown className="mt-12 size-4 animate-threshold text-intro-muted" />
         </section>

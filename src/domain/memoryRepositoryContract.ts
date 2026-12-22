@@ -1,15 +1,8 @@
-import type {
-  MemoryStorageRequest,
-  MemoryStorageRequestOperation,
-} from "./memoryStorageRequest";
+import type { MemoryStorageRequest, MemoryStorageRequestOperation } from "./memoryStorageRequest";
 
 export type MemoryRepositoryOperation = "save_memory_record";
 
-export type MemoryRepositorySaveStatus =
-  | "saved"
-  | "noop"
-  | "skipped"
-  | "failed";
+export type MemoryRepositorySaveStatus = "saved" | "noop" | "skipped" | "failed";
 
 export type MemoryRepositorySaveErrorReason =
   | "unsupported_operation"

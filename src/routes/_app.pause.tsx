@@ -247,17 +247,30 @@ function PausePage() {
     );
   }, [filter, query]);
 
-  if (active) return <PracticeReader practice={active} onBack={() => setActive(null)} onFav={toggleFav} onUseful={markUseful} isFav={favs.includes(active.id)} isUseful={useful.includes(active.id)} />;
+  if (active)
+    return (
+      <PracticeReader
+        practice={active}
+        onBack={() => setActive(null)}
+        onFav={toggleFav}
+        onUseful={markUseful}
+        isFav={favs.includes(active.id)}
+        isUseful={useful.includes(active.id)}
+      />
+    );
 
   return (
     <div className="min-h-screen px-6 md:px-12 py-10 pb-24">
       <div className="max-w-5xl mx-auto">
         <div className="mb-8">
-          <div className="text-[11px] uppercase tracking-widest text-muted-foreground">Strumenti di pausa</div>
+          <div className="text-[11px] uppercase tracking-widest text-muted-foreground">
+            Strumenti di pausa
+          </div>
           <h1 className="font-display text-4xl mt-1">Pause Guidate</h1>
           <p className="mt-3 text-muted-foreground max-w-2xl leading-relaxed">
-            Brevi pratiche contestuali per accompagnare un momento, non per riempirlo. Non sono meditazioni:
-            sono soste pensate per sostenere la riflessione, la regolazione e il ritorno a sé.
+            Brevi pratiche contestuali per accompagnare un momento, non per riempirlo. Non sono
+            meditazioni: sono soste pensate per sostenere la riflessione, la regolazione e il
+            ritorno a sé.
           </p>
         </div>
 
@@ -306,7 +319,9 @@ function PausePage() {
               className="text-left rounded-2xl border border-border/60 bg-card p-5 hover:shadow-soft hover:-translate-y-0.5 transition"
             >
               <div className="flex items-start justify-between gap-2">
-                <span className="text-[10px] uppercase tracking-widest text-muted-foreground">{p.category}</span>
+                <span className="text-[10px] uppercase tracking-widest text-muted-foreground">
+                  {p.category}
+                </span>
                 <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
                   <Clock className="size-3" /> {p.minutes} min
                 </span>
@@ -372,11 +387,16 @@ function PracticeReader({
   return (
     <div className="min-h-screen px-6 md:px-12 py-10 pb-24">
       <div className="max-w-2xl mx-auto">
-        <button onClick={onBack} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-6">
+        <button
+          onClick={onBack}
+          className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-6"
+        >
           <ChevronLeft className="size-4" /> Tutte le pause
         </button>
 
-        <div className="text-[11px] uppercase tracking-widest text-muted-foreground">{practice.category}</div>
+        <div className="text-[11px] uppercase tracking-widest text-muted-foreground">
+          {practice.category}
+        </div>
         <h1 className="font-display text-3xl md:text-4xl mt-1">{practice.title}</h1>
         <div className="mt-2 inline-flex items-center gap-1.5 text-xs text-muted-foreground">
           <Clock className="size-3.5" /> {practice.minutes} minuti
@@ -384,7 +404,9 @@ function PracticeReader({
         <p className="mt-4 text-muted-foreground leading-relaxed">{practice.short}</p>
 
         <div className="mt-8 rounded-2xl border border-border/60 bg-card p-6 md:p-8">
-          <div className="text-[11px] uppercase tracking-widest text-muted-foreground mb-3">Testo guidato</div>
+          <div className="text-[11px] uppercase tracking-widest text-muted-foreground mb-3">
+            Testo guidato
+          </div>
           <ol className="space-y-4">
             {practice.script.map((line, i) => {
               const isActive = running && i === step;
@@ -393,7 +415,11 @@ function PracticeReader({
                 <li
                   key={i}
                   className={`flex gap-3 leading-relaxed transition ${
-                    isActive ? "text-foreground" : done ? "text-muted-foreground/60 line-through" : "text-foreground/80"
+                    isActive
+                      ? "text-foreground"
+                      : done
+                        ? "text-muted-foreground/60 line-through"
+                        : "text-foreground/80"
                   }`}
                 >
                   <span
@@ -432,7 +458,9 @@ function PracticeReader({
           <button
             onClick={() => onFav(practice.id)}
             className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border text-sm transition ${
-              isFav ? "border-rose-300 text-rose-500 bg-rose-50" : "border-border/60 text-muted-foreground hover:text-foreground hover:bg-muted/60"
+              isFav
+                ? "border-rose-300 text-rose-500 bg-rose-50"
+                : "border-border/60 text-muted-foreground hover:text-foreground hover:bg-muted/60"
             }`}
           >
             <Heart className={`size-4 ${isFav ? "fill-current" : ""}`} />
@@ -441,7 +469,9 @@ function PracticeReader({
           <button
             onClick={() => onUseful(practice.id)}
             className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border text-sm transition ${
-              isUseful ? "border-emerald-300 text-emerald-600 bg-emerald-50" : "border-border/60 text-muted-foreground hover:text-foreground hover:bg-muted/60"
+              isUseful
+                ? "border-emerald-300 text-emerald-600 bg-emerald-50"
+                : "border-border/60 text-muted-foreground hover:text-foreground hover:bg-muted/60"
             }`}
           >
             <ThumbsUp className="size-4" />
@@ -450,7 +480,8 @@ function PracticeReader({
         </div>
 
         <p className="mt-10 text-[11px] text-muted-foreground text-center leading-relaxed">
-          Hu-Mind non offre meditazione né cure. Le pause guidate sono strumenti contestuali di supporto alla riflessione.
+          Hu-Mind non offre meditazione né cure. Le pause guidate sono strumenti contestuali di
+          supporto alla riflessione.
         </p>
       </div>
     </div>
@@ -464,25 +495,103 @@ function PracticeReader({
 
 // Extra synonyms used to widen recall without losing precision.
 const THEME_SYNONYMS: Record<string, string[]> = {
-  "reg-1": ["arrabbiata", "arrabbiato", "furiosa", "furioso", "giù", "triste", "piango", "esplodere", "nervi"],
-  "auto-1": ["mi odio", "che stupida", "stupido", "incapace", "fallita", "fallito", "in colpa", "non valgo"],
-  "conf-1": ["invadente", "non riesco a dire no", "mi sento usata", "mi sento usato", "richieste continue", "spazio mio"],
-  "ans-1": ["ansiosa", "ansioso", "in ansia", "cuore a mille", "respiro corto", "attacco di panico", "preoccupata", "preoccupato"],
+  "reg-1": [
+    "arrabbiata",
+    "arrabbiato",
+    "furiosa",
+    "furioso",
+    "giù",
+    "triste",
+    "piango",
+    "esplodere",
+    "nervi",
+  ],
+  "auto-1": [
+    "mi odio",
+    "che stupida",
+    "stupido",
+    "incapace",
+    "fallita",
+    "fallito",
+    "in colpa",
+    "non valgo",
+  ],
+  "conf-1": [
+    "invadente",
+    "non riesco a dire no",
+    "mi sento usata",
+    "mi sento usato",
+    "richieste continue",
+    "spazio mio",
+  ],
+  "ans-1": [
+    "ansiosa",
+    "ansioso",
+    "in ansia",
+    "cuore a mille",
+    "respiro corto",
+    "attacco di panico",
+    "preoccupata",
+    "preoccupato",
+  ],
   "son-1": ["non dormo", "non riesco a dormire", "sveglia di notte", "rimugino la sera", "a letto"],
-  "sov-1": ["non ce la faccio", "esausta", "esausto", "scoppio", "troppe cose", "tutto insieme", "non respiro"],
-  "adhd-1": ["mi distraggo", "salto da una cosa all'altra", "non mi concentro", "perdo il filo", "mille tab"],
+  "sov-1": [
+    "non ce la faccio",
+    "esausta",
+    "esausto",
+    "scoppio",
+    "troppe cose",
+    "tutto insieme",
+    "non respiro",
+  ],
+  "adhd-1": [
+    "mi distraggo",
+    "salto da una cosa all'altra",
+    "non mi concentro",
+    "perdo il filo",
+    "mille tab",
+  ],
   "rel-1": ["abbiamo litigato", "ci siamo feriti", "non ci capiamo", "tensione con", "discussione"],
   "lut-1": ["mi manca", "se ne è andato", "se ne è andata", "non c'è più", "anniversario"],
-  "gro-1": ["estraniata", "estraniato", "non sento il corpo", "tutto irreale", "annebbiata", "annebbiato"],
+  "gro-1": [
+    "estraniata",
+    "estraniato",
+    "non sento il corpo",
+    "tutto irreale",
+    "annebbiata",
+    "annebbiato",
+  ],
 };
 
 // Sentiment / intensity cues — boost when present, dampen when clearly positive.
 const INTENSITY_CUES = [
-  "tantissimo", "troppo", "troppa", "moltissimo", "davvero", "non ce la faccio",
-  "sto male", "esausta", "esausto", "esplodere", "sopraffatta", "sopraffatto", "schiacciata", "schiacciato",
+  "tantissimo",
+  "troppo",
+  "troppa",
+  "moltissimo",
+  "davvero",
+  "non ce la faccio",
+  "sto male",
+  "esausta",
+  "esausto",
+  "esplodere",
+  "sopraffatta",
+  "sopraffatto",
+  "schiacciata",
+  "schiacciato",
 ];
 const HELP_CUES = ["aiuto", "non so cosa fare", "consiglio", "come faccio", "non riesco"];
-const POSITIVE_CUES = ["va bene", "sto meglio", "sereno", "serena", "tranquilla", "tranquillo", "calmo", "calma", "grazie"];
+const POSITIVE_CUES = [
+  "va bene",
+  "sto meglio",
+  "sereno",
+  "serena",
+  "tranquilla",
+  "tranquillo",
+  "calmo",
+  "calma",
+  "grazie",
+];
 const NEGATIONS = ["non ", "non sono ", "non mi ", "non ho ", "niente ", "nessun"];
 
 function scorePractice(p: Practice, text: string): number {
@@ -518,9 +627,7 @@ export type PracticeSuggestion = Practice & { _confidence: number };
 // ordered oldest→newest. Newer messages weigh more. Returns null when the
 // strongest match falls below a small confidence threshold so suggestions stay
 // contextual rather than reflexive.
-export function suggestPracticeForText(
-  input: string | string[],
-): PracticeSuggestion | null {
+export function suggestPracticeForText(input: string | string[]): PracticeSuggestion | null {
   const recent = Array.isArray(input) ? input.slice(-4) : [input];
   if (recent.length === 0) return null;
 

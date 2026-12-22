@@ -88,4 +88,3 @@ export function extractCognitiveCandidates(context: PromptContext): CognitiveExt
 
   return result;
 }
-

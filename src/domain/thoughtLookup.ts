@@ -44,4 +44,3 @@ export function lookupExistingThoughts(params: {
 
   return { matchedCandidates, unmatchedCandidates };
 }
-

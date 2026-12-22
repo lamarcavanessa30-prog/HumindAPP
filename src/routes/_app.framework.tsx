@@ -45,7 +45,11 @@ type Pattern = {
   confidence: Confidence;
   evidenceCount: number;
   updatedAt: string;
-  sources: { type: "chat" | "journal" | "questionnaire" | "behavior"; label: string; date: string }[];
+  sources: {
+    type: "chat" | "journal" | "questionnaire" | "behavior";
+    label: string;
+    date: string;
+  }[];
 };
 
 type Domain = {
@@ -110,7 +114,8 @@ const DOMAINS: Domain[] = [
       {
         id: "cbt-pers",
         name: "Personalizzazione",
-        description: "Attribuire a sé la responsabilità di eventi indipendenti dalla propria volontà.",
+        description:
+          "Attribuire a sé la responsabilità di eventi indipendenti dalla propria volontà.",
         frequency: 33,
         examples: ["“Se Marco è di malumore, dipende da qualcosa che ho detto io.”"],
         trend: "down",
@@ -118,9 +123,7 @@ const DOMAINS: Domain[] = [
         confidence: "moderate",
         evidenceCount: 11,
         updatedAt: "1 settimana fa",
-        sources: [
-          { type: "chat", label: "Conversazione del 28 maggio", date: "28 mag" },
-        ],
+        sources: [{ type: "chat", label: "Conversazione del 28 maggio", date: "28 mag" }],
       },
       {
         id: "cbt-emo",
@@ -232,9 +235,7 @@ const DOMAINS: Domain[] = [
         confidence: "moderate",
         evidenceCount: 9,
         updatedAt: "6 giorni fa",
-        sources: [
-          { type: "journal", label: "Voce di diario · «Quel no»", date: "7 giu" },
-        ],
+        sources: [{ type: "journal", label: "Voce di diario · «Quel no»", date: "7 giu" }],
       },
       {
         id: "dbt-mind",
@@ -248,7 +249,11 @@ const DOMAINS: Domain[] = [
         evidenceCount: 19,
         updatedAt: "3 giorni fa",
         sources: [
-          { type: "behavior", label: "Cattura pensieri · 14 occorrenze", date: "ultime 2 settimane" },
+          {
+            type: "behavior",
+            label: "Cattura pensieri · 14 occorrenze",
+            date: "ultime 2 settimane",
+          },
         ],
       },
     ],
@@ -273,9 +278,7 @@ const DOMAINS: Domain[] = [
         confidence: "high",
         evidenceCount: 18,
         updatedAt: "4 giorni fa",
-        sources: [
-          { type: "questionnaire", label: "Esercizio sui valori · 2 giu", date: "2 giu" },
-        ],
+        sources: [{ type: "questionnaire", label: "Esercizio sui valori · 2 giu", date: "2 giu" }],
       },
       {
         id: "act-flex",
@@ -301,9 +304,7 @@ const DOMAINS: Domain[] = [
         confidence: "moderate",
         evidenceCount: 11,
         updatedAt: "1 settimana fa",
-        sources: [
-          { type: "journal", label: "Diario · «La telefonata rimandata»", date: "30 mag" },
-        ],
+        sources: [{ type: "journal", label: "Diario · «La telefonata rimandata»", date: "30 mag" }],
       },
       {
         id: "act-fus",
@@ -329,9 +330,7 @@ const DOMAINS: Domain[] = [
         confidence: "high",
         evidenceCount: 22,
         updatedAt: "Ieri",
-        sources: [
-          { type: "behavior", label: "Abitudini registrate", date: "ultime 2 settimane" },
-        ],
+        sources: [{ type: "behavior", label: "Abitudini registrate", date: "ultime 2 settimane" }],
       },
     ],
   },
@@ -407,7 +406,9 @@ const DOMAINS: Domain[] = [
         confidence: "moderate",
         evidenceCount: 9,
         updatedAt: "1 settimana fa",
-        sources: [{ type: "journal", label: "Diario · riflessioni sul tempo", date: "ultimo mese" }],
+        sources: [
+          { type: "journal", label: "Diario · riflessioni sul tempo", date: "ultimo mese" },
+        ],
       },
       {
         id: "adhd-emo",
@@ -608,7 +609,9 @@ const DOMAINS: Domain[] = [
         confidence: "high",
         evidenceCount: 28,
         updatedAt: "Ieri",
-        sources: [{ type: "journal", label: "Pattern ricorrenti nel diario", date: "ultime 6 settimane" }],
+        sources: [
+          { type: "journal", label: "Pattern ricorrenti nel diario", date: "ultime 6 settimane" },
+        ],
       },
       {
         id: "s-cur",
@@ -710,13 +713,24 @@ const DOMAINS: Domain[] = [
 
 // ——— UI helpers ———
 
-const CONFIDENCE_META: Record<Confidence, { label: string; dot: string; bar: string; pct: number }> = {
-  low: { label: "Demo bassa", dot: "bg-muted-foreground/50", bar: "bg-muted-foreground/40", pct: 33 },
+const CONFIDENCE_META: Record<
+  Confidence,
+  { label: string; dot: string; bar: string; pct: number }
+> = {
+  low: {
+    label: "Demo bassa",
+    dot: "bg-muted-foreground/50",
+    bar: "bg-muted-foreground/40",
+    pct: 33,
+  },
   moderate: { label: "Demo media", dot: "bg-dust", bar: "bg-dust", pct: 66 },
   high: { label: "Demo alta", dot: "bg-primary", bar: "bg-primary", pct: 100 },
 };
 
-const SOURCE_META: Record<Pattern["sources"][number]["type"], { label: string; icon: typeof MessageCircle }> = {
+const SOURCE_META: Record<
+  Pattern["sources"][number]["type"],
+  { label: string; icon: typeof MessageCircle }
+> = {
   chat: { label: "Conversazione", icon: MessageCircle },
   journal: { label: "Diario", icon: BookOpen },
   questionnaire: { label: "Questionario", icon: ClipboardList },
@@ -772,8 +786,8 @@ function FrameworkPage() {
           Le cornici scientifiche dietro le tue connessioni.
         </h1>
         <p className="text-foreground/70 max-w-2xl leading-relaxed">
-          Hu-Mind organizza le osservazioni come lenti di lettura per la riflessione personale.
-          Ogni pattern è un'ipotesi narrativa, mai un'etichetta.
+          Hu-Mind organizza le osservazioni come lenti di lettura per la riflessione personale. Ogni
+          pattern è un'ipotesi narrativa, mai un'etichetta.
         </p>
         <p className="mt-3 text-xs text-muted-foreground">
           Dati demo: frequenze, esempi e date in questa pagina sono contenuti illustrativi.
@@ -783,8 +797,8 @@ function FrameworkPage() {
         <div className="mt-6 flex items-start gap-3 rounded-2xl border border-border/60 bg-secondary/40 px-4 py-3">
           <Info className="size-4 text-primary shrink-0 mt-0.5" />
           <p className="text-xs md:text-sm text-foreground/70 leading-relaxed">
-            Nessuna osservazione è una conclusione su chi sei.
-            Tutto ciò che vedi è materiale per consapevolezza, memoria narrativa e pensiero riflessivo.
+            Nessuna osservazione è una conclusione su chi sei. Tutto ciò che vedi è materiale per
+            consapevolezza, memoria narrativa e pensiero riflessivo.
           </p>
         </div>
       </header>
@@ -809,7 +823,9 @@ function FrameworkPage() {
             >
               <I className="size-4" />
               <span className="font-medium">{d.acronym}</span>
-              <span className={`text-xs ${isActive ? "text-primary-foreground/80" : "text-muted-foreground"}`}>
+              <span
+                className={`text-xs ${isActive ? "text-primary-foreground/80" : "text-muted-foreground"}`}
+              >
                 · {d.label.split(" ").slice(0, 2).join(" ")}
               </span>
             </button>
@@ -818,7 +834,9 @@ function FrameworkPage() {
       </div>
 
       {/* Domain header */}
-      <section className={`rounded-3xl bg-gradient-to-br ${current.accent} border border-border/60 p-6 md:p-8 mb-8`}>
+      <section
+        className={`rounded-3xl bg-gradient-to-br ${current.accent} border border-border/60 p-6 md:p-8 mb-8`}
+      >
         <div className="flex items-start gap-4">
           <div className="size-12 rounded-2xl bg-card grid place-items-center shadow-soft shrink-0">
             <Icon className="size-5 text-primary" />
@@ -827,7 +845,9 @@ function FrameworkPage() {
             <div className="text-xs uppercase tracking-widest text-muted-foreground mb-1">
               {current.acronym}
             </div>
-            <h2 className="font-display text-2xl md:text-3xl text-foreground mb-2">{current.label}</h2>
+            <h2 className="font-display text-2xl md:text-3xl text-foreground mb-2">
+              {current.label}
+            </h2>
             <p className="text-foreground/70 leading-relaxed max-w-3xl">{current.description}</p>
           </div>
         </div>
@@ -851,22 +871,34 @@ function FrameworkPage() {
               >
                 <div className="flex items-start justify-between gap-4 mb-3">
                   <div className="min-w-0">
-                    <h3 className="font-display text-lg md:text-xl text-foreground mb-1">{p.name}</h3>
+                    <h3 className="font-display text-lg md:text-xl text-foreground mb-1">
+                      {p.name}
+                    </h3>
                     <p className="text-sm text-foreground/70 leading-relaxed">{p.description}</p>
                   </div>
                   <div className="shrink-0 flex flex-col items-end gap-2">
                     <span className="inline-flex items-center gap-1.5 text-xs text-foreground/70 bg-secondary/60 rounded-full px-2.5 py-1">
                       <TrendIcon trend={p.trend} />
-                      {p.trend === "up" ? "in crescita" : p.trend === "down" ? "in calo" : "stabile"}
+                      {p.trend === "up"
+                        ? "in crescita"
+                        : p.trend === "down"
+                          ? "in calo"
+                          : "stabile"}
                     </span>
-                    {isExpanded ? <ChevronUp className="size-4 text-muted-foreground" /> : <ChevronDown className="size-4 text-muted-foreground" />}
+                    {isExpanded ? (
+                      <ChevronUp className="size-4 text-muted-foreground" />
+                    ) : (
+                      <ChevronDown className="size-4 text-muted-foreground" />
+                    )}
                   </div>
                 </div>
 
                 <div className="grid md:grid-cols-[1fr_auto] gap-4 items-center">
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
-                      <span className="text-[11px] uppercase tracking-wider text-muted-foreground">Intensità demo</span>
+                      <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
+                        Intensità demo
+                      </span>
                       <span className="text-xs text-foreground/70 font-medium">demo</span>
                     </div>
                     <FrequencyBar value={p.frequency} />
@@ -916,10 +948,15 @@ function FrameworkPage() {
                       {p.sources.map((s, i) => {
                         const SI = SOURCE_META[s.type].icon;
                         return (
-                          <li key={i} className="flex items-center gap-2.5 text-sm text-foreground/75">
+                          <li
+                            key={i}
+                            className="flex items-center gap-2.5 text-sm text-foreground/75"
+                          >
                             <SI className="size-3.5 text-muted-foreground shrink-0" />
                             <span className="flex-1 min-w-0 truncate">{s.label}</span>
-                            <span className="text-[11px] text-muted-foreground shrink-0">{s.date}</span>
+                            <span className="text-[11px] text-muted-foreground shrink-0">
+                              {s.date}
+                            </span>
                           </li>
                         );
                       })}
@@ -929,9 +966,12 @@ function FrameworkPage() {
                   {/* Meta */}
                   <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[11px] text-muted-foreground">
                     <span>
-                      <span className="text-foreground/70 font-medium">{p.evidenceCount}</span> elementi demo
+                      <span className="text-foreground/70 font-medium">{p.evidenceCount}</span>{" "}
+                      elementi demo
                     </span>
-                    <span>Aggiornamento demo: <span className="text-foreground/70">{p.updatedAt}</span></span>
+                    <span>
+                      Aggiornamento demo: <span className="text-foreground/70">{p.updatedAt}</span>
+                    </span>
                   </div>
 
                   {/* Controls */}
@@ -971,10 +1011,10 @@ function FrameworkPage() {
           <div className="space-y-2">
             <h3 className="font-display text-base text-foreground">Sicurezza e trasparenza</h3>
             <p className="text-sm text-foreground/70 leading-relaxed">
-              Hu-Mind non formula conclusioni identitarie e non assegna etichette.
-              Le osservazioni sono ipotesi riflessive per favorire consapevolezza e pattern recognition.
-              Hai sempre il controllo: puoi escludere qualsiasi pattern, chiedere un ricalcolo
-              o rimuovere ciò che non vuoi venga ricordato.
+              Hu-Mind non formula conclusioni identitarie e non assegna etichette. Le osservazioni
+              sono ipotesi riflessive per favorire consapevolezza e pattern recognition. Hai sempre
+              il controllo: puoi escludere qualsiasi pattern, chiedere un ricalcolo o rimuovere ciò
+              che non vuoi venga ricordato.
             </p>
           </div>
         </div>

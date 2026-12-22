@@ -1,4 +1,9 @@
-export type ConversationDepthId = "ascolto" | "riflessione" | "esplorazione" | "autoanalisi" | "specchio";
+export type ConversationDepthId =
+  | "ascolto"
+  | "riflessione"
+  | "esplorazione"
+  | "autoanalisi"
+  | "specchio";
 
 export type AdaptationSignals = {
   wordCount: number;
@@ -139,7 +144,11 @@ function chooseSuggestedDepth(signals: AdaptationSignals): ConversationDepthId {
     return "esplorazione";
   }
 
-  if (signals.reflectiveVocabulary >= 1 || signals.questionCount > 0 || signals.connectedIdeas >= 2) {
+  if (
+    signals.reflectiveVocabulary >= 1 ||
+    signals.questionCount > 0 ||
+    signals.connectedIdeas >= 2
+  ) {
     return "riflessione";
   }
 

@@ -1,8 +1,5 @@
 import type { MemoryOrigin, MemoryReviewState, MemoryStatus } from "./memoryContracts";
-import type {
-  MemoryRecordDraft,
-  MemoryRecordFactoryResult,
-} from "./memoryRecordFactory";
+import type { MemoryRecordDraft, MemoryRecordFactoryResult } from "./memoryRecordFactory";
 
 export type MemoryStorageDecisionStatus =
   | "ready_for_future_persistence"
@@ -10,10 +7,7 @@ export type MemoryStorageDecisionStatus =
   | "pending"
   | "skipped";
 
-export type MemoryStorageApprovalMode =
-  | "manual_review"
-  | "system_structural_check"
-  | "none";
+export type MemoryStorageApprovalMode = "manual_review" | "system_structural_check" | "none";
 
 export type MemoryStorageDecisionReason =
   | "valid_record_requires_user_review"
@@ -57,9 +51,7 @@ function isMemoryRecordDraft(draft: unknown): draft is MemoryRecordDraft {
     value.source === SUPPORTED_ORIGIN_SOURCE &&
     typeof value.category === "string" &&
     typeof value.observedText === "string" &&
-    (value.confidence === "medium" ||
-      value.confidence === "high" ||
-      value.confidence === null) &&
+    (value.confidence === "medium" || value.confidence === "high" || value.confidence === null) &&
     !!value.origin &&
     typeof value.origin === "object" &&
     value.createdAt === null &&
@@ -68,9 +60,7 @@ function isMemoryRecordDraft(draft: unknown): draft is MemoryRecordDraft {
   );
 }
 
-function validateStorageDraft(
-  draft: unknown,
-): MemoryRecordDraft | MemoryStorageDecisionReason {
+function validateStorageDraft(draft: unknown): MemoryRecordDraft | MemoryStorageDecisionReason {
   if (!isMemoryRecordDraft(draft)) return "malformed_record";
   if (!draft.observedText.trim()) return "empty_observed_text";
   if (!draft.confidence) return "missing_confidence";
