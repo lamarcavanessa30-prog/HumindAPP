@@ -1,6 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Sparkles, Send, BookMarked, AlertTriangle, X } from "lucide-react";
+import { composeNarrativeReply, type NarrativeEvidence } from "@/domain/narrativeEngine";
 import { assessSafety, urgentReply } from "@/domain/safetyGate";
 import {
   analyzeConversationDepth,
@@ -24,7 +25,13 @@ export const Route = createFileRoute("/_app/chat")({
   component: ChatPage,
 });
 
-type Msg = { id: string; from: "me" | "ai"; text: string; refs?: string[]; level?: DepthId };
+type Msg = {
+  id: string;
+  from: "me" | "ai";
+  text: string;
+  refs?: NarrativeEvidence[];
+  level?: DepthId;
+};
 type DepthId = ConversationDepthId;
 type ModeId = ConversationModePreference;
 
@@ -36,7 +43,6 @@ type Depth = {
   tagline: string;
   description: string;
   guide: string;
-  reply: string;
   advanced?: boolean;
   warning?: string;
 };
@@ -50,7 +56,6 @@ const DEPTHS: Depth[] = [
     tagline: "Ti ascolto.",
     description: "Spazio, attenzione e chiarimento leggero. Nessuna interpretazione.",
     guide: "Hu-Mind ascolta e aiuta a chiarire. Non scava, non conclude.",
-    reply: "Se vuoi, puoi raccontare qualcosa in più di ciò che hai scritto.",
   },
   {
     id: "riflessione",
@@ -61,7 +66,6 @@ const DEPTHS: Depth[] = [
     description:
       "Osservazioni leggere, collegamenti semplici, domande aperte. Profondità moderata.",
     guide: "Hu-Mind propone osservazioni leggere e domande aperte. Modalità predefinita.",
-    reply: "Quale parte di ciò che hai scritto vorresti chiarire?",
   },
   {
     id: "esplorazione",
@@ -72,7 +76,6 @@ const DEPTHS: Depth[] = [
     description:
       "Più curiosità, ricerca di significati, collegamenti tra eventi, Domande Vive più frequenti.",
     guide: "Hu-Mind esplora temi ricorrenti e propone collegamenti tra esperienze diverse.",
-    reply: "Ci sono collegamenti con altre esperienze che vorresti esplorare tu?",
   },
   {
     id: "autoanalisi",
@@ -86,8 +89,6 @@ const DEPTHS: Depth[] = [
       "Hu-Mind osserva ricorrenze narrative e pattern longitudinali. Mai etichette, mai conclusioni su chi sei.",
     advanced: true,
     warning: "Questa modalità può portare a riflessioni profonde e a domande impegnative.",
-    reply:
-      "Quali ricorrenze osservi tu? In questa anteprima non vengono dedotti pattern personali.",
   },
   {
     id: "specchio",
@@ -100,8 +101,6 @@ const DEPTHS: Depth[] = [
     guide: "Lo Specchio osserva e restituisce. Non interpreta, non giudica, non conclude.",
     advanced: true,
     warning: "Questa modalità restituisce osservazioni dirette. Può risultare confrontante.",
-    reply:
-      "La restituzione automatica dei pattern non è ancora attiva. Puoi scegliere una nota da rileggere.",
   },
 ];
 
@@ -133,7 +132,7 @@ function ChatPage() {
     {
       id: "intro",
       from: "ai",
-      text: "Questa è una conversazione di prova con risposte locali predefinite, non ancora AI. I messaggi non vengono salvati automaticamente.",
+      text: "Questa è una conversazione di prova: il motore locale può riconoscere alcune dichiarazioni e cercare note autorizzate. Non usa ancora un modello AI. Nessun salvataggio automatico.",
       level: "ascolto",
     },
   ]);
@@ -249,11 +248,9 @@ function ChatPage() {
       {
         id: crypto.randomUUID(),
         from: "ai",
-        text: current.reply,
+        text: composeNarrativeReply(result.promptContext, result.extraction, nextDepth),
         level: current.id,
-        refs: result.promptContext.memoryContext.map(
-          (t) => "Nota autorizzata · " + formatThoughtRef(t.createdAt) + " · " + t.id.slice(-8),
-        ),
+        refs: nextDepth === "ascolto" ? [] : result.promptContext.memoryEvidence,
       },
     ]);
   };
@@ -338,7 +335,8 @@ function ChatPage() {
           </div>
 
           <p className="text-xs text-muted-foreground">
-            Risposte dimostrative, ricerca locale delle sole note autorizzate.
+            Motore locale a regole e concetti. Collegamenti da verificare, non interpretazioni o
+            risposte generative.
           </p>
           {safetyHold && (
             <p role="status" className="text-sm">
@@ -396,16 +394,26 @@ function ChatPage() {
                         {msgDepth.label}
                       </div>
                     )}
-                    <p className="font-display text-lg leading-relaxed text-foreground">{m.text}</p>
+                    <p className="font-display text-lg leading-relaxed text-foreground whitespace-pre-wrap break-words">
+                      {m.text}
+                    </p>
                     {!!m.refs?.length && (
                       <div className="mt-3 flex flex-wrap gap-2">
                         {m.refs?.map((r) => (
-                          <span
-                            key={r}
-                            className="inline-flex items-center gap-1.5 text-xs px-3 py-1 rounded-full bg-secondary text-secondary-foreground border border-border/60"
+                          <Link
+                            key={r.noteId}
+                            to="/diario"
+                            hash={"note-" + r.noteId}
+                            className="inline-flex items-center gap-1.5 text-xs px-3 py-1 rounded-full bg-secondary text-secondary-foreground border border-border/60 hover:underline"
                           >
-                            <BookMarked className="size-3" /> {r}
-                          </span>
+                            <BookMarked className="size-3" />{" "}
+                            {r.kind === "dream_narrative"
+                              ? "Sogno"
+                              : r.kind === "personal_association"
+                                ? "Associazione"
+                                : "Nota"}{" "}
+                            · {formatThoughtRef(r.createdAt)} · «{r.quote}»
+                          </Link>
                         ))}
                       </div>
                     )}

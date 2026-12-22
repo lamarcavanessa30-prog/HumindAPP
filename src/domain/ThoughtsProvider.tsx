@@ -11,6 +11,7 @@ type ThoughtsContextValue = {
   lock: () => void;
   addThought: (input: NewThoughtInput) => Promise<Thought | null>;
   reviewThought: (id: string, allowed: boolean) => Promise<boolean>;
+  reviewAnalysis: (id: string, allowed: boolean) => Promise<boolean>;
   deleteThought: (id: string) => Promise<boolean>;
   clearThoughts: () => Promise<boolean>;
 };
@@ -99,6 +100,10 @@ export function ThoughtsProvider({ children }: { children: ReactNode }) {
         reviewThought: (id, allowed) =>
           change((current) =>
             current.map((t) => (t.id === id ? { ...t, memoryAllowed: allowed } : t)),
+          ),
+        reviewAnalysis: (id, allowed) =>
+          change((current) =>
+            current.map((t) => (t.id === id ? { ...t, analysisAllowed: allowed } : t)),
           ),
         deleteThought: (id) => change((current) => current.filter((t) => t.id !== id)),
         clearThoughts: () => change(() => []),

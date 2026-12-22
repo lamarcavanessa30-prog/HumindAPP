@@ -11,10 +11,12 @@ export const Route = createFileRoute("/_app/diario")({
 function DiarioPage() {
   const [view, setView] = useState<"timeline" | "calendar">("timeline");
   const [query, setQuery] = useState("");
-  const { thoughts, vaultId, busy, reviewThought, deleteThought } = useThoughts();
+  const { thoughts, vaultId, busy, reviewThought, reviewAnalysis, deleteThought } = useThoughts();
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const filteredThoughts = thoughts.filter((thought) =>
-    thought.text.toLowerCase().includes(query.trim().toLowerCase()),
+    (thought.text + " " + (thought.dreamAssociation ?? ""))
+      .toLowerCase()
+      .includes(query.trim().toLowerCase()),
   );
   const entries = groupThoughtsByDay(filteredThoughts);
   const now = new Date();
@@ -86,13 +88,24 @@ function DiarioPage() {
                     {group.items.map((it) => (
                       <article
                         key={it.id}
+                        id={"note-" + it.id}
                         className="rounded-2xl bg-card border border-border/60 p-6 shadow-soft hover:shadow-float transition-all"
                       >
                         <div className="flex items-center gap-2 text-[11px] uppercase tracking-widest text-muted-foreground mb-2">
                           <span className="size-1.5 rounded-full bg-primary" />
                           {it.tag} · {it.time}
                         </div>
-                        <p className="font-display text-xl leading-relaxed">{it.text}</p>
+                        <p className="font-display text-xl leading-relaxed whitespace-pre-wrap break-words">
+                          {it.text}
+                        </p>
+                        {it.dreamAssociation && (
+                          <div className="mt-3 border-l-2 border-border pl-3">
+                            <p className="text-xs text-muted-foreground">
+                              Associazioni personali (scritte da te)
+                            </p>
+                            <p className="whitespace-pre-wrap break-words">{it.dreamAssociation}</p>
+                          </div>
+                        )}
                         <div className="mt-4 flex flex-wrap gap-3 text-sm">
                           <button
                             disabled={busy}
@@ -102,6 +115,15 @@ function DiarioPage() {
                             {it.memoryAllowed
                               ? "Revoca uso in conversazione"
                               : "Autorizza uso in conversazione"}
+                          </button>
+                          <button
+                            disabled={busy}
+                            className="underline"
+                            onClick={() => void reviewAnalysis(it.id, !it.analysisAllowed)}
+                          >
+                            {it.analysisAllowed
+                              ? "Revoca analisi e collegamenti"
+                              : "Autorizza Insight, Mappa e Dream Lab"}
                           </button>
                           {pendingDelete === it.id ? (
                             <>
@@ -212,6 +234,8 @@ function groupThoughtsByDay(thoughts: Thought[]) {
         text: string;
         links: string[];
         memoryAllowed: boolean;
+        analysisAllowed: boolean;
+        dreamAssociation?: string;
       }>;
     }
   >();
@@ -237,6 +261,8 @@ function groupThoughtsByDay(thoughts: Thought[]) {
       text: thought.text,
       links: thought.tags.slice(1),
       memoryAllowed: thought.memoryAllowed === true,
+      analysisAllowed: thought.analysisAllowed === true,
+      dreamAssociation: thought.dreamAssociation,
     });
 
     groups.set(key, group);

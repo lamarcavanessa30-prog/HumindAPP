@@ -69,7 +69,7 @@ export function runConversationPipeline(
   const extraction = extractCognitiveCandidates(
     urgent ? { ...promptContext, currentUserMessage: "" } : promptContext,
   );
-  const validation = validateCognitiveExtraction(extraction);
+  const validation = validateCognitiveExtraction(extraction, input.currentUserMessage);
   const memoryCandidates = prepareMemoryCandidates(validation, input.eventId);
   const reviewGate = prepareMemoryReviewGate(memoryCandidates);
   const thoughtLookup = lookupExistingThoughts({

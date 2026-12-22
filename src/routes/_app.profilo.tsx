@@ -6,8 +6,17 @@ import { useThoughts } from "@/domain/ThoughtsProvider";
 export const Route = createFileRoute("/_app/profilo")({ component: ProfiloPage });
 
 function ProfiloPage() {
-  const { thoughts, vaultId, busy, unlock, lock, clearThoughts, reviewThought, error } =
-    useThoughts();
+  const {
+    thoughts,
+    vaultId,
+    busy,
+    unlock,
+    lock,
+    clearThoughts,
+    reviewThought,
+    reviewAnalysis,
+    error,
+  } = useThoughts();
   const [id, setId] = useState("");
   const [password, setPassword] = useState("");
   const [clearConfirm, setClearConfirm] = useState(false);
@@ -114,23 +123,34 @@ function ProfiloPage() {
               <Link to="/diario" className="underline">
                 Diario
               </Link>
-              . La ricerca attuale è per parole, non un'analisi AI.
+              . Il recupero in chat usa parole e concetti, non un modello AI. Insight, Mappa e Dream
+              Lab richiedono un’autorizzazione separata nel Diario.
             </p>
-            {thoughts.filter((t) => t.memoryAllowed === true).length === 0 && (
-              <p className="text-sm">Nessuna nota autorizzata.</p>
-            )}
+            {thoughts.filter((t) => t.memoryAllowed === true || t.analysisAllowed === true)
+              .length === 0 && <p className="text-sm">Nessuna nota autorizzata.</p>}
             {thoughts
-              .filter((t) => t.memoryAllowed === true)
+              .filter((t) => t.memoryAllowed === true || t.analysisAllowed === true)
               .map((t) => (
                 <article key={t.id} className="border rounded-xl bg-card p-4">
                   <p className="whitespace-pre-wrap break-words">{t.text}</p>
-                  <button
-                    disabled={busy}
-                    onClick={() => void reviewThought(t.id, false)}
-                    className="text-sm underline mt-2"
-                  >
-                    Revoca autorizzazione
-                  </button>
+                  {t.memoryAllowed && (
+                    <button
+                      disabled={busy}
+                      onClick={() => void reviewThought(t.id, false)}
+                      className="text-sm underline mt-2 mr-3"
+                    >
+                      Revoca uso in chat
+                    </button>
+                  )}
+                  {t.analysisAllowed && (
+                    <button
+                      disabled={busy}
+                      onClick={() => void reviewAnalysis(t.id, false)}
+                      className="text-sm underline mt-2"
+                    >
+                      Revoca analisi e collegamenti
+                    </button>
+                  )}
                 </article>
               ))}
           </section>

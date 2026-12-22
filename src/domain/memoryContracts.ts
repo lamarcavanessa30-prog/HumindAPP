@@ -10,6 +10,8 @@ export type MemoryOrigin = {
   source: MemorySource;
   sourceId?: string;
   eventId?: string;
+  evidenceStart?: number;
+  evidenceEnd?: number;
 };
 
 export type MemoryReviewState = "unreviewed" | "accepted" | "rejected";

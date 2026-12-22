@@ -1,4 +1,5 @@
-import { retrieveMemory } from "./memoryRetrieval";
+import type { NarrativeEvidence } from "./narrativeEngine";
+import { retrieveMemoryWithEvidence } from "./memoryRetrieval";
 import type { Thought } from "./thoughts";
 import type { ConversationModePreference } from "./conversationPreferences";
 
@@ -14,6 +15,7 @@ export type PromptContext = {
   recentConversation: PromptConversationMessage[];
   conversationMode: ConversationModePreference;
   memoryContext: Thought[];
+  memoryEvidence: NarrativeEvidence[];
   reflections: null;
   patterns: null;
   userProfile: null;
@@ -25,11 +27,12 @@ export function composePromptContext(params: {
   conversationMode: ConversationModePreference;
   thoughts?: Thought[];
 }): PromptContext {
+  const retrieval = retrieveMemoryWithEvidence(params.currentUserMessage, params.thoughts ?? []);
   return {
     currentUserMessage: params.currentUserMessage,
     recentConversation: params.recentConversation,
     conversationMode: params.conversationMode,
-    memoryContext: retrieveMemory(params.currentUserMessage, params.thoughts ?? []),
+    ...retrieval,
     reflections: null,
     patterns: null,
     userProfile: null,

@@ -7,7 +7,9 @@ export type Thought = {
   source: ThoughtSource;
   tags: string[];
   memoryAllowed?: boolean;
+  analysisAllowed?: boolean;
   originId?: string;
+  dreamAssociation?: string;
 };
 
 export type NewThoughtInput = {
@@ -15,6 +17,7 @@ export type NewThoughtInput = {
   source: ThoughtSource;
   tags?: string[];
   originId?: string;
+  dreamAssociation?: string;
 };
 
 export const THOUGHTS_STORAGE_KEY = "humind.thoughts.v1";
@@ -27,7 +30,9 @@ export function createThought(input: NewThoughtInput, now = new Date()): Thought
     source: input.source,
     tags: [...(input.tags ?? [])],
     memoryAllowed: false,
+    analysisAllowed: false,
     ...(input.originId ? { originId: input.originId } : {}),
+    ...(input.dreamAssociation?.trim() ? { dreamAssociation: input.dreamAssociation.trim() } : {}),
   };
 }
 
@@ -49,10 +54,16 @@ export function isValidThought(value: unknown): value is Thought {
     thought.tags.length <= 20 &&
     thought.tags.every((tag) => typeof tag === "string" && tag.length <= 100) &&
     (thought.memoryAllowed === undefined || typeof thought.memoryAllowed === "boolean") &&
+    (thought.analysisAllowed === undefined || typeof thought.analysisAllowed === "boolean") &&
     (thought.originId === undefined ||
       (typeof thought.originId === "string" &&
         !!thought.originId.trim() &&
-        thought.originId.length <= 200))
+        thought.originId.length <= 200)) &&
+    (thought.dreamAssociation === undefined ||
+      (thought.source === "dream" &&
+        typeof thought.dreamAssociation === "string" &&
+        !!thought.dreamAssociation.trim() &&
+        thought.dreamAssociation.length <= 4000))
   );
 }
 
