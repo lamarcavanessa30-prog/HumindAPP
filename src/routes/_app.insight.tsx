@@ -39,6 +39,7 @@ import {
   XAxis,
   YAxis,
   Tooltip,
+  type TooltipProps,
   CartesianGrid,
 } from "recharts";
 import { ReasoningTrace, type ReasoningTraceData } from "@/components/ReasoningTrace";
@@ -378,13 +379,17 @@ const C = {
   cream: "#f3ecdc",
 };
 
-function ChartTooltip({ active, payload, label }: any) {
+function ChartTooltip({
+  active,
+  payload,
+  label,
+}: TooltipProps<number | string | Array<number | string>, number | string>) {
   if (!active || !payload?.length) return null;
   return (
     <div className="rounded-xl border border-border/60 bg-card/95 backdrop-blur px-3 py-2 shadow-soft text-xs">
       <div className="text-muted-foreground mb-1">{label}</div>
-      {payload.map((p: any) => (
-        <div key={p.dataKey} className="flex items-center gap-2">
+      {payload.map((p, index) => (
+        <div key={p.dataKey ?? p.name ?? index} className="flex items-center gap-2">
           <span className="size-2 rounded-full" style={{ background: p.color }} />
           <span className="capitalize">{p.dataKey}</span>
           <span className="ml-auto font-medium">{p.value}</span>

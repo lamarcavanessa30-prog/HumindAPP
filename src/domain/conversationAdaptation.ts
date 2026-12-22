@@ -5,6 +5,12 @@ export type ConversationDepthId =
   | "autoanalisi"
   | "specchio";
 
+export type AdvancedDepthAcknowledgements = Readonly<Partial<Record<ConversationDepthId, boolean>>>;
+
+export function isAdvancedConversationDepth(depth: ConversationDepthId): boolean {
+  return depth === "autoanalisi" || depth === "specchio";
+}
+
 export type AdaptationSignals = {
   wordCount: number;
   emotionalVocabulary: number;
@@ -159,6 +165,7 @@ export function analyzeConversationDepth(params: {
   message: string;
   recentUserMessages: string[];
   currentDepth: ConversationDepthId;
+  acknowledgedAdvanced?: AdvancedDepthAcknowledgements;
 }): AdaptationResult {
   const normalized = params.message.toLowerCase();
   const signals: AdaptationSignals = {
@@ -172,14 +179,18 @@ export function analyzeConversationDepth(params: {
   };
 
   const suggestedDepth = chooseSuggestedDepth(signals);
-  const nextDepth = stepTowardDepth(params.currentDepth, suggestedDepth);
+  const proposedDepth = stepTowardDepth(params.currentDepth, suggestedDepth);
+  const blockedByConsent =
+    isAdvancedConversationDepth(proposedDepth) && !params.acknowledgedAdvanced?.[proposedDepth];
+  const nextDepth = blockedByConsent ? "esplorazione" : proposedDepth;
 
   return {
     suggestedDepth,
     nextDepth,
     signals,
-    rationale:
-      nextDepth === params.currentDepth
+    rationale: blockedByConsent
+      ? "La modalità avanzata richiede conferma esplicita nella sessione corrente."
+      : nextDepth === params.currentDepth
         ? "La profondità attuale è coerente con il modo in cui l'utente sta scrivendo."
         : "La conversazione si muove di un solo livello verso la profondità suggerita.",
   };

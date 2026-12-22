@@ -1,8 +1,8 @@
-import type { ConversationDepthId } from "./conversationAdaptation";
+import { isAdvancedConversationDepth, type ConversationDepthId } from "./conversationAdaptation";
 
 export type ConversationModePreference = "automatica" | ConversationDepthId;
 
-export const DEFAULT_CONVERSATION_MODE: ConversationModePreference = "automatica";
+export const DEFAULT_CONVERSATION_MODE = "automatica" as const;
 
 const CONVERSATION_MODE_STORAGE_KEY = "humind.chat.mode";
 const VALID_CONVERSATION_MODES = new Set<ConversationModePreference>([
@@ -42,4 +42,19 @@ export function saveConversationModePreference(
 ) {
   if (!storage) return;
   storage.setItem(CONVERSATION_MODE_STORAGE_KEY, mode);
+}
+
+// An advanced preference records a choice, not ongoing session consent.
+export function resolveRestoredConversationMode(savedMode: ConversationModePreference): {
+  mode: ConversationModePreference;
+  depth: ConversationDepthId;
+  pendingDepth: ConversationDepthId | null;
+} {
+  if (savedMode === DEFAULT_CONVERSATION_MODE) {
+    return { mode: DEFAULT_CONVERSATION_MODE, depth: "ascolto", pendingDepth: null };
+  }
+  if (isAdvancedConversationDepth(savedMode)) {
+    return { mode: DEFAULT_CONVERSATION_MODE, depth: "ascolto", pendingDepth: savedMode };
+  }
+  return { mode: savedMode, depth: savedMode, pendingDepth: null };
 }

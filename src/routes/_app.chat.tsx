@@ -4,11 +4,13 @@ import { Sparkles, Send, Paperclip, BookMarked, AlertTriangle, X, Wind, Clock } 
 import { suggestPracticeForText } from "./_app.pause";
 import {
   analyzeConversationDepth,
+  isAdvancedConversationDepth,
   type ConversationDepthId,
 } from "@/domain/conversationAdaptation";
 import {
   DEFAULT_CONVERSATION_MODE,
   loadConversationModePreference,
+  resolveRestoredConversationMode,
   saveConversationModePreference,
   type ConversationModePreference,
 } from "@/domain/conversationPreferences";
@@ -128,6 +130,7 @@ function ChatPage() {
   const { addThought, thoughts } = useThoughts();
   const [modeId, setModeId] = useState<ModeId>(DEFAULT_CONVERSATION_MODE);
   const [depthId, setDepthId] = useState<DepthId>("ascolto");
+  const [modeRestored, setModeRestored] = useState(false);
   const [acknowledgedAdvanced, setAcknowledgedAdvanced] = useState<Record<string, boolean>>({});
   const [pendingDepth, setPendingDepth] = useState<Depth | null>(null);
   const [messages, setMessages] = useState<Msg[]>([
@@ -146,18 +149,17 @@ function ChatPage() {
 
   // Restore only the user's mode preference. Conversation content stays out of localStorage.
   useEffect(() => {
-    const savedMode = loadConversationModePreference();
-    setModeId(savedMode);
-
-    if (savedMode !== DEFAULT_CONVERSATION_MODE) {
-      setDepthId(savedMode);
-    }
+    const restored = resolveRestoredConversationMode(loadConversationModePreference());
+    setModeId(restored.mode);
+    setDepthId(restored.depth);
+    setPendingDepth(DEPTHS.find((item) => item.id === restored.pendingDepth) ?? null);
+    setModeRestored(true);
   }, []);
 
   // TODO: Replace local preference persistence with the future conversation backend.
   useEffect(() => {
-    saveConversationModePreference(modeId);
-  }, [modeId]);
+    if (modeRestored) saveConversationModePreference(modeId);
+  }, [modeId, modeRestored]);
 
   const depth = DEPTHS.find((d) => d.id === depthId) ?? DEPTHS[1];
   const latestThoughtRefs = thoughts
@@ -165,12 +167,12 @@ function ChatPage() {
     .map((thought) => formatThoughtRef(thought.createdAt));
 
   const requestDepth = (next: Depth) => {
-    if (next.id === depth.id) {
-      setModeId(next.id);
+    if (isAdvancedConversationDepth(next.id) && !acknowledgedAdvanced[next.id]) {
+      setPendingDepth(next);
       return;
     }
-    if (next.advanced && !acknowledgedAdvanced[next.id]) {
-      setPendingDepth(next);
+    if (next.id === depth.id) {
+      setModeId(next.id);
       return;
     }
     setModeId(next.id);
@@ -207,10 +209,12 @@ function ChatPage() {
     if (!input.trim()) return;
     const text = input;
     const recentConversation: ConversationPipelineMessage[] = [
-      ...messages.slice(-6).map((message) => ({
-        role: message.from === "me" ? "user" : "assistant",
-        text: message.text,
-      })),
+      ...messages.slice(-6).map(
+        (message): ConversationPipelineMessage => ({
+          role: message.from === "me" ? "user" : "assistant",
+          text: message.text,
+        }),
+      ),
       { role: "user", text },
     ];
     const { promptContext, ...unusedPipelineResult } = runConversationPipeline({
@@ -240,6 +244,7 @@ function ChatPage() {
             message: promptContext.currentUserMessage,
             recentUserMessages: recentUserTexts,
             currentDepth: depthId,
+            acknowledgedAdvanced,
           })
         : null;
     const nextDepthId = adaptation?.nextDepth ?? depthId;
@@ -473,6 +478,7 @@ function ChatPage() {
             <Paperclip className="size-4" />
           </button>
           <textarea
+            aria-label="Scrivi un messaggio"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => {
@@ -490,6 +496,7 @@ function ChatPage() {
             className="flex-1 resize-none bg-transparent outline-none py-2.5 px-2 leading-relaxed max-h-40"
           />
           <button
+            aria-label="Invia messaggio"
             onClick={send}
             className="size-10 grid place-items-center rounded-xl bg-primary text-primary-foreground hover:opacity-90 transition shadow-soft"
           >

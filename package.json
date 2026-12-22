@@ -7,10 +7,14 @@
     "dev": "vite dev",
     "build": "vite build",
     "build:dev": "vite build --mode development",
-    "preview": "vite preview",
+    "preview": "node scripts/preview.mjs",
     "test:domain": "tsc -p tsconfig.domain-fixtures.json --noEmit",
     "lint": "eslint .",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "typecheck": "tsc --noEmit",
+    "test:runtime": "node --experimental-transform-types --test tests/domain.test.mjs",
+    "smoke:build": "node scripts/smoke-build.mjs",
+    "check": "npm run typecheck && npm run test:domain && npm run lint && npm run test:runtime && npm run build && npm run smoke:build"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
