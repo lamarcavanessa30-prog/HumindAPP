@@ -1,3 +1,4 @@
+import { assessSafety } from "./safetyGate";
 export type ConversationDepthId =
   | "ascolto"
   | "riflessione"
@@ -178,6 +179,13 @@ export function analyzeConversationDepth(params: {
     recentMessageCount: params.recentUserMessages.length,
   };
 
+  if (assessSafety(params.message).status === "urgent")
+    return {
+      suggestedDepth: "ascolto",
+      nextDepth: "ascolto",
+      signals,
+      rationale: "Priorità alla sicurezza.",
+    };
   const suggestedDepth = chooseSuggestedDepth(signals);
   const proposedDepth = stepTowardDepth(params.currentDepth, suggestedDepth);
   const blockedByConsent =

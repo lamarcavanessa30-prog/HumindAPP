@@ -1,68 +1,116 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-  type ReactNode,
-} from "react";
-
-import { loadStoredThoughts, saveStoredThoughts } from "./thoughtStorage";
-import {
-  THOUGHTS_STORAGE_KEY,
-  createThought,
-  type NewThoughtInput,
-  type Thought,
-} from "./thoughts";
+import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
+import { createThought, isValidThought, type NewThoughtInput, type Thought } from "./thoughts";
+import { openVault, type ThoughtVault } from "./thoughtVault";
 
 type ThoughtsContextValue = {
   thoughts: Thought[];
-  addThought: (input: NewThoughtInput) => Thought | null;
+  vaultId: string | null;
+  busy: boolean;
+  error: string | null;
+  unlock: (id: string, password: string, create: boolean) => Promise<boolean>;
+  lock: () => void;
+  addThought: (input: NewThoughtInput) => Promise<Thought | null>;
+  reviewThought: (id: string, allowed: boolean) => Promise<boolean>;
+  deleteThought: (id: string) => Promise<boolean>;
+  clearThoughts: () => Promise<boolean>;
 };
-
 const ThoughtsContext = createContext<ThoughtsContextValue | null>(null);
 
 export function ThoughtsProvider({ children }: { children: ReactNode }) {
+  const vault = useRef<ThoughtVault | null>(null);
+  const inFlight = useRef(false);
   const [thoughts, setThoughts] = useState<Thought[]>([]);
+  const [vaultId, setVaultId] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    setThoughts(loadStoredThoughts());
+  const perform = useCallback(async (action: () => Promise<void>) => {
+    if (inFlight.current) return false;
+    inFlight.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      await action();
+      return true;
+    } catch {
+      setError(
+        "Operazione non riuscita. Nessun dato confermato come salvato. Controlla il vault e riprova.",
+      );
+      return false;
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+    }
+  }, []);
 
-    const handleStorage = (event: StorageEvent) => {
-      if (event.key === THOUGHTS_STORAGE_KEY) {
-        setThoughts(loadStoredThoughts());
+  const unlock = useCallback(
+    (id: string, password: string, create: boolean) =>
+      perform(async () => {
+        if (vault.current) throw new Error("Blocca prima il vault attuale");
+        const opened = await openVault(window.localStorage, id, password, create);
+        vault.current = opened;
+        setVaultId(opened.id);
+        setThoughts(opened.list());
+      }),
+    [perform],
+  );
+
+  const lock = useCallback(() => {
+    if (inFlight.current) return;
+    vault.current = null;
+    setVaultId(null);
+    setThoughts([]);
+    setError(null);
+  }, []);
+
+  const change = useCallback(
+    (transform: (current: Thought[]) => Thought[]) =>
+      perform(async () => {
+        if (!vault.current) throw new Error("Vault bloccato");
+        await vault.current.save(transform(vault.current.list()));
+        setThoughts(vault.current.list());
+      }),
+    [perform],
+  );
+
+  const addThought = useCallback(
+    async (input: NewThoughtInput) => {
+      const thought = createThought(input);
+      if (!isValidThought(thought)) {
+        setError("Nota non valida: inserisci un testo da 1 a 20.000 caratteri.");
+        return null;
       }
-    };
+      const saved = await change((current) => [thought, ...current]);
+      return saved ? thought : null;
+    },
+    [change],
+  );
 
-    window.addEventListener("storage", handleStorage);
-    return () => window.removeEventListener("storage", handleStorage);
-  }, []);
-
-  const addThought = useCallback((input: NewThoughtInput) => {
-    if (typeof window === "undefined") return null;
-
-    const text = input.text.trim();
-    if (!text) return null;
-
-    const thought = createThought({ ...input, text });
-    setThoughts((current) => {
-      const next = [thought, ...current];
-      saveStoredThoughts(next);
-      return next;
-    });
-    return thought;
-  }, []);
-
-  const value = useMemo(() => ({ thoughts, addThought }), [addThought, thoughts]);
-
-  return <ThoughtsContext.Provider value={value}>{children}</ThoughtsContext.Provider>;
+  return (
+    <ThoughtsContext.Provider
+      value={{
+        thoughts,
+        vaultId,
+        busy,
+        error,
+        unlock,
+        lock,
+        addThought,
+        reviewThought: (id, allowed) =>
+          change((current) =>
+            current.map((t) => (t.id === id ? { ...t, memoryAllowed: allowed } : t)),
+          ),
+        deleteThought: (id) => change((current) => current.filter((t) => t.id !== id)),
+        clearThoughts: () => change(() => []),
+      }}
+    >
+      {children}
+    </ThoughtsContext.Provider>
+  );
 }
 
 export function useThoughts() {
   const value = useContext(ThoughtsContext);
-  if (!value) {
-    throw new Error("useThoughts must be used inside ThoughtsProvider");
-  }
+  if (!value) throw new Error("useThoughts must be used inside ThoughtsProvider");
   return value;
 }

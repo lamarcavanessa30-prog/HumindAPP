@@ -9,6 +9,7 @@ export type MemoryStatus = "candidate" | "active" | "archived";
 export type MemoryOrigin = {
   source: MemorySource;
   sourceId?: string;
+  eventId?: string;
 };
 
 export type MemoryReviewState = "unreviewed" | "accepted" | "rejected";

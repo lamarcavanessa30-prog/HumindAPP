@@ -25,6 +25,11 @@ export function loadStoredThoughts(storage = getBrowserThoughtStorage()): Though
 }
 
 export function saveStoredThoughts(thoughts: Thought[], storage = getBrowserThoughtStorage()) {
-  if (!storage) return;
-  storage.setItem(THOUGHTS_STORAGE_KEY, JSON.stringify(thoughts));
+  if (!storage) return false;
+  try {
+    storage.setItem(THOUGHTS_STORAGE_KEY, JSON.stringify(thoughts));
+    return true;
+  } catch {
+    return false;
+  }
 }

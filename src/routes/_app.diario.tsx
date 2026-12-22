@@ -11,13 +11,24 @@ export const Route = createFileRoute("/_app/diario")({
 function DiarioPage() {
   const [view, setView] = useState<"timeline" | "calendar">("timeline");
   const [query, setQuery] = useState("");
-  const { thoughts } = useThoughts();
+  const { thoughts, vaultId, busy, reviewThought, deleteThought } = useThoughts();
+  const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const filteredThoughts = thoughts.filter((thought) =>
     thought.text.toLowerCase().includes(query.trim().toLowerCase()),
   );
   const entries = groupThoughtsByDay(filteredThoughts);
-  const activeDays = new Set(thoughts.map((thought) => new Date(thought.createdAt).getDate()));
-  const today = new Date().getDate();
+  const now = new Date();
+  const year = now.getFullYear(),
+    month = now.getMonth();
+  const firstOffset = (new Date(year, month, 1).getDay() + 6) % 7;
+  const monthDays = new Date(year, month + 1, 0).getDate();
+  const activeDays = new Set(
+    filteredThoughts
+      .map((t) => new Date(t.createdAt))
+      .filter((d) => d.getFullYear() === year && d.getMonth() === month)
+      .map((d) => d.getDate()),
+  );
+  const today = now.getDate();
 
   return (
     <div className="px-6 md:px-12 py-8 max-w-5xl mx-auto pb-32">
@@ -26,7 +37,7 @@ function DiarioPage() {
           <div className="text-[11px] uppercase tracking-widest text-muted-foreground">Diario</div>
           <h1 className="font-display text-4xl md:text-5xl mt-2">La cronaca dei tuoi pensieri</h1>
           <p className="text-muted-foreground mt-2">
-            {thoughts.length} pensieri conservati · memoria locale attiva
+            {thoughts.length} pensieri conservati · {vaultId ? "vault aperto" : "vault bloccato"}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -82,6 +93,39 @@ function DiarioPage() {
                           {it.tag} · {it.time}
                         </div>
                         <p className="font-display text-xl leading-relaxed">{it.text}</p>
+                        <div className="mt-4 flex flex-wrap gap-3 text-sm">
+                          <button
+                            disabled={busy}
+                            className="underline"
+                            onClick={() => void reviewThought(it.id, !it.memoryAllowed)}
+                          >
+                            {it.memoryAllowed
+                              ? "Revoca uso in conversazione"
+                              : "Autorizza uso in conversazione"}
+                          </button>
+                          {pendingDelete === it.id ? (
+                            <>
+                              <button
+                                disabled={busy}
+                                className="text-destructive underline"
+                                onClick={async () => {
+                                  if (await deleteThought(it.id)) setPendingDelete(null);
+                                }}
+                              >
+                                Conferma eliminazione
+                              </button>
+                              <button onClick={() => setPendingDelete(null)}>Annulla</button>
+                            </>
+                          ) : (
+                            <button
+                              disabled={busy}
+                              className="text-destructive underline"
+                              onClick={() => setPendingDelete(it.id)}
+                            >
+                              Elimina nota
+                            </button>
+                          )}
+                        </div>
                         {it.links.length > 0 && (
                           <div className="mt-4 flex flex-wrap gap-2">
                             {it.links.map((l) => (
@@ -105,7 +149,7 @@ function DiarioPage() {
                   <p className="font-display text-xl leading-relaxed">Nessun pensiero trovato.</p>
                   <p className="mt-2 text-sm text-muted-foreground">
                     I pensieri che conservi compariranno qui e resteranno disponibili dopo il
-                    refresh.
+                    refresh dopo aver riaperto il vault.
                   </p>
                 </div>
               </section>
@@ -122,8 +166,8 @@ function DiarioPage() {
               {d}
             </div>
           ))}
-          {Array.from({ length: 35 }).map((_, i) => {
-            const day = i - 2;
+          {Array.from({ length: Math.ceil((firstOffset + monthDays) / 7) * 7 }).map((_, i) => {
+            const day = i - firstOffset + 1;
             const has = activeDays.has(day);
             const isToday = day === today;
             return (
@@ -133,10 +177,10 @@ function DiarioPage() {
                   isToday
                     ? "bg-primary text-primary-foreground border-primary"
                     : "bg-card border-border/60"
-                } ${day < 1 || day > 30 ? "opacity-30" : ""}`}
+                } ${day < 1 || day > monthDays ? "opacity-30" : ""}`}
               >
-                <div className="text-xs">{day >= 1 && day <= 30 ? day : ""}</div>
-                {has && day >= 1 && day <= 30 && (
+                <div className="text-xs">{day >= 1 && day <= monthDays ? day : ""}</div>
+                {has && day >= 1 && day <= monthDays && (
                   <div className="flex gap-1">
                     <span
                       className={`size-1.5 rounded-full ${isToday ? "bg-primary-foreground" : "bg-primary"}`}
@@ -161,7 +205,14 @@ function groupThoughtsByDay(thoughts: Thought[]) {
     {
       date: string;
       day: string;
-      items: Array<{ id: string; tag: string; time: string; text: string; links: string[] }>;
+      items: Array<{
+        id: string;
+        tag: string;
+        time: string;
+        text: string;
+        links: string[];
+        memoryAllowed: boolean;
+      }>;
     }
   >();
 
@@ -185,6 +236,7 @@ function groupThoughtsByDay(thoughts: Thought[]) {
       time: new Intl.DateTimeFormat("it-IT", { hour: "2-digit", minute: "2-digit" }).format(date),
       text: thought.text,
       links: thought.tags.slice(1),
+      memoryAllowed: thought.memoryAllowed === true,
     });
 
     groups.set(key, group);
@@ -194,6 +246,7 @@ function groupThoughtsByDay(thoughts: Thought[]) {
 }
 
 function sourceLabel(source: Thought["source"]) {
+  if (source === "dream") return "Sogno";
   if (source === "chat") return "Conversazione";
   if (source === "capture") return "Riflessione";
   return "Import";

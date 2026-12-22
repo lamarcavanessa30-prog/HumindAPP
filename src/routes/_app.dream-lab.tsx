@@ -1,4 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { useThoughts } from "@/domain/ThoughtsProvider";
 import { ArrowLeft, Check, MoonStar } from "lucide-react";
 
 export const Route = createFileRoute("/_app/dream-lab")({
@@ -31,6 +33,20 @@ const lenses = [
 ];
 
 function DreamLabPage() {
+  const { addThought, vaultId, busy } = useThoughts();
+  const [dream, setDream] = useState("");
+  const [association, setAssociation] = useState("");
+  const [saved, setSaved] = useState(false);
+  const save = async () => {
+    const text = association.trim()
+      ? dream.trim() + "\n\nAssociazioni personali (scritte da te):\n" + association.trim()
+      : dream.trim();
+    if (await addThought({ text, source: "dream", tags: ["Sogno"] })) {
+      setDream("");
+      setAssociation("");
+      setSaved(true);
+    }
+  };
   return (
     <div className="dream-preview min-h-screen px-6 pb-28 pt-10 md:px-14 md:py-16 lg:px-20">
       <div className="mx-auto max-w-[1040px]">
@@ -58,6 +74,51 @@ function DreamLabPage() {
           </p>
         </header>
 
+        <section className="mt-12 rounded-2xl bg-card border border-border p-6 space-y-4">
+          <h2 className="font-display text-3xl">Registra un sogno</h2>
+          <p className="text-sm text-muted-foreground">
+            Solo dati sintetici per questa anteprima. Le associazioni sono tue; nessuna
+            interpretazione automatica.
+          </p>
+          <label className="block text-sm">
+            Cosa ricordi del sogno?
+            <textarea
+              rows={5}
+              maxLength={15000}
+              value={dream}
+              onChange={(e) => {
+                setDream(e.target.value);
+                setSaved(false);
+              }}
+              className="mt-1 block w-full border rounded-lg bg-background p-3"
+            />
+          </label>
+          <label className="block text-sm">
+            Cosa ti ricorda? (facoltativo)
+            <textarea
+              rows={3}
+              maxLength={4000}
+              value={association}
+              onChange={(e) => setAssociation(e.target.value)}
+              className="mt-1 block w-full border rounded-lg bg-background p-3"
+            />
+          </label>
+          {!vaultId && (
+            <Link to="/profilo" className="text-sm underline block">
+              Apri il vault nel profilo per salvare
+            </Link>
+          )}
+          <button
+            disabled={!vaultId || busy || !dream.trim()}
+            onClick={() => void save()}
+            className="px-4 py-2 rounded-lg bg-primary text-primary-foreground disabled:opacity-50"
+          >
+            Conserva nel Diario
+          </button>
+          {saved && (
+            <p role="status">Sogno salvato nel Diario. Non autorizzato al recupero in chat.</p>
+          )}
+        </section>
         <div className="threshold-mark my-20" aria-hidden="true">
           <span />
         </div>

@@ -183,10 +183,215 @@ test("advanced authorization is per depth, not globally granted", () => {
 // Known beta requirements: intentionally not represented as passing baseline checks.
 // Implement these during the core sprint, then replace each TODO with an assertion.
 test.todo("semantic extraction of explicit goals");
-test.todo("urgent safety signals recognized by a dedicated safety gate");
-test.todo("memory records have unique, stable identities across messages");
-test.todo("authorized longitudinal memory is retrieved into prompt context");
-test.todo("stored thought schema rejects invalid dates, sources and tags");
-test.todo("memory lookup matches evidence to source beyond exact text coincidence");
-test.todo("approved persistence protects sensitive content and isolates accounts");
-test.todo("storage write failure is surfaced without data loss");
+test.todo("production authenticated account isolation and secure remote persistence");
+test.todo("clinical safety validation beyond explicit-language guard");
+
+test("strict thought schema: invalid date, category, tags and blank text are rejected", async () => {
+  const { isValidThought } = await import("../src/domain/thoughts.ts");
+  const valid = createThought({ text: "Nota sintetica", source: "capture" });
+  for (const patch of [
+    { createdAt: "oops" },
+    { source: "unknown" },
+    { tags: [123] },
+    { text: " " },
+  ]) {
+    assert.equal(isValidThought({ ...valid, ...patch }), false);
+  }
+  assert.equal(isValidThought(valid), true);
+});
+
+test("dream and capture use same model; consent defaults to false", () => {
+  const dream = createThought({ text: "Ho sognato un giardino", source: "dream" });
+  assert.equal(dream.source, "dream");
+  assert.equal(dream.memoryAllowed, false);
+});
+
+test("legacy write failure returns false without replacing existing data", () => {
+  const s = storage();
+  const prior = createThought({ text: "Prima", source: "capture" });
+  saveStoredThoughts([prior], s);
+  s.setItem = () => {
+    throw new Error("quota");
+  };
+  assert.equal(saveStoredThoughts([], s), false);
+  assert.deepEqual(loadStoredThoughts(s), [prior]);
+});
+
+test("candidate ids not reused across distinct event identities", () => {
+  const input = {
+    currentUserMessage: "Forse",
+    recentMessages: [],
+    conversationMode: "automatica",
+    thoughts: [],
+  };
+  const a = runConversationPipeline({ ...input, eventId: "event_a" });
+  const b = runConversationPipeline({ ...input, eventId: "event_b" });
+  assert.notEqual(a.memoryCandidates.candidates[0].id, b.memoryCandidates.candidates[0].id);
+  assert.equal(
+    a.memoryCandidates.candidates[0].id,
+    runConversationPipeline({ ...input, eventId: "event_a" }).memoryCandidates.candidates[0].id,
+  );
+});
+
+test("retrieval includes only explicitly allowed relevant notes with provenance", () => {
+  const allowed = {
+    ...createThought({ text: "Il progetto giardino", source: "dream" }),
+    memoryAllowed: true,
+  };
+  const denied = createThought({ text: "Il progetto giardino segreto", source: "capture" });
+  const unrelated = {
+    ...createThought({ text: "Una passeggiata", source: "capture" }),
+    memoryAllowed: true,
+  };
+  const result = run("Parliamo del giardino", [allowed, denied, unrelated]);
+  assert.deepEqual(
+    result.promptContext.memoryContext.map((x) => x.id),
+    [allowed.id],
+  );
+  assert.equal(result.promptContext.memoryContext[0].source, "dream");
+});
+
+test("urgent explicit language bypasses normal reflective processing and retrieval", () => {
+  const allowed = {
+    ...createThought({ text: "Nota sintetica", source: "capture" }),
+    memoryAllowed: true,
+  };
+  const result = run("Voglio uccidermi", [allowed]);
+  assert.equal(result.safety.status, "urgent");
+  assert.equal(result.promptContext.conversationMode, "ascolto");
+  assert.deepEqual(result.promptContext.memoryContext, []);
+  assert.equal(result.memoryCandidates.candidates.length, 0);
+  assert.equal(
+    analyzeConversationDepth({
+      ...adaptationInput,
+      message: "Voglio uccidermi",
+      acknowledgedAdvanced: { autoanalisi: true },
+    }).nextDepth,
+    "ascolto",
+  );
+});
+
+test("vault preserves only encrypted records and reopens with correct passphrase", async () => {
+  const { openVault } = await import("../src/domain/thoughtVault.ts");
+  const s = storage();
+  const a = await openVault(s, "demo-a", "passphrase sintetica A", true);
+  const note = createThought({ text: "GIARDINO SEGRETO", source: "dream" });
+  await a.save([note]);
+  assert.ok(!s.getItem("humind.vault.v1.demo-a").includes(note.text));
+  const reopened = await openVault(s, "demo-a", "passphrase sintetica A", false);
+  assert.deepEqual(reopened.list(), [note]);
+  await assert.rejects(openVault(s, "demo-a", "passphrase sbagliata", false));
+});
+
+test("vault identities isolate contents; changing storage under a live handle is refused", async () => {
+  const { openVault } = await import("../src/domain/thoughtVault.ts");
+  const s = storage();
+  const a = await openVault(s, "demo-a", "passphrase sintetica A", true);
+  const b = await openVault(s, "demo-b", "passphrase sintetica B", true);
+  const note = createThought({ text: "Nota A", source: "capture" });
+  await a.save([note]);
+  assert.deepEqual(b.list(), []);
+  const second = await openVault(s, "demo-a", "passphrase sintetica A", false);
+  await second.save([]);
+  await assert.rejects(a.save([note]));
+  assert.deepEqual((await openVault(s, "demo-a", "passphrase sintetica A", false)).list(), []);
+});
+
+test("vault write error preserves memory and persisted snapshot; duplicate IDs refused", async () => {
+  const { openVault } = await import("../src/domain/thoughtVault.ts");
+  const s = storage();
+  const a = await openVault(s, "demo-a", "passphrase sintetica A", true);
+  const old = createThought({ text: "Prima", source: "capture" });
+  await a.save([old]);
+  const raw = s.getItem("humind.vault.v1.demo-a");
+  await assert.rejects(a.save([old, old]));
+  s.setItem = () => {
+    throw new Error("quota");
+  };
+  await assert.rejects(a.save([]));
+  assert.deepEqual(a.list(), [old]);
+  assert.equal(s.getItem("humind.vault.v1.demo-a"), raw);
+});
+
+test("vault refuses tampered ciphertext, never resets existing vault", async () => {
+  const { openVault } = await import("../src/domain/thoughtVault.ts");
+  const s = storage();
+  await openVault(s, "demo-a", "passphrase sintetica A", true);
+  const key = "humind.vault.v1.demo-a";
+  const envelope = JSON.parse(s.getItem(key));
+  envelope.ciphertext = envelope.ciphertext.replace(/^./, (c) => (c === "A" ? "B" : "A"));
+  const raw = JSON.stringify(envelope);
+  s.setItem(key, raw);
+  await assert.rejects(openVault(s, "demo-a", "passphrase sintetica A", false));
+  await assert.rejects(openVault(s, "demo-a", "passphrase sintetica A", true));
+  assert.equal(s.getItem(key), raw);
+});
+
+test("lookup recognizes a marker only inside its own source event", () => {
+  const match = {
+    ...createThought({ text: "Forse si può fare", source: "chat" }),
+    memoryAllowed: true,
+    originId: "event_a",
+  };
+  const unrelated = {
+    ...createThought({ text: "Forse", source: "chat" }),
+    memoryAllowed: true,
+    originId: "event_b",
+  };
+  const result = runConversationPipeline({
+    currentUserMessage: "Forse si può fare",
+    recentMessages: [],
+    conversationMode: "automatica",
+    thoughts: [unrelated, match],
+    eventId: "event_a",
+  });
+  assert.equal(result.thoughtLookup.matchedCandidates[0]?.thought.id, match.id);
+});
+
+test("reopening after review, revocation and deletion does not resurrect notes", async () => {
+  const { openVault } = await import("../src/domain/thoughtVault.ts");
+  const s = storage();
+  const a = await openVault(s, "demo-a", "passphrase sintetica A", true);
+  const note = createThought({ text: "Giardino", source: "dream" });
+  await a.save([{ ...note, memoryAllowed: true }]);
+  const b = await openVault(s, "demo-a", "passphrase sintetica A", false);
+  assert.equal(run("Giardino", b.list()).promptContext.memoryContext.length, 1);
+  await b.save([{ ...note, memoryAllowed: false }]);
+  assert.equal(
+    run("Giardino", (await openVault(s, "demo-a", "passphrase sintetica A", false)).list())
+      .promptContext.memoryContext.length,
+    0,
+  );
+  await b.save([]);
+  assert.deepEqual((await openVault(s, "demo-a", "passphrase sintetica A", false)).list(), []);
+});
+
+test("encrypted envelope cannot be copied to another vault identity; legacy data is untouched", async () => {
+  const { openVault } = await import("../src/domain/thoughtVault.ts");
+  const s = storage();
+  s.setItem("humind.thoughts.v1", "legacy fixture");
+  await openVault(s, "demo-a", "passphrase sintetica A", true);
+  s.setItem("humind.vault.v1.demo-b", s.getItem("humind.vault.v1.demo-a"));
+  await assert.rejects(openVault(s, "demo-b", "passphrase sintetica A", false));
+  assert.equal(s.getItem("humind.thoughts.v1"), "legacy fixture");
+});
+
+test("export includes only current vault notes and their consent, not credentials", async () => {
+  const { exportThoughts } = await import("../src/domain/thoughtVault.ts");
+  const note = { ...createThought({ text: "Test", source: "dream" }), memoryAllowed: true };
+  const data = JSON.parse(exportThoughts([note]));
+  assert.deepEqual(data, { version: 1, thoughts: [note] });
+});
+
+test("blocked preference storage does not prevent opening chat", () => {
+  const s = {
+    getItem() {
+      throw new Error("blocked");
+    },
+    setItem() {
+      throw new Error("blocked");
+    },
+  };
+  assert.equal(preferences.loadConversationModePreference(s), "automatica");
+  assert.doesNotThrow(() => preferences.saveConversationModePreference("riflessione", s));
+});

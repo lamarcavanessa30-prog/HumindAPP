@@ -18,7 +18,11 @@ type PreferenceStorage = Pick<Storage, "getItem" | "setItem">;
 
 function getBrowserPreferenceStorage(): PreferenceStorage | undefined {
   if (typeof window === "undefined") return undefined;
-  return window.localStorage;
+  try {
+    return window.localStorage;
+  } catch {
+    return undefined;
+  }
 }
 
 export function isConversationModePreference(
@@ -32,8 +36,12 @@ export function loadConversationModePreference(
 ): ConversationModePreference {
   if (!storage) return DEFAULT_CONVERSATION_MODE;
 
-  const savedMode = storage.getItem(CONVERSATION_MODE_STORAGE_KEY);
-  return isConversationModePreference(savedMode) ? savedMode : DEFAULT_CONVERSATION_MODE;
+  try {
+    const savedMode = storage.getItem(CONVERSATION_MODE_STORAGE_KEY);
+    return isConversationModePreference(savedMode) ? savedMode : DEFAULT_CONVERSATION_MODE;
+  } catch {
+    return DEFAULT_CONVERSATION_MODE;
+  }
 }
 
 export function saveConversationModePreference(
@@ -41,7 +49,11 @@ export function saveConversationModePreference(
   storage = getBrowserPreferenceStorage(),
 ) {
   if (!storage) return;
-  storage.setItem(CONVERSATION_MODE_STORAGE_KEY, mode);
+  try {
+    storage.setItem(CONVERSATION_MODE_STORAGE_KEY, mode);
+  } catch {
+    /* preference is optional */
+  }
 }
 
 // An advanced preference records a choice, not ongoing session consent.

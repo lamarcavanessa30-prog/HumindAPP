@@ -1,7 +1,7 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Sparkles, Send, Paperclip, BookMarked, AlertTriangle, X, Wind, Clock } from "lucide-react";
-import { suggestPracticeForText } from "./_app.pause";
+import { Sparkles, Send, BookMarked, AlertTriangle, X } from "lucide-react";
+import { assessSafety, urgentReply } from "@/domain/safetyGate";
 import {
   analyzeConversationDepth,
   isAdvancedConversationDepth,
@@ -24,7 +24,7 @@ export const Route = createFileRoute("/_app/chat")({
   component: ChatPage,
 });
 
-type Msg = { id: number; from: "me" | "ai"; text: string; refs?: string[]; level?: DepthId };
+type Msg = { id: string; from: "me" | "ai"; text: string; refs?: string[]; level?: DepthId };
 type DepthId = ConversationDepthId;
 type ModeId = ConversationModePreference;
 
@@ -37,7 +37,6 @@ type Depth = {
   description: string;
   guide: string;
   reply: string;
-  refs?: string[];
   advanced?: boolean;
   warning?: string;
 };
@@ -51,8 +50,7 @@ const DEPTHS: Depth[] = [
     tagline: "Ti ascolto.",
     description: "Spazio, attenzione e chiarimento leggero. Nessuna interpretazione.",
     guide: "Hu-Mind ascolta e aiuta a chiarire. Non scava, non conclude.",
-    reply:
-      "Resto qui con te. Quello che mi stai dicendo ha senso, e non c'è bisogno di andare oltre adesso. Vuoi raccontarmi ancora un po' come la stai vivendo?",
+    reply: "Se vuoi, puoi raccontare qualcosa in più di ciò che hai scritto.",
   },
   {
     id: "riflessione",
@@ -63,8 +61,7 @@ const DEPTHS: Depth[] = [
     description:
       "Osservazioni leggere, collegamenti semplici, domande aperte. Profondità moderata.",
     guide: "Hu-Mind propone osservazioni leggere e domande aperte. Modalità predefinita.",
-    reply:
-      "Mm, resto un attimo qui con te su questa cosa. Posso chiederti — cosa cambierebbe, se invece di trattenerla la lasciassi semplicemente stare?",
+    reply: "Quale parte di ciò che hai scritto vorresti chiarire?",
   },
   {
     id: "esplorazione",
@@ -75,9 +72,7 @@ const DEPTHS: Depth[] = [
     description:
       "Più curiosità, ricerca di significati, collegamenti tra eventi, Domande Vive più frequenti.",
     guide: "Hu-Mind esplora temi ricorrenti e propone collegamenti tra esperienze diverse.",
-    reply:
-      "C'è qualcosa che torna, qui. Potrebbe collegarsi a un filo che hai già nominato: il bisogno di rallentare prima che le cose ti chiedano qualcosa. Vivi questi due momenti come parte della stessa domanda?",
-    refs: ["Memoria recente", "Filo ricorrente"],
+    reply: "Ci sono collegamenti con altre esperienze che vorresti esplorare tu?",
   },
   {
     id: "autoanalisi",
@@ -92,8 +87,7 @@ const DEPTHS: Depth[] = [
     advanced: true,
     warning: "Questa modalità può portare a riflessioni profonde e a domande impegnative.",
     reply:
-      "Provo a tenere insieme alcuni fili. Nelle cose che scrivi sembra tornare un movimento simile: ti carichi di compiti quando vuoi rendere tangibile il valore di ciò che fai. Risuona, oppure ti sembra che stia forzando il collegamento?",
-    refs: ["Pattern narrativo", "Valori personali"],
+      "Quali ricorrenze osservi tu? In questa anteprima non vengono dedotti pattern personali.",
   },
   {
     id: "specchio",
@@ -107,7 +101,7 @@ const DEPTHS: Depth[] = [
     advanced: true,
     warning: "Questa modalità restituisce osservazioni dirette. Può risultare confrontante.",
     reply:
-      "Nelle ultime settimane hai espresso il desiderio di maggiore vicinanza, ma hai raccontato anche diversi episodi in cui hai preso distanza quando qualcuno si è avvicinato. Te lo restituisco così, senza conclusioni.",
+      "La restituzione automatica dei pattern non è ancora attiva. Puoi scegliere una nota da rileggere.",
   },
 ];
 
@@ -127,7 +121,9 @@ function formatThoughtRef(createdAt: string) {
 }
 
 function ChatPage() {
-  const { addThought, thoughts } = useThoughts();
+  const { addThought, thoughts, vaultId, busy } = useThoughts();
+  const [savedIds, setSavedIds] = useState<string[]>([]);
+  const [safetyHold, setSafetyHold] = useState(false);
   const [modeId, setModeId] = useState<ModeId>(DEFAULT_CONVERSATION_MODE);
   const [depthId, setDepthId] = useState<DepthId>("ascolto");
   const [modeRestored, setModeRestored] = useState(false);
@@ -135,18 +131,13 @@ function ChatPage() {
   const [pendingDepth, setPendingDepth] = useState<Depth | null>(null);
   const [messages, setMessages] = useState<Msg[]>([
     {
-      id: 1,
+      id: "intro",
       from: "ai",
-      text: "Ehi, bentornata. Scrivi quello che ti attraversa: lo conserverò nella tua memoria narrativa e potremo osservarne i fili nel tempo.",
+      text: "Questa è una conversazione di prova con risposte locali predefinite, non ancora AI. I messaggi non vengono salvati automaticamente.",
       level: "ascolto",
     },
   ]);
   const [input, setInput] = useState("");
-  const [suggestion, setSuggestion] = useState<ReturnType<typeof suggestPracticeForText>>(null);
-  const [userMsgCount, setUserMsgCount] = useState(0);
-  const [lastSuggestionAt, setLastSuggestionAt] = useState(-99);
-  const [dismissed, setDismissed] = useState<string[]>([]);
-
   // Restore only the user's mode preference. Conversation content stays out of localStorage.
   useEffect(() => {
     const restored = resolveRestoredConversationMode(loadConversationModePreference());
@@ -162,11 +153,8 @@ function ChatPage() {
   }, [modeId, modeRestored]);
 
   const depth = DEPTHS.find((d) => d.id === depthId) ?? DEPTHS[1];
-  const latestThoughtRefs = thoughts
-    .slice(0, 2)
-    .map((thought) => formatThoughtRef(thought.createdAt));
-
   const requestDepth = (next: Depth) => {
+    if (safetyHold) return;
     if (isAdvancedConversationDepth(next.id) && !acknowledgedAdvanced[next.id]) {
       setPendingDepth(next);
       return;
@@ -184,7 +172,7 @@ function ChatPage() {
     setMessages((m) => [
       ...m,
       {
-        id: Date.now(),
+        id: crypto.randomUUID(),
         from: "ai",
         text: `Cambio di profondità — ora siamo in modalità ${next.label}. ${next.tagline}`,
         level: next.id,
@@ -193,7 +181,7 @@ function ChatPage() {
   };
 
   const confirmAdvanced = () => {
-    if (!pendingDepth) return;
+    if (!pendingDepth || safetyHold) return;
     setAcknowledgedAdvanced((a) => ({ ...a, [pendingDepth.id]: true }));
     setModeId(pendingDepth.id);
     applyDepth(pendingDepth);
@@ -201,79 +189,73 @@ function ChatPage() {
   };
 
   const activateAutomaticMode = () => {
+    if (safetyHold) return;
     setPendingDepth(null);
     setModeId(DEFAULT_CONVERSATION_MODE);
   };
 
   const send = () => {
-    if (!input.trim()) return;
-    const text = input;
-    const recentConversation: ConversationPipelineMessage[] = [
-      ...messages.slice(-6).map(
-        (message): ConversationPipelineMessage => ({
-          role: message.from === "me" ? "user" : "assistant",
-          text: message.text,
-        }),
-      ),
-      { role: "user", text },
-    ];
-    const { promptContext, ...unusedPipelineResult } = runConversationPipeline({
+    const text = input.trim();
+    if (!text || text.length > 20000) return;
+    const id = crypto.randomUUID();
+    setInput("");
+    const userMessage: Msg = { id, from: "me", text };
+    if (safetyHold || assessSafety(text).status === "urgent") {
+      setSafetyHold(true);
+      setPendingDepth(null);
+      setAcknowledgedAdvanced({});
+      setDepthId("ascolto");
+      setModeId("ascolto");
+      setMessages((m) => [
+        ...m,
+        userMessage,
+        { id: crypto.randomUUID(), from: "ai", text: urgentReply, level: "ascolto" },
+      ]);
+      return;
+    }
+    const recentConversation: ConversationPipelineMessage[] = messages.slice(-6).map((message) => ({
+      role: message.from === "me" ? "user" : "assistant",
+      text: message.text,
+    }));
+    const result = runConversationPipeline({
+      eventId: id,
       currentUserMessage: text,
       recentMessages: recentConversation,
       conversationMode: modeId,
       thoughts,
     });
-    void unusedPipelineResult;
-
-    addThought({ text, source: "chat", tags: ["Conversazione"] });
-    setMessages((m) => [...m, { id: Date.now(), from: "me", text }]);
-    setInput("");
-    const nextCount = userMsgCount + 1;
-    setUserMsgCount(nextCount);
-    // Build rolling context: last few user messages, oldest → newest.
     const recentUserTexts = [
       ...messages
-        .filter((mm) => mm.from === "me")
+        .filter((m) => m.from === "me")
         .slice(-3)
-        .map((mm) => mm.text),
+        .map((m) => m.text),
       text,
     ];
     const adaptation =
-      promptContext.conversationMode === DEFAULT_CONVERSATION_MODE
+      modeId === DEFAULT_CONVERSATION_MODE
         ? analyzeConversationDepth({
-            message: promptContext.currentUserMessage,
+            message: text,
             recentUserMessages: recentUserTexts,
             currentDepth: depthId,
             acknowledgedAdvanced,
           })
         : null;
-    const nextDepthId = adaptation?.nextDepth ?? depthId;
-    const current = DEPTHS.find((d) => d.id === nextDepthId) ?? DEPTHS[1];
-
-    if (adaptation && nextDepthId !== depthId) {
-      setDepthId(nextDepthId);
-    }
-
-    setTimeout(() => {
-      setMessages((m) => [
-        ...m,
-        {
-          id: Date.now() + 1,
-          from: "ai",
-          text: current.reply,
-          refs: current.refs ?? latestThoughtRefs,
-          level: current.id,
-        },
-      ]);
-      // Contextual practice suggestion — based on sentiment + recurring themes
-      // across the last few user messages. Throttled to at most one every 4
-      // user messages and never the same dismissed practice.
-      const candidate = suggestPracticeForText(recentUserTexts);
-      if (candidate && !dismissed.includes(candidate.id) && nextCount - lastSuggestionAt >= 4) {
-        setSuggestion(candidate);
-        setLastSuggestionAt(nextCount);
-      }
-    }, 800);
+    const nextDepth = adaptation?.nextDepth ?? depthId;
+    setDepthId(nextDepth);
+    const current = DEPTHS.find((d) => d.id === nextDepth) ?? DEPTHS[0];
+    setMessages((m) => [
+      ...m,
+      userMessage,
+      {
+        id: crypto.randomUUID(),
+        from: "ai",
+        text: current.reply,
+        level: current.id,
+        refs: result.promptContext.memoryContext.map(
+          (t) => "Nota autorizzata · " + formatThoughtRef(t.createdAt) + " · " + t.id.slice(-8),
+        ),
+      },
+    ]);
   };
 
   return (
@@ -355,19 +337,14 @@ function ChatPage() {
             <p className="mt-1 text-xs text-muted-foreground">{depth.guide}</p>
           </div>
 
-          {thoughts.length > 0 && (
-            <div className="rounded-2xl border border-border/60 bg-card/60 px-4 py-3">
-              <div className="text-[10px] uppercase tracking-widest text-muted-foreground mb-2">
-                Memoria recente
-              </div>
-              <div className="space-y-1.5">
-                {thoughts.slice(0, 2).map((thought) => (
-                  <p key={thought.id} className="truncate text-xs text-foreground/75">
-                    {thought.text}
-                  </p>
-                ))}
-              </div>
-            </div>
+          <p className="text-xs text-muted-foreground">
+            Risposte dimostrative, ricerca locale delle sole note autorizzate.
+          </p>
+          {safetyHold && (
+            <p role="status" className="text-sm">
+              Modalità di sicurezza: analisi avanzata e memorizzazione sospese per questa
+              conversazione.
+            </p>
           )}
         </div>
       </div>
@@ -391,7 +368,26 @@ function ChatPage() {
                 )}
                 {m.from === "me" ? (
                   <div className="max-w-[78%] rounded-2xl rounded-tr-sm px-5 py-3 bg-primary text-primary-foreground shadow-soft">
-                    <p className="leading-relaxed">{m.text}</p>
+                    <p className="leading-relaxed whitespace-pre-wrap break-words">{m.text}</p>
+                    {vaultId && !safetyHold && assessSafety(m.text).status !== "urgent" && (
+                      <button
+                        disabled={busy || savedIds.includes(m.id)}
+                        className="mt-2 text-xs underline disabled:opacity-70"
+                        onClick={async () => {
+                          if (
+                            await addThought({
+                              text: m.text,
+                              source: "chat",
+                              originId: m.id,
+                              tags: ["Conversazione"],
+                            })
+                          )
+                            setSavedIds((ids) => [...ids, m.id]);
+                        }}
+                      >
+                        {savedIds.includes(m.id) ? "Salvato nel Diario" : "Salva nel Diario"}
+                      </button>
+                    )}
                   </div>
                 ) : (
                   <div className="max-w-[78%]">
@@ -401,9 +397,9 @@ function ChatPage() {
                       </div>
                     )}
                     <p className="font-display text-lg leading-relaxed text-foreground">{m.text}</p>
-                    {m.refs && (
+                    {!!m.refs?.length && (
                       <div className="mt-3 flex flex-wrap gap-2">
-                        {m.refs.map((r) => (
+                        {m.refs?.map((r) => (
                           <span
                             key={r}
                             className="inline-flex items-center gap-1.5 text-xs px-3 py-1 rounded-full bg-secondary text-secondary-foreground border border-border/60"
@@ -421,64 +417,12 @@ function ChatPage() {
         </div>
       </div>
 
-      {/* Contextual practice suggestion */}
-      {suggestion && (
-        <div className="px-6 md:px-12">
-          <div className="max-w-3xl mx-auto rounded-2xl border border-border/60 bg-secondary/40 p-4 flex items-start gap-3">
-            <div className="size-9 shrink-0 rounded-full bg-primary/10 grid place-items-center">
-              <Wind className="size-4 text-primary" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
-                Suggerimento gentile
-              </div>
-              <p className="mt-1 text-sm leading-relaxed">
-                Potrebbe esserti utile una breve pausa guidata di {suggestion.minutes} minuti prima
-                di continuare: <span className="font-medium">{suggestion.title}</span>.
-              </p>
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                <Link
-                  to="/pause"
-                  onClick={() => setSuggestion(null)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs bg-primary text-primary-foreground hover:opacity-90 transition"
-                >
-                  <Clock className="size-3" /> Apri la pausa
-                </Link>
-                <button
-                  onClick={() => setSuggestion(null)}
-                  className="px-3 py-1.5 rounded-lg text-xs text-muted-foreground hover:bg-muted transition"
-                >
-                  Ignora
-                </button>
-                <button
-                  onClick={() => {
-                    setDismissed((d) => [...d, suggestion.id]);
-                    setSuggestion(null);
-                  }}
-                  className="px-3 py-1.5 rounded-lg text-xs text-muted-foreground hover:bg-muted transition"
-                >
-                  Non proporla più
-                </button>
-              </div>
-            </div>
-            <button
-              onClick={() => setSuggestion(null)}
-              className="size-7 grid place-items-center rounded-md text-muted-foreground hover:bg-muted"
-            >
-              <X className="size-3.5" />
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* Composer */}
       <div className="px-6 md:px-12 pb-8 pt-4">
         <div className="max-w-3xl mx-auto glass rounded-2xl shadow-soft p-3 flex items-end gap-2">
-          <button className="size-10 grid place-items-center rounded-xl hover:bg-muted transition text-muted-foreground">
-            <Paperclip className="size-4" />
-          </button>
           <textarea
             aria-label="Scrivi un messaggio"
+            maxLength={20000}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => {
@@ -504,8 +448,8 @@ function ChatPage() {
           </button>
         </div>
         <div className="max-w-3xl mx-auto mt-3 text-[11px] text-muted-foreground text-center">
-          Nessuna fretta. Scrivi come parleresti. · Hu-Mind offre memoria narrativa, non giudizi
-          sulla persona.
+          Nessun salvataggio automatico. Per conservare una nota, apri il vault nel profilo e scegli
+          Salva nel Diario.
         </div>
       </div>
 

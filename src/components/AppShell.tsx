@@ -37,14 +37,18 @@ const secondaryNav = [
 
 export function AppShell() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const { addThought } = useThoughts();
+  const { addThought, vaultId, busy, error } = useThoughts();
   const [captureOpen, setCaptureOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [thought, setThought] = useState("");
   const [tag, setTag] = useState("Riflessione");
 
-  const saveThought = () => {
-    const saved = addThought({ text: thought, source: "capture", tags: [tag] });
+  const saveThought = async () => {
+    const saved = await addThought({
+      text: thought,
+      source: tag === "Sogno" ? "dream" : "capture",
+      tags: [tag],
+    });
     if (!saved) return;
     setThought("");
     setTag("Riflessione");
@@ -124,7 +128,22 @@ export function AppShell() {
       )}
 
       <main className="min-w-0 flex-1 pt-16 md:pt-0">
-        <Outlet />
+        <div className="px-5 py-2 text-xs bg-secondary border-b border-border/60">
+          Anteprima tecnica · solo dati sintetici.{" "}
+          {vaultId ? (
+            "Vault locale aperto."
+          ) : (
+            <Link to="/profilo" className="underline">
+              Apri il vault per conservare note.
+            </Link>
+          )}
+          {error && (
+            <p role="alert" className="mt-1 text-destructive">
+              {error}
+            </p>
+          )}
+        </div>
+        <Outlet key={vaultId ?? "locked"} />
       </main>
 
       {pathname !== "/" && pathname !== "/chat" && (
@@ -146,6 +165,20 @@ export function AppShell() {
             className="w-full max-w-xl bg-card p-6 shadow-float md:p-8"
           >
             <p className="editorial-kicker">Cattura un pensiero</p>
+            {!vaultId && (
+              <p className="text-sm mt-2">
+                Per salvare,{" "}
+                <Link to="/profilo" onClick={() => setCaptureOpen(false)} className="underline">
+                  apri il vault nel profilo
+                </Link>
+                .
+              </p>
+            )}
+            {error && (
+              <p role="alert" className="text-sm text-destructive">
+                {error}
+              </p>
+            )}
             <textarea
               autoFocus
               value={thought}
@@ -170,7 +203,7 @@ export function AppShell() {
               <Button variant="ghost" onClick={() => setCaptureOpen(false)}>
                 Annulla
               </Button>
-              <Button onClick={saveThought} disabled={!thought.trim()}>
+              <Button onClick={saveThought} disabled={!thought.trim() || !vaultId || busy}>
                 Conserva
               </Button>
             </div>
