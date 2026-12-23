@@ -11,10 +11,12 @@ export const Route = createFileRoute("/_app/diario")({
 function DiarioPage() {
   const [view, setView] = useState<"timeline" | "calendar">("timeline");
   const [query, setQuery] = useState("");
-  const { thoughts, vaultId, busy, reviewThought, deleteThought } = useThoughts();
+  const { thoughts, vaultId, busy, reviewThought, reviewAnalysis, deleteThought } = useThoughts();
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const filteredThoughts = thoughts.filter((thought) =>
-    thought.text.toLowerCase().includes(query.trim().toLowerCase()),
+    (thought.text + " " + (thought.dreamAssociation ?? ""))
+      .toLowerCase()
+      .includes(query.trim().toLowerCase()),
   );
   const entries = groupThoughtsByDay(filteredThoughts);
   const now = new Date();
@@ -40,26 +42,29 @@ function DiarioPage() {
             {thoughts.length} pensieri conservati · {vaultId ? "vault aperto" : "vault bloccato"}
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <div className="relative">
+        <div className="flex w-full min-w-0 flex-col gap-2 sm:flex-row sm:items-center lg:w-auto">
+          <div className="relative min-w-0 flex-1">
             <Search className="size-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
+              aria-label="Cerca nel Diario"
               placeholder="Cerca…"
-              className="bg-card border border-border/60 rounded-lg pl-9 pr-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring/30 w-56"
+              className="bg-card border border-border/60 rounded-lg pl-9 pr-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring/30 w-full min-w-0 lg:w-56"
             />
           </div>
-          <div className="flex rounded-lg bg-card border border-border/60 p-0.5">
+          <div className="flex w-full min-w-0 rounded-lg bg-card border border-border/60 p-0.5 sm:w-auto">
             <button
               onClick={() => setView("timeline")}
-              className={`px-3 py-1.5 text-sm rounded-md flex items-center gap-2 ${view === "timeline" ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
+              aria-pressed={view === "timeline"}
+              className={`flex flex-1 items-center justify-center gap-1 px-2 py-2 text-sm rounded-md sm:flex-none sm:gap-2 sm:px-3 ${view === "timeline" ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
             >
               <BookOpen className="size-4" /> Timeline
             </button>
             <button
               onClick={() => setView("calendar")}
-              className={`px-3 py-1.5 text-sm rounded-md flex items-center gap-2 ${view === "calendar" ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
+              aria-pressed={view === "calendar"}
+              className={`flex flex-1 items-center justify-center gap-1 px-2 py-2 text-sm rounded-md sm:flex-none sm:gap-2 sm:px-3 ${view === "calendar" ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
             >
               <Calendar className="size-4" /> Calendario
             </button>
@@ -86,13 +91,24 @@ function DiarioPage() {
                     {group.items.map((it) => (
                       <article
                         key={it.id}
+                        id={"note-" + it.id}
                         className="rounded-2xl bg-card border border-border/60 p-6 shadow-soft hover:shadow-float transition-all"
                       >
                         <div className="flex items-center gap-2 text-[11px] uppercase tracking-widest text-muted-foreground mb-2">
                           <span className="size-1.5 rounded-full bg-primary" />
                           {it.tag} · {it.time}
                         </div>
-                        <p className="font-display text-xl leading-relaxed">{it.text}</p>
+                        <p className="font-display text-xl leading-relaxed whitespace-pre-wrap break-words">
+                          {it.text}
+                        </p>
+                        {it.dreamAssociation && (
+                          <div className="mt-3 border-l-2 border-border pl-3">
+                            <p className="text-xs text-muted-foreground">
+                              Associazioni personali (scritte da te)
+                            </p>
+                            <p className="whitespace-pre-wrap break-words">{it.dreamAssociation}</p>
+                          </div>
+                        )}
                         <div className="mt-4 flex flex-wrap gap-3 text-sm">
                           <button
                             disabled={busy}
@@ -102,6 +118,15 @@ function DiarioPage() {
                             {it.memoryAllowed
                               ? "Revoca uso in conversazione"
                               : "Autorizza uso in conversazione"}
+                          </button>
+                          <button
+                            disabled={busy}
+                            className="underline"
+                            onClick={() => void reviewAnalysis(it.id, !it.analysisAllowed)}
+                          >
+                            {it.analysisAllowed
+                              ? "Revoca analisi e collegamenti"
+                              : "Autorizza Insight, Mappa e Dream Lab"}
                           </button>
                           {pendingDelete === it.id ? (
                             <>
@@ -157,7 +182,7 @@ function DiarioPage() {
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-7 gap-2">
+        <div className="grid grid-cols-7 gap-1 sm:gap-2">
           {["L", "M", "M", "G", "V", "S", "D"].map((d, i) => (
             <div
               key={i}
@@ -173,7 +198,8 @@ function DiarioPage() {
             return (
               <div
                 key={i}
-                className={`aspect-square rounded-xl border p-2 flex flex-col justify-between ${
+                aria-current={isToday ? "date" : undefined}
+                className={`min-w-0 aspect-square rounded-xl border p-1 sm:p-2 flex flex-col justify-between ${
                   isToday
                     ? "bg-primary text-primary-foreground border-primary"
                     : "bg-card border-border/60"
@@ -212,6 +238,8 @@ function groupThoughtsByDay(thoughts: Thought[]) {
         text: string;
         links: string[];
         memoryAllowed: boolean;
+        analysisAllowed: boolean;
+        dreamAssociation?: string;
       }>;
     }
   >();
@@ -237,6 +265,8 @@ function groupThoughtsByDay(thoughts: Thought[]) {
       text: thought.text,
       links: thought.tags.slice(1),
       memoryAllowed: thought.memoryAllowed === true,
+      analysisAllowed: thought.analysisAllowed === true,
+      dreamAssociation: thought.dreamAssociation,
     });
 
     groups.set(key, group);

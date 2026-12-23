@@ -62,6 +62,8 @@ function createMemoryRecordOrigin(draft: MemoryIntakeDraft): MemoryOrigin {
     source: "cognitive_candidate",
     sourceId: draft.candidate.id,
     eventId: draft.candidate.sourceEventId,
+    evidenceStart: draft.candidate.evidenceStart,
+    evidenceEnd: draft.candidate.evidenceEnd,
   };
 }
 

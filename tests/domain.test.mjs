@@ -24,7 +24,8 @@ const { validateMemoryPipeline } = await import("../src/domain/memoryPipelineVal
 const { NoopMemoryRepository } = await import("../src/domain/noopMemoryRepository.ts");
 const { saveStoredThoughts, loadStoredThoughts } = await import("../src/domain/thoughtStorage.ts");
 const { createThought } = await import("../src/domain/thoughts.ts");
-const { analyzeConversationDepth } = await import("../src/domain/conversationAdaptation.ts");
+const { analyzeConversationDepth, getNewAdvancedOffer } =
+  await import("../src/domain/conversationAdaptation.ts");
 const { createInsightPreview } = await import("../src/domain/insightPreview.ts");
 const preferences = await import("../src/domain/conversationPreferences.ts");
 
@@ -182,7 +183,7 @@ test("advanced authorization is per depth, not globally granted", () => {
 
 // Known beta requirements: intentionally not represented as passing baseline checks.
 // Implement these during the core sprint, then replace each TODO with an assertion.
-test.todo("semantic extraction of explicit goals");
+test.todo("general model-based semantic extraction beyond explicit Italian rules");
 test.todo("production authenticated account isolation and secure remote persistence");
 test.todo("clinical safety validation beyond explicit-language guard");
 
@@ -394,4 +395,410 @@ test("blocked preference storage does not prevent opening chat", () => {
   };
   assert.equal(preferences.loadConversationModePreference(s), "automatica");
   assert.doesNotThrow(() => preferences.saveConversationModePreference("riflessione", s));
+});
+
+test("explicit statements produce literal goal, preference, event and relationship evidence", () => {
+  const result = run(
+    "Vorrei imparare a suonare il piano. Preferisco leggere la sera. Oggi ho visitato il museo. Mia sorella mi ha scritto.",
+  );
+  assert.deepEqual(
+    result.extraction.goals.map((x) => x.evidence.text),
+    ["Vorrei imparare a suonare il piano."],
+  );
+  assert.deepEqual(
+    result.extraction.preferences.map((x) => x.evidence.text),
+    ["Preferisco leggere la sera."],
+  );
+  assert.deepEqual(
+    result.extraction.events.map((x) => x.evidence.text),
+    ["Oggi ho visitato il museo."],
+  );
+  assert.deepEqual(
+    result.extraction.relationships.map((x) => x.evidence.text),
+    ["Mia sorella mi ha scritto."],
+  );
+});
+
+test("negated, reported or hypothetical goals are not converted into personal goals", () => {
+  const result = run(
+    "Non voglio cambiare mestiere. Luca ha detto: «Vorrei partire». Se potessi, vorrei comprare una barca.",
+  );
+  assert.deepEqual(result.extraction.goals, []);
+});
+
+test("paraphrase retrieval uses explainable concept overlap, not common words", () => {
+  const relevant = {
+    ...createThought({ text: "Ho dormito male questa notte.", source: "capture" }),
+    memoryAllowed: true,
+  };
+  const unrelated = {
+    ...createThought({ text: "Questa mattina ho fatto una torta.", source: "capture" }),
+    memoryAllowed: true,
+  };
+  const denied = createThought({ text: "Sonno disturbato", source: "capture" });
+  const result = run("Vorrei riposarmi meglio", [unrelated, denied, relevant]);
+  assert.deepEqual(
+    result.promptContext.memoryContext.map((t) => t.id),
+    [relevant.id],
+  );
+  assert.equal(result.promptContext.memoryEvidence[0].quote, "dormito");
+  assert.equal(result.promptContext.memoryEvidence[0].noteId, relevant.id);
+  assert.equal(result.promptContext.memoryEvidence[0].kind, "waking_note");
+});
+
+test("common filler words alone cannot retrieve an old thought", () => {
+  const old = {
+    ...createThought({ text: "Questa cosa oggi è stata davvero bella.", source: "capture" }),
+    memoryAllowed: true,
+  };
+  assert.deepEqual(
+    run("Questa cosa oggi è stata davvero strana.", [old]).promptContext.memoryContext,
+    [],
+  );
+});
+
+test("longitudinal theme requires two distinct dates, meaningful evidence, and consent", async () => {
+  const { buildLongitudinalThemes } = await import("../src/domain/narrativeEngine.ts");
+  const thought = (text, date, allowed = true, source = "capture") => ({
+    ...createThought({ text, source }, new Date(date)),
+    memoryAllowed: allowed,
+    analysisAllowed: allowed,
+  });
+  const a = thought("Ho dormito male.", "2026-01-03T10:00:00Z");
+  const b = thought("Vorrei riposarmi.", "2026-04-04T10:00:00Z");
+  const same = thought("Sonno breve.", "2026-01-03T12:00:00Z");
+  const denied = thought("Dormire di più.", "2026-05-04T10:00:00Z", false);
+  const dream = thought("Ho sognato di dormire.", "2026-06-04T10:00:00Z", true, "dream");
+  assert.deepEqual(buildLongitudinalThemes([a, same, denied, dream]), []);
+  const themes = buildLongitudinalThemes([b, a, same, denied, dream]);
+  assert.equal(themes[0].concept, "rest");
+  assert.equal(themes[0].days, 2);
+  assert.equal(themes[0].firstDate, "2026-01-03");
+  assert.equal(themes[0].lastDate, "2026-04-04");
+  assert.deepEqual(new Set(themes[0].evidence.map((e) => e.noteId)), new Set([a.id, b.id]));
+});
+
+test("dream associations are separate from dream events and link only authorized waking notes", async () => {
+  const { linkDreamAssociations } = await import("../src/domain/narrativeEngine.ts");
+  const dream = {
+    ...createThought({
+      text: "Ho sognato un treno.",
+      source: "dream",
+      dreamAssociation: "Mi ricorda il lavoro.",
+    }),
+    memoryAllowed: true,
+    analysisAllowed: true,
+  };
+  assert.equal(dream.text, "Ho sognato un treno.");
+  assert.equal(dream.dreamAssociation, "Mi ricorda il lavoro.");
+  const match = {
+    ...createThought({ text: "Il mio impiego è cambiato.", source: "capture" }),
+    memoryAllowed: true,
+    analysisAllowed: true,
+  };
+  const wrong = {
+    ...createThought({ text: "Ho preso il treno.", source: "capture" }),
+    memoryAllowed: true,
+    analysisAllowed: true,
+  };
+  const denied = createThought({ text: "Nuovo lavoro", source: "capture" });
+  assert.deepEqual(
+    linkDreamAssociations(dream, [match, wrong, denied]).map((x) => x.note.id),
+    [match.id],
+  );
+  assert.deepEqual(linkDreamAssociations({ ...dream, analysisAllowed: false }, [match]), []);
+  assert.deepEqual(linkDreamAssociations({ ...dream, dreamAssociation: undefined }, [wrong]), []);
+});
+
+test("dream text cannot be assigned a waking association field on other source types", async () => {
+  const { isValidThought } = await import("../src/domain/thoughts.ts");
+  assert.equal(
+    isValidThought({
+      ...createThought({ text: "Nota", source: "chat" }),
+      dreamAssociation: "un sogno",
+    }),
+    false,
+  );
+});
+
+test("local response quotes evidence, presents possible link as question and avoids invented memories", async () => {
+  const { composeNarrativeReply } = await import("../src/domain/narrativeEngine.ts");
+  const note = {
+    ...createThought({ text: "Il mio impiego è cambiato.", source: "capture" }),
+    memoryAllowed: true,
+  };
+  const result = run("Vorrei cambiare lavoro.", [note]);
+  const reply = composeNarrativeReply(result.promptContext, result.extraction, "riflessione");
+  assert.match(reply, /Vorrei cambiare lavoro\./);
+  assert.match(reply, /\?/);
+  assert.match(reply, /impiego/);
+  const noMemory = run("Vorrei cambiare lavoro.", []);
+  assert.doesNotMatch(
+    composeNarrativeReply(noMemory.promptContext, noMemory.extraction, "riflessione"),
+    /impiego/,
+  );
+});
+
+test("provider proposals must be verbatim, bounded, and recognized category with no unsupported inference", async () => {
+  const { validateProviderProposals } = await import("../src/domain/narrativeProvider.ts");
+  const text = "Vorrei imparare il piano.";
+  const result = validateProviderProposals(text, [
+    { category: "goals", start: 0, end: text.length, quote: text },
+    { category: "relationships", start: 0, end: text.length, quote: "Ho una sorella." },
+    { category: "diagnosis", start: 0, end: text.length, quote: text },
+    { category: "goals", start: 0, end: text.length, quote: text, inference: "unsupported" },
+  ]);
+  assert.deepEqual(
+    result.map((p) => p.quote),
+    [text],
+  );
+});
+
+test("provider adapter receives no data unless explicitly authorized; urgent input skips it", async () => {
+  const { requestProviderProposals } = await import("../src/domain/narrativeProvider.ts");
+  let calls = 0;
+  const adapter = {
+    propose: async () => {
+      calls++;
+      return [];
+    },
+  };
+  assert.equal(
+    (await requestProviderProposals({ text: "Test", authorized: false, adapter })).status,
+    "not_authorized",
+  );
+  assert.equal(
+    (await requestProviderProposals({ text: "Voglio uccidermi", authorized: true, adapter }))
+      .status,
+    "safety_blocked",
+  );
+  assert.equal(calls, 0);
+  assert.equal(
+    (await requestProviderProposals({ text: "Test", authorized: true, adapter })).status,
+    "ok",
+  );
+  assert.equal(calls, 1);
+});
+
+test("provider failure has explicit unavailable result without fabricated output", async () => {
+  const { requestProviderProposals } = await import("../src/domain/narrativeProvider.ts");
+  const result = await requestProviderProposals({
+    text: "Test",
+    authorized: true,
+    adapter: {
+      propose: async () => {
+        throw new Error("offline");
+      },
+    },
+  });
+  assert.deepEqual(result, { status: "unavailable", proposals: [] });
+});
+
+test("chat-only consent is not sufficient for longitudinal insights or dream links", async () => {
+  const { buildLongitudinalThemes, linkDreamAssociations } =
+    await import("../src/domain/narrativeEngine.ts");
+  const a = {
+    ...createThought(
+      { text: "Ho dormito male.", source: "capture" },
+      new Date("2026-01-03T10:00:00Z"),
+    ),
+    memoryAllowed: true,
+  };
+  const b = {
+    ...createThought(
+      { text: "Vorrei riposarmi.", source: "capture" },
+      new Date("2026-02-03T10:00:00Z"),
+    ),
+    memoryAllowed: true,
+  };
+  const dream = {
+    ...createThought({ text: "Sogno", source: "dream", dreamAssociation: "Sonno" }),
+    memoryAllowed: true,
+  };
+  assert.deepEqual(buildLongitudinalThemes([a, b]), []);
+  assert.deepEqual(linkDreamAssociations(dream, [a, b]), []);
+  assert.equal(run("Sonno", [a, b]).promptContext.memoryContext.length, 2);
+});
+
+test("analysis consent does not grant conversation consent", async () => {
+  const { buildLongitudinalThemes } = await import("../src/domain/narrativeEngine.ts");
+  const a = {
+    ...createThought(
+      { text: "Ho dormito male.", source: "capture" },
+      new Date("2026-01-03T10:00:00Z"),
+    ),
+    analysisAllowed: true,
+  };
+  const b = {
+    ...createThought(
+      { text: "Vorrei riposarmi.", source: "capture" },
+      new Date("2026-02-03T10:00:00Z"),
+    ),
+    analysisAllowed: true,
+  };
+  assert.equal(buildLongitudinalThemes([a, b]).length, 1);
+  assert.deepEqual(run("Sonno", [a, b]).promptContext.memoryContext, []);
+});
+
+test("every extracted quote has exact offsets in the original current utterance", () => {
+  const text = "  Oggi ho visitato il museo. Vorrei tornarci. Forse. ";
+  const result = run(text);
+  for (const candidate of Object.values(result.extraction).flat()) {
+    const e = candidate.evidence;
+    assert.equal(text.slice(e.start, e.end), e.text);
+  }
+  assert.equal(result.extraction.events[0].evidence.start, 2);
+});
+
+test("quoted multi-sentence speech is not asserted as the user's own goal", () => {
+  assert.deepEqual(run("Luca ha detto: «Piove. Vorrei partire. Basta.»").extraction.goals, []);
+});
+
+test("duplicate copies of a note cannot manufacture longitudinal recurrence", async () => {
+  const { buildLongitudinalThemes } = await import("../src/domain/narrativeEngine.ts");
+  const a = {
+    ...createThought({ text: "Sonno", source: "capture" }, new Date("2026-01-03T10:00:00Z")),
+    analysisAllowed: true,
+  };
+  assert.deepEqual(
+    buildLongitudinalThemes([a, { ...a, createdAt: "2026-02-04T10:00:00.000Z" }]),
+    [],
+  );
+});
+
+test("a fabricated quote or incorrect source offsets are rejected before creating drafts", async () => {
+  const { validateCognitiveExtraction } = await import("../src/domain/cognitiveValidation.ts");
+  const result = run("Vorrei studiare.");
+  const extraction = {
+    ...result.extraction,
+    goals: [
+      {
+        evidence: { kind: "observed_text", text: "Vorrei partire.", start: 0, end: 15 },
+        inference: { label: "explicit_goal", confidence: "medium" },
+      },
+      {
+        evidence: { kind: "observed_text", text: "Vorrei studiare.", start: 1, end: 16 },
+        inference: { label: "explicit_goal", confidence: "medium" },
+      },
+    ],
+  };
+  const validated = validateCognitiveExtraction(extraction, "Vorrei studiare.");
+  assert.equal(validated.accepted.goals.length, 0);
+  assert.equal(validated.rejected.length, 2);
+});
+
+test("direct extraction does not analyze explicit urgent language", async () => {
+  const { extractCognitiveCandidates } = await import("../src/domain/cognitiveExtraction.ts");
+  const { composePromptContext } = await import("../src/domain/promptComposer.ts");
+  const context = composePromptContext({
+    currentUserMessage: "Voglio uccidermi. Forse.",
+    recentConversation: [],
+    conversationMode: "ascolto",
+  });
+  assert.equal(Object.values(extractCognitiveCandidates(context)).flat().length, 0);
+});
+
+test("dream association, separate consents and revocation persist across vault reopen", async () => {
+  const { openVault } = await import("../src/domain/thoughtVault.ts");
+  const { linkDreamAssociations } = await import("../src/domain/narrativeEngine.ts");
+  const s = storage();
+  const a = await openVault(s, "demo-a", "passphrase sintetica A", true);
+  const dream = {
+    ...createThought({
+      text: "Ho sognato una porta.",
+      source: "dream",
+      dreamAssociation: "Il lavoro.",
+    }),
+    analysisAllowed: true,
+  };
+  const note = {
+    ...createThought({ text: "Il mio impiego", source: "capture" }),
+    analysisAllowed: true,
+  };
+  await a.save([dream, note]);
+  const b = await openVault(s, "demo-a", "passphrase sintetica A", false);
+  assert.deepEqual(b.list(), [dream, note]);
+  assert.equal(linkDreamAssociations(b.list()[0], b.list()).length, 1);
+  assert.deepEqual(run("Lavoro", b.list()).promptContext.memoryEvidence, []);
+  await b.save([dream, { ...note, analysisAllowed: false }]);
+  assert.equal(
+    linkDreamAssociations(
+      b.list()[0],
+      (await openVault(s, "demo-a", "passphrase sintetica A", false)).list(),
+    ).length,
+    0,
+  );
+});
+
+test("curated concept retrieval benchmark: 8 positive and 4 negative synthetic pairs", async () => {
+  const { findNarrativeMatches } = await import("../src/domain/narrativeEngine.ts");
+  const samples = [
+    ["Vorrei riposarmi", "Ho dormito male", true],
+    ["Cerco un impiego", "Il mio lavoro", true],
+    ["Vorrei studiare", "Mi interessa un corso", true],
+    ["Cambio abitazione", "Nuovo appartamento", true],
+    ["Vorrei andare in vacanza", "Un viaggio", true],
+    ["Risparmiare denaro", "Controllo il budget", true],
+    ["Fare un disegno", "Amo dipingere", true],
+    ["Fare una passeggiata", "Ho camminato", true],
+    ["Nuovo appartamento", "Una ricetta di cucina", false],
+    ["Impiego", "Ho cucinato", false],
+    ["Giardino", "Un esame", false],
+    ["Questa cosa oggi", "Questa cosa oggi", false],
+  ];
+  for (const [q, t, expected] of samples) {
+    const note = { ...createThought({ text: t, source: "capture" }), memoryAllowed: true };
+    const matches = findNarrativeMatches(q, [note]);
+    assert.equal(matches.length > 0, expected, q + " / " + t);
+    if (expected)
+      assert.equal(
+        note.text.slice(matches[0].evidence.start, matches[0].evidence.end),
+        matches[0].evidence.quote,
+      );
+  }
+});
+
+test("dream narrative in chat is not presented as waking event or goal", () => {
+  const result = run("Oggi ho sognato una casa. Vorrei comprarla.");
+  assert.deepEqual(result.extraction.events, []);
+  assert.deepEqual(result.extraction.goals, []);
+});
+
+test("automatic advanced offer is explicit, never activation, and not repeated after rejection", () => {
+  const blocked = analyzeConversationDepth(adaptationInput);
+  assert.equal(blocked.nextDepth, "esplorazione");
+  assert.equal(blocked.consentRequiredDepth, "autoanalisi");
+  assert.equal(getNewAdvancedOffer(blocked, new Set()), "autoanalisi");
+  assert.equal(getNewAdvancedOffer(blocked, new Set(["autoanalisi"])), null);
+  assert.equal(
+    analyzeConversationDepth({ ...adaptationInput, currentDepth: "ascolto" }).consentRequiredDepth,
+    null,
+  );
+  assert.equal(
+    analyzeConversationDepth({ ...adaptationInput, acknowledgedAdvanced: { autoanalisi: true } })
+      .consentRequiredDepth,
+    null,
+  );
+  assert.equal(
+    analyzeConversationDepth({ ...adaptationInput, message: "Voglio farmi del male." })
+      .consentRequiredDepth,
+    null,
+  );
+});
+
+test("prepared vault export uses exactly the active snapshot and includes both consent flags", async () => {
+  const { buildVaultExport } = await import("../src/domain/thoughtVault.ts");
+  const active = {
+    ...createThought({ text: "Fixture export A", source: "capture" }),
+    memoryAllowed: true,
+    analysisAllowed: false,
+  };
+  const unrelated = createThought({ text: "Fixture export B non incluso", source: "capture" });
+  const prepared = buildVaultExport([active]);
+  assert.equal(prepared.fileName, "humind-note.json");
+  assert.equal(prepared.noteCount, 1);
+  assert.deepEqual(JSON.parse(prepared.json), { version: 1, thoughts: [active] });
+  assert.ok(!prepared.json.includes(unrelated.text));
+  assert.deepEqual(JSON.parse(buildVaultExport([]).json), { version: 1, thoughts: [] });
+  assert.throws(() => buildVaultExport([{ ...active, text: " " }]));
 });

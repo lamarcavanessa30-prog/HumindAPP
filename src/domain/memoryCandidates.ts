@@ -15,6 +15,8 @@ export type MemoryCandidate = {
   sourceEventId: string;
   category: MemoryCategory;
   observedText: string;
+  evidenceStart: number;
+  evidenceEnd: number;
   inferredMeaning?: string;
   confidence: CognitiveExtractionConfidence | null;
   createdAt: null;
@@ -74,6 +76,8 @@ export function prepareMemoryCandidates(
         sourceEventId: eventId,
         category,
         observedText,
+        evidenceStart: candidate.evidence.start,
+        evidenceEnd: candidate.evidence.end,
         inferredMeaning: candidate.inference?.label,
         confidence: candidate.inference?.confidence ?? null,
         createdAt: null,

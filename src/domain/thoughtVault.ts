@@ -113,3 +113,12 @@ export function exportThoughts(thoughts: Thought[]): string {
   if (!validList(thoughts)) throw new Error("Export non valido");
   return JSON.stringify({ version: 1, thoughts }, null, 2);
 }
+
+// Prepare an explicit export of the supplied active-vault snapshot only.
+export function buildVaultExport(thoughts: Thought[]) {
+  return {
+    fileName: "humind-note.json",
+    noteCount: thoughts.length,
+    json: exportThoughts(thoughts),
+  };
+}
