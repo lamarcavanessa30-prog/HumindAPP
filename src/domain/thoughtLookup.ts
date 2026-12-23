@@ -22,17 +22,14 @@ export function lookupExistingThoughts(params: {
 }): ThoughtLookupResult {
   const matchedCandidates: ThoughtLookupMatch[] = [];
   const unmatchedCandidates: MemoryCandidate[] = [];
-  const thoughtsByText = new Map<string, Thought>();
-
-  params.thoughts.forEach((thought) => {
-    const normalizedText = normalizeForExactMatch(thought.text);
-    if (!normalizedText || thoughtsByText.has(normalizedText)) return;
-    thoughtsByText.set(normalizedText, thought);
-  });
-
   params.reviewGate.readyForReview.forEach((candidate) => {
     const normalizedText = normalizeForExactMatch(candidate.observedText);
-    const thought = thoughtsByText.get(normalizedText);
+    const thought = params.thoughts.find(
+      (t) =>
+        t.memoryAllowed === true &&
+        t.originId === candidate.sourceEventId &&
+        normalizeForExactMatch(t.text).includes(normalizedText),
+    );
 
     if (thought) {
       matchedCandidates.push({ candidate, thought });

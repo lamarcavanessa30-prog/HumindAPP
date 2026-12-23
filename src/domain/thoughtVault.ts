@@ -1,0 +1,124 @@
+import { isValidThought, type Thought } from "./thoughts";
+
+type VaultStorage = Pick<Storage, "getItem" | "setItem">;
+type Envelope = { version: 1; salt: string; iv: string; ciphertext: string };
+export type ThoughtVault = {
+  id: string;
+  list(): Thought[];
+  save(thoughts: Thought[]): Promise<void>;
+};
+
+const bytes = (value: string) => Uint8Array.from(atob(value), (char) => char.charCodeAt(0));
+const base64 = (value: Uint8Array) =>
+  btoa(Array.from(value, (char) => String.fromCharCode(char)).join(""));
+const encoder = new TextEncoder();
+const clone = (thoughts: Thought[]) => structuredClone(thoughts);
+const validList = (value: unknown): value is Thought[] =>
+  Array.isArray(value) &&
+  value.every(isValidThought) &&
+  new Set(value.map((t) => t.id)).size === value.length;
+
+async function deriveKey(password: string, salt: Uint8Array<ArrayBuffer>) {
+  const material = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, [
+    "deriveKey",
+  ]);
+  return crypto.subtle.deriveKey(
+    { name: "PBKDF2", hash: "SHA-256", salt, iterations: 600_000 },
+    material,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt", "decrypt"],
+  );
+}
+
+// Local prototype: an isolated encrypted namespace, NOT authenticated server accounts.
+// Never overwrite bad data, never fall back to plaintext. The passphrase is not persisted.
+export async function openVault(
+  storage: VaultStorage,
+  id: string,
+  password: string,
+  create: boolean,
+): Promise<ThoughtVault> {
+  if (!/^[a-z0-9_-]{1,40}$/.test(id) || password.length < 12 || !globalThis.crypto?.subtle) {
+    throw new Error("Vault non disponibile o credenziali non valide");
+  }
+  const storageKey = "humind.vault.v1." + id;
+  let previous = storage.getItem(storageKey);
+  if (create ? previous !== null : previous === null)
+    throw new Error("Vault già esistente o non trovato");
+  let envelope: Envelope | null = null;
+  let salt: Uint8Array<ArrayBuffer>;
+  if (create) salt = crypto.getRandomValues(new Uint8Array(16));
+  else {
+    envelope = JSON.parse(previous!) as Envelope;
+    if (
+      envelope.version !== 1 ||
+      typeof envelope.salt !== "string" ||
+      typeof envelope.iv !== "string" ||
+      typeof envelope.ciphertext !== "string"
+    )
+      throw new Error("Vault non valido");
+    salt = bytes(envelope.salt);
+    if (salt.length !== 16 || bytes(envelope.iv).length !== 12) throw new Error("Vault non valido");
+  }
+  const key = await deriveKey(password, salt);
+  const additionalData = encoder.encode(storageKey);
+  let current: Thought[] = [];
+  if (envelope) {
+    const plaintext = await crypto.subtle.decrypt(
+      { name: "AES-GCM", iv: bytes(envelope.iv), additionalData },
+      key,
+      bytes(envelope.ciphertext),
+    );
+    const decoded: unknown = JSON.parse(new TextDecoder().decode(plaintext));
+    if (!validList(decoded)) throw new Error("Contenuto non valido");
+    current = decoded;
+  }
+  let writing = false;
+  const vault: ThoughtVault = {
+    id,
+    list: () => clone(current),
+    async save(thoughts) {
+      if (writing || !validList(thoughts)) throw new Error("Scrittura non valida o in corso");
+      writing = true;
+      try {
+        const next = clone(thoughts);
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const cipher = await crypto.subtle.encrypt(
+          { name: "AES-GCM", iv, additionalData },
+          key,
+          encoder.encode(JSON.stringify(next)),
+        );
+        const raw = JSON.stringify({
+          version: 1,
+          salt: base64(salt),
+          iv: base64(iv),
+          ciphertext: base64(new Uint8Array(cipher)),
+        } satisfies Envelope);
+        if (storage.getItem(storageKey) !== previous) throw new Error("Vault modificato: riaprilo");
+        storage.setItem(storageKey, raw);
+        previous = raw;
+        current = next;
+      } finally {
+        writing = false;
+      }
+    },
+  };
+  if (create) await vault.save([]);
+  return vault;
+}
+
+// Explicit export only; the user is told the downloaded file is plaintext.
+export function exportThoughts(thoughts: Thought[]): string {
+  if (!validList(thoughts)) throw new Error("Export non valido");
+  return JSON.stringify({ version: 1, thoughts }, null, 2);
+}
+
+// Prepare an explicit export of the supplied active-vault snapshot only.
+export function buildVaultExport(thoughts: Thought[]) {
+  return {
+    fileName: "humind-note.json",
+    noteCount: thoughts.length,
+    json: exportThoughts(thoughts),
+  };
+}

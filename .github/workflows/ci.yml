@@ -2,9 +2,9 @@ name: HuMind checks
 
 on:
   push:
-    branches: [main, "sprint0/**"]
+    branches: [main, "sprint*/**"]
   pull_request:
-    branches: [main]
+    branches: [main, "sprint*/**"]
   workflow_dispatch:
 
 permissions:

@@ -1,4 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { linkDreamAssociations } from "@/domain/narrativeEngine";
+import { useThoughts } from "@/domain/ThoughtsProvider";
 import { ArrowLeft, Check, MoonStar } from "lucide-react";
 
 export const Route = createFileRoute("/_app/dream-lab")({
@@ -31,6 +34,31 @@ const lenses = [
 ];
 
 function DreamLabPage() {
+  const { addThought, vaultId, busy, thoughts } = useThoughts();
+  const [dream, setDream] = useState("");
+  const [association, setAssociation] = useState("");
+  const [saved, setSaved] = useState(false);
+  const [selectedId, setSelectedId] = useState("");
+  const [review, setReview] = useState<Record<string, "useful" | "dismissed">>({});
+  const dreams = thoughts.filter(
+    (t) => t.source === "dream" && t.analysisAllowed === true && !!t.dreamAssociation,
+  );
+  const selected = dreams.find((t) => t.id === selectedId);
+  const connections = selected ? linkDreamAssociations(selected, thoughts) : [];
+  const save = async () => {
+    if (
+      await addThought({
+        text: dream.trim(),
+        dreamAssociation: association.trim(),
+        source: "dream",
+        tags: ["Sogno"],
+      })
+    ) {
+      setDream("");
+      setAssociation("");
+      setSaved(true);
+    }
+  };
   return (
     <div className="dream-preview min-h-screen px-6 pb-28 pt-10 md:px-14 md:py-16 lg:px-20">
       <div className="mx-auto max-w-[1040px]">
@@ -54,10 +82,157 @@ function DreamLabPage() {
             </p>
           </div>
           <p className="border-l border-border pl-6 text-sm leading-7 text-muted-foreground">
-            Una futura area di esplorazione, non un dizionario dei simboli.
+            Uno spazio di esplorazione delle tue associazioni, non un dizionario dei simboli.
           </p>
         </header>
 
+        <section className="mt-12 rounded-2xl bg-card border border-border p-6 space-y-4">
+          <h2 className="font-display text-3xl">Registra un sogno</h2>
+          <p className="text-sm text-muted-foreground">
+            Solo dati sintetici per questa anteprima. Le associazioni sono tue; nessuna
+            interpretazione automatica.
+          </p>
+          <label className="block text-sm">
+            Cosa ricordi del sogno?
+            <textarea
+              rows={5}
+              maxLength={15000}
+              value={dream}
+              onChange={(e) => {
+                setDream(e.target.value);
+                setSaved(false);
+              }}
+              className="mt-1 block w-full border rounded-lg bg-background p-3"
+            />
+          </label>
+          <label className="block text-sm">
+            Cosa ti ricorda? (facoltativo)
+            <textarea
+              rows={3}
+              maxLength={4000}
+              value={association}
+              onChange={(e) => setAssociation(e.target.value)}
+              className="mt-1 block w-full border rounded-lg bg-background p-3"
+            />
+          </label>
+          {!vaultId && (
+            <Link to="/profilo" className="text-sm underline block">
+              Apri il vault nel profilo per salvare
+            </Link>
+          )}
+          <button
+            disabled={!vaultId || busy || !dream.trim()}
+            onClick={() => void save()}
+            className="px-4 py-2 rounded-lg bg-primary text-primary-foreground disabled:opacity-50"
+          >
+            Conserva nel Diario
+          </button>
+          {saved && (
+            <p role="status">
+              Sogno salvato nel Diario. Non autorizzato al recupero in chat o all’analisi.
+            </p>
+          )}
+        </section>
+        <section className="mt-10 rounded-2xl bg-card border border-border p-6 space-y-4">
+          <h2 className="font-display text-3xl">Possibili collegamenti</h2>
+          <p className="text-sm text-muted-foreground">
+            Il confronto usa solo associazioni scritte da te e note con consenso per le analisi.
+            Rivedi le proposte: non sono inferenze psicologiche.
+          </p>
+          {!dreams.length ? (
+            <p className="text-sm">
+              Nessun sogno con associazioni autorizzate. Registra un sogno e autorizza le analisi
+              nel{" "}
+              <Link to="/diario" className="underline">
+                Diario
+              </Link>
+              .
+            </p>
+          ) : (
+            <label className="block text-sm">
+              Scegli un sogno
+              <select
+                value={selectedId}
+                onChange={(e) => setSelectedId(e.target.value)}
+                className="block w-full mt-1 border rounded-lg bg-background p-2"
+              >
+                <option value="">Seleziona</option>
+                {dreams.map((t) => (
+                  <option value={t.id} key={t.id}>
+                    {t.createdAt.slice(0, 10)} · {t.text.slice(0, 55)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {selected && (
+            <>
+              <p className="text-sm">
+                La tua associazione:{" "}
+                <span className="font-medium">{selected.dreamAssociation}</span>
+              </p>
+              {connections.length === 0 && (
+                <p className="text-sm text-muted-foreground">
+                  Nessun collegamento rilevato dal vocabolario locale.
+                </p>
+              )}
+              {connections.map((m) => {
+                const key = selected.id + ":" + m.note.id;
+                return (
+                  <article key={key} className="rounded-xl border p-4 space-y-2">
+                    <p className="text-xs text-muted-foreground">
+                      {m.note.createdAt.slice(0, 10)} ·{" "}
+                      {m.reason === "concept" ? "Concetto in comune" : "Parola in comune"}
+                    </p>
+                    <p className="font-display text-lg">«{m.evidence.quote}»</p>
+                    <Link to="/diario" hash={"note-" + m.note.id} className="text-sm underline">
+                      Leggi la nota originale
+                    </Link>
+                    <div className="flex flex-wrap gap-3 text-sm">
+                      {review[key] ? (
+                        <>
+                          <span role="status">
+                            {review[key] === "useful" ? "Lo trovi utile" : "Non pertinente per te"}
+                          </span>
+                          <button
+                            className="underline"
+                            onClick={() =>
+                              setReview((r) => {
+                                const next = { ...r };
+                                delete next[key];
+                                return next;
+                              })
+                            }
+                          >
+                            Annulla scelta
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            className="underline"
+                            onClick={() => setReview((r) => ({ ...r, [key]: "useful" }))}
+                          >
+                            Mi è utile
+                          </button>
+                          <button
+                            className="underline"
+                            onClick={() => setReview((r) => ({ ...r, [key]: "dismissed" }))}
+                          >
+                            Non pertinente
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+              <p className="text-xs text-muted-foreground">
+                La revisione di queste proposte resta nella sessione e non crea nuovi ricordi.
+              </p>
+            </>
+          )}
+        </section>
         <div className="threshold-mark my-20" aria-hidden="true">
           <span />
         </div>
@@ -78,8 +253,8 @@ function DreamLabPage() {
               “Questa immagine torna. Cosa rappresenta per te?”
             </p>
             <p>
-              In futuro potrà collegare sogni, immagini, persone, luoghi, emozioni e vita da sveglia
-              al resto della tua storia.
+              Puoi confrontare le tue associazioni esplicite con note autorizzate della vita da
+              sveglia. Una somiglianza non prova il significato di un sogno.
             </p>
           </div>
         </section>
