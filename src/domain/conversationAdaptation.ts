@@ -25,6 +25,7 @@ export type AdaptationSignals = {
 export type AdaptationResult = {
   suggestedDepth: ConversationDepthId;
   nextDepth: ConversationDepthId;
+  consentRequiredDepth: ConversationDepthId | null;
   signals: AdaptationSignals;
   rationale: string;
 };
@@ -183,6 +184,7 @@ export function analyzeConversationDepth(params: {
     return {
       suggestedDepth: "ascolto",
       nextDepth: "ascolto",
+      consentRequiredDepth: null,
       signals,
       rationale: "Priorità alla sicurezza.",
     };
@@ -195,6 +197,7 @@ export function analyzeConversationDepth(params: {
   return {
     suggestedDepth,
     nextDepth,
+    consentRequiredDepth: blockedByConsent ? proposedDepth : null,
     signals,
     rationale: blockedByConsent
       ? "La modalità avanzata richiede conferma esplicita nella sessione corrente."
@@ -202,4 +205,13 @@ export function analyzeConversationDepth(params: {
         ? "La profondità attuale è coerente con il modo in cui l'utente sta scrivendo."
         : "La conversazione si muove di un solo livello verso la profondità suggerita.",
   };
+}
+
+// The UI may offer a blocked depth once per mounted conversation. This never grants consent.
+export function getNewAdvancedOffer(
+  adaptation: AdaptationResult,
+  offered: ReadonlySet<ConversationDepthId>,
+): ConversationDepthId | null {
+  const depth = adaptation.consentRequiredDepth;
+  return depth && !offered.has(depth) ? depth : null;
 }

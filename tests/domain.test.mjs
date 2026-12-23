@@ -24,7 +24,8 @@ const { validateMemoryPipeline } = await import("../src/domain/memoryPipelineVal
 const { NoopMemoryRepository } = await import("../src/domain/noopMemoryRepository.ts");
 const { saveStoredThoughts, loadStoredThoughts } = await import("../src/domain/thoughtStorage.ts");
 const { createThought } = await import("../src/domain/thoughts.ts");
-const { analyzeConversationDepth } = await import("../src/domain/conversationAdaptation.ts");
+const { analyzeConversationDepth, getNewAdvancedOffer } =
+  await import("../src/domain/conversationAdaptation.ts");
 const { createInsightPreview } = await import("../src/domain/insightPreview.ts");
 const preferences = await import("../src/domain/conversationPreferences.ts");
 
@@ -761,4 +762,43 @@ test("dream narrative in chat is not presented as waking event or goal", () => {
   const result = run("Oggi ho sognato una casa. Vorrei comprarla.");
   assert.deepEqual(result.extraction.events, []);
   assert.deepEqual(result.extraction.goals, []);
+});
+
+test("automatic advanced offer is explicit, never activation, and not repeated after rejection", () => {
+  const blocked = analyzeConversationDepth(adaptationInput);
+  assert.equal(blocked.nextDepth, "esplorazione");
+  assert.equal(blocked.consentRequiredDepth, "autoanalisi");
+  assert.equal(getNewAdvancedOffer(blocked, new Set()), "autoanalisi");
+  assert.equal(getNewAdvancedOffer(blocked, new Set(["autoanalisi"])), null);
+  assert.equal(
+    analyzeConversationDepth({ ...adaptationInput, currentDepth: "ascolto" }).consentRequiredDepth,
+    null,
+  );
+  assert.equal(
+    analyzeConversationDepth({ ...adaptationInput, acknowledgedAdvanced: { autoanalisi: true } })
+      .consentRequiredDepth,
+    null,
+  );
+  assert.equal(
+    analyzeConversationDepth({ ...adaptationInput, message: "Voglio farmi del male." })
+      .consentRequiredDepth,
+    null,
+  );
+});
+
+test("prepared vault export uses exactly the active snapshot and includes both consent flags", async () => {
+  const { buildVaultExport } = await import("../src/domain/thoughtVault.ts");
+  const active = {
+    ...createThought({ text: "Fixture export A", source: "capture" }),
+    memoryAllowed: true,
+    analysisAllowed: false,
+  };
+  const unrelated = createThought({ text: "Fixture export B non incluso", source: "capture" });
+  const prepared = buildVaultExport([active]);
+  assert.equal(prepared.fileName, "humind-note.json");
+  assert.equal(prepared.noteCount, 1);
+  assert.deepEqual(JSON.parse(prepared.json), { version: 1, thoughts: [active] });
+  assert.ok(!prepared.json.includes(unrelated.text));
+  assert.deepEqual(JSON.parse(buildVaultExport([]).json), { version: 1, thoughts: [] });
+  assert.throws(() => buildVaultExport([{ ...active, text: " " }]));
 });

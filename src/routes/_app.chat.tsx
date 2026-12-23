@@ -1,10 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
-import { Sparkles, Send, BookMarked, AlertTriangle, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Sparkles, Send, BookMarked } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { composeNarrativeReply, type NarrativeEvidence } from "@/domain/narrativeEngine";
 import { assessSafety, urgentReply } from "@/domain/safetyGate";
 import {
   analyzeConversationDepth,
+  getNewAdvancedOffer,
   isAdvancedConversationDepth,
   type ConversationDepthId,
 } from "@/domain/conversationAdaptation";
@@ -128,6 +130,13 @@ function ChatPage() {
   const [modeRestored, setModeRestored] = useState(false);
   const [acknowledgedAdvanced, setAcknowledgedAdvanced] = useState<Record<string, boolean>>({});
   const [pendingDepth, setPendingDepth] = useState<Depth | null>(null);
+  const [advancedOffer, setAdvancedOffer] = useState<Depth | null>(null);
+  const offeredDepths = useRef(new Set<DepthId>());
+  const [depthPanelOpen, setDepthPanelOpen] = useState(false);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
+  const messageListRef = useRef<HTMLDivElement>(null);
+  const dialogReturnRef = useRef<HTMLElement | null>(null);
+  const cancelDepthRef = useRef<HTMLButtonElement>(null);
   const [messages, setMessages] = useState<Msg[]>([
     {
       id: "intro",
@@ -137,11 +146,26 @@ function ChatPage() {
     },
   ]);
   const [input, setInput] = useState("");
+  useEffect(() => {
+    const list = messageListRef.current;
+    if (list) list.scrollTop = list.scrollHeight;
+  }, [messages, advancedOffer, safetyHold]);
+  const dismissAdvanced = () => {
+    setPendingDepth(null);
+    setAdvancedOffer(null);
+  };
+  const openDepthDialog = (next: Depth) => {
+    dialogReturnRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    offeredDepths.current.add(next.id);
+    setPendingDepth(next);
+  };
   // Restore only the user's mode preference. Conversation content stays out of localStorage.
   useEffect(() => {
     const restored = resolveRestoredConversationMode(loadConversationModePreference());
     setModeId(restored.mode);
     setDepthId(restored.depth);
+    if (restored.pendingDepth) offeredDepths.current.add(restored.pendingDepth);
     setPendingDepth(DEPTHS.find((item) => item.id === restored.pendingDepth) ?? null);
     setModeRestored(true);
   }, []);
@@ -155,14 +179,16 @@ function ChatPage() {
   const requestDepth = (next: Depth) => {
     if (safetyHold) return;
     if (isAdvancedConversationDepth(next.id) && !acknowledgedAdvanced[next.id]) {
-      setPendingDepth(next);
+      openDepthDialog(next);
       return;
     }
+    setAdvancedOffer(null);
     if (next.id === depth.id) {
       setModeId(next.id);
       return;
     }
     setModeId(next.id);
+    setDepthPanelOpen(false);
     applyDepth(next);
   };
 
@@ -184,12 +210,14 @@ function ChatPage() {
     setAcknowledgedAdvanced((a) => ({ ...a, [pendingDepth.id]: true }));
     setModeId(pendingDepth.id);
     applyDepth(pendingDepth);
-    setPendingDepth(null);
+    dismissAdvanced();
+    setDepthPanelOpen(false);
   };
 
   const activateAutomaticMode = () => {
     if (safetyHold) return;
-    setPendingDepth(null);
+    dismissAdvanced();
+    setDepthPanelOpen(false);
     setModeId(DEFAULT_CONVERSATION_MODE);
   };
 
@@ -201,7 +229,8 @@ function ChatPage() {
     const userMessage: Msg = { id, from: "me", text };
     if (safetyHold || assessSafety(text).status === "urgent") {
       setSafetyHold(true);
-      setPendingDepth(null);
+      dismissAdvanced();
+      setDepthPanelOpen(false);
       setAcknowledgedAdvanced({});
       setDepthId("ascolto");
       setModeId("ascolto");
@@ -240,6 +269,12 @@ function ChatPage() {
           })
         : null;
     const nextDepth = adaptation?.nextDepth ?? depthId;
+    // The automatic mode can offer an advanced level; only the explicit dialog can grant it.
+    if (adaptation && advancedOffer?.id !== adaptation.consentRequiredDepth) {
+      const offer = getNewAdvancedOffer(adaptation, offeredDepths.current);
+      if (offer) offeredDepths.current.add(offer);
+      setAdvancedOffer(DEPTHS.find((d) => d.id === offer) ?? null);
+    }
     setDepthId(nextDepth);
     const current = DEPTHS.find((d) => d.id === nextDepth) ?? DEPTHS[0];
     setMessages((m) => [
@@ -256,16 +291,16 @@ function ChatPage() {
   };
 
   return (
-    <div className="flex flex-col h-screen">
+    <div className="flex flex-1 min-h-0 min-w-0 flex-col overflow-hidden">
       {/* Header */}
-      <div className="px-6 md:px-12 py-5 border-b border-border/60 glass sticky top-0 z-10">
-        <div className="max-w-3xl mx-auto space-y-4">
-          <div className="flex items-center justify-between">
+      <div className="shrink-0 px-4 md:px-12 py-3 md:py-5 border-b border-border/60 glass">
+        <div className="max-w-3xl mx-auto space-y-2 md:space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <div className="text-[11px] uppercase tracking-widest text-muted-foreground">
                 Conversazione
               </div>
-              <h1 className="font-display text-2xl mt-1">Conversazione riflessiva</h1>
+              <h1 className="font-display text-xl md:text-2xl mt-1">Conversazione riflessiva</h1>
             </div>
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               <span className={`size-2 rounded-full ${depth.dot} animate-pulse-soft`} />
@@ -277,8 +312,24 @@ function ChatPage() {
             </div>
           </div>
 
-          {/* Depth selector */}
-          <div>
+          {/* Depth selector: compact mobile header, expanded controls on desktop. */}
+          <button
+            type="button"
+            className="md:hidden text-xs underline"
+            aria-expanded={depthPanelOpen}
+            aria-controls="depth-controls"
+            onClick={() => setDepthPanelOpen((open) => !open)}
+          >
+            {depthPanelOpen ? "Nascondi modalità" : "Scegli profondità"}
+          </button>
+          <div
+            id="depth-controls"
+            className={
+              depthPanelOpen
+                ? "block max-h-[34dvh] overflow-y-auto md:max-h-none md:overflow-visible"
+                : "hidden md:block"
+            }
+          >
             <div className="flex items-center justify-between mb-2">
               <div className="text-[11px] uppercase tracking-widest text-muted-foreground">
                 Profondità della conversazione
@@ -291,8 +342,10 @@ function ChatPage() {
               <button
                 onClick={activateAutomaticMode}
                 title={AUTO_MODE.description}
+                aria-pressed={modeId === DEFAULT_CONVERSATION_MODE}
+                disabled={safetyHold}
                 className={[
-                  "inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-sm border transition",
+                  "inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-sm border transition disabled:opacity-50 disabled:cursor-not-allowed",
                   modeId === DEFAULT_CONVERSATION_MODE
                     ? "bg-secondary border-border ring-2 ring-primary/30"
                     : "border-border/60 text-muted-foreground hover:text-foreground hover:bg-muted/60",
@@ -314,8 +367,10 @@ function ChatPage() {
                     key={d.id}
                     onClick={() => requestDepth(d)}
                     title={d.description}
+                    aria-pressed={active}
+                    disabled={safetyHold}
                     className={[
-                      "inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-sm border transition",
+                      "inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-sm border transition disabled:opacity-50 disabled:cursor-not-allowed",
                       active
                         ? `bg-secondary border-border ring-2 ${d.ring}`
                         : "border-border/60 text-muted-foreground hover:text-foreground hover:bg-muted/60",
@@ -334,7 +389,7 @@ function ChatPage() {
             <p className="mt-1 text-xs text-muted-foreground">{depth.guide}</p>
           </div>
 
-          <p className="text-xs text-muted-foreground">
+          <p className="hidden md:block text-xs text-muted-foreground">
             Motore locale a regole e concetti. Collegamenti da verificare, non interpretazioni o
             risposte generative.
           </p>
@@ -348,8 +403,14 @@ function ChatPage() {
       </div>
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto px-6 md:px-12 py-10">
-        <div className="max-w-3xl mx-auto space-y-8">
+      <div
+        ref={messageListRef}
+        role="log"
+        aria-label="Messaggi della conversazione"
+        aria-live="polite"
+        className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 md:px-12 py-4 md:py-10"
+      >
+        <div className="max-w-3xl mx-auto space-y-5 md:space-y-8">
           {messages.map((m) => {
             const msgDepth = m.level ? DEPTHS.find((d) => d.id === m.level) : null;
             return (
@@ -365,7 +426,7 @@ function ChatPage() {
                   </div>
                 )}
                 {m.from === "me" ? (
-                  <div className="max-w-[78%] rounded-2xl rounded-tr-sm px-5 py-3 bg-primary text-primary-foreground shadow-soft">
+                  <div className="min-w-0 max-w-[85%] md:max-w-[78%] rounded-2xl rounded-tr-sm px-5 py-3 bg-primary text-primary-foreground shadow-soft">
                     <p className="leading-relaxed whitespace-pre-wrap break-words">{m.text}</p>
                     {vaultId && !safetyHold && assessSafety(m.text).status !== "urgent" && (
                       <button
@@ -388,7 +449,7 @@ function ChatPage() {
                     )}
                   </div>
                 ) : (
-                  <div className="max-w-[78%]">
+                  <div className="min-w-0 max-w-[85%] md:max-w-[78%]">
                     {msgDepth && (
                       <div className="mb-1 text-[10px] uppercase tracking-widest text-muted-foreground">
                         {msgDepth.label}
@@ -422,19 +483,39 @@ function ChatPage() {
               </div>
             );
           })}
+          {advancedOffer && !safetyHold && (
+            <section
+              className="rounded-xl border bg-card p-4 space-y-2"
+              aria-label="Proposta di profondità"
+            >
+              <p className="text-sm">
+                Se lo desideri, puoi valutare la modalità {advancedOffer.label}. Per ora la
+                profondità non cambia.
+              </p>
+              <div className="flex flex-wrap gap-3 text-sm">
+                <button className="underline" onClick={() => openDepthDialog(advancedOffer)}>
+                  Valuta {advancedOffer.label}
+                </button>
+                <button className="underline" onClick={() => setAdvancedOffer(null)}>
+                  Continua senza cambiare
+                </button>
+              </div>
+            </section>
+          )}
         </div>
       </div>
 
       {/* Composer */}
-      <div className="px-6 md:px-12 pb-8 pt-4">
+      <div className="shrink-0 px-4 md:px-12 pb-3 md:pb-8 pt-2 md:pt-4">
         <div className="max-w-3xl mx-auto glass rounded-2xl shadow-soft p-3 flex items-end gap-2">
           <textarea
+            ref={composerRef}
             aria-label="Scrivi un messaggio"
             maxLength={20000}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault();
                 send();
               }
@@ -445,68 +526,68 @@ function ChatPage() {
                 ? "Scrivi liberamente: Hu-Mind adatta la conversazione…"
                 : `Scrivi in modalità ${depth.label.toLowerCase()}…`
             }
-            className="flex-1 resize-none bg-transparent outline-none py-2.5 px-2 leading-relaxed max-h-40"
+            className="min-w-0 flex-1 resize-none bg-transparent rounded outline-none focus-visible:ring-2 focus-visible:ring-ring py-2.5 px-2 leading-relaxed max-h-40"
           />
           <button
             aria-label="Invia messaggio"
             onClick={send}
-            className="size-10 grid place-items-center rounded-xl bg-primary text-primary-foreground hover:opacity-90 transition shadow-soft"
+            disabled={!input.trim()}
+            className="size-10 shrink-0 disabled:opacity-50 grid place-items-center rounded-xl bg-primary text-primary-foreground hover:opacity-90 transition shadow-soft"
           >
             <Send className="size-4" />
           </button>
         </div>
-        <div className="max-w-3xl mx-auto mt-3 text-[11px] text-muted-foreground text-center">
+        <div className="max-w-3xl mx-auto mt-2 text-[10px] md:text-[11px] text-muted-foreground text-center">
           Nessun salvataggio automatico. Per conservare una nota, apri il vault nel profilo e scegli
           Salva nel Diario.
         </div>
       </div>
 
-      {/* Advanced mode confirmation */}
-      {pendingDepth && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/20 backdrop-blur-sm p-6">
-          <div className="max-w-md w-full rounded-2xl bg-card border border-border shadow-soft p-6">
-            <div className="flex items-start gap-3">
-              <div
-                className={`size-9 shrink-0 rounded-full grid place-items-center ${pendingDepth.dot}/20`}
-              >
-                <AlertTriangle className="size-4 text-foreground" />
-              </div>
-              <div className="flex-1">
-                <div className="flex items-center gap-2">
-                  <span className={`size-2 rounded-full ${pendingDepth.dot}`} />
-                  <h2 className="font-display text-lg">Modalità {pendingDepth.label}</h2>
-                </div>
-                <p className="mt-2 text-sm text-foreground/80 leading-relaxed">
-                  {pendingDepth.warning}
-                </p>
-                <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
-                  {pendingDepth.guide}
-                </p>
-              </div>
+      {/* Focus-trapped, accessible confirmation: default focus is the non-activating action. */}
+      <Dialog
+        open={!!pendingDepth && !safetyHold}
+        onOpenChange={(open) => {
+          if (!open) dismissAdvanced();
+        }}
+      >
+        {pendingDepth && (
+          <DialogContent
+            className="z-[60] w-[calc(100%_-_2rem)] max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl bg-card"
+            onOpenAutoFocus={(event) => {
+              event.preventDefault();
+              cancelDepthRef.current?.focus();
+            }}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              const previous = dialogReturnRef.current;
+              if (previous?.isConnected && previous.getClientRects().length) previous.focus();
+              else composerRef.current?.focus();
+              dialogReturnRef.current = null;
+            }}
+          >
+            <DialogTitle className="font-display pr-6">Modalità {pendingDepth.label}</DialogTitle>
+            <DialogDescription className="text-sm leading-relaxed">
+              {pendingDepth.warning}
+            </DialogDescription>
+            <p className="text-xs text-muted-foreground leading-relaxed">{pendingDepth.guide}</p>
+            <div className="flex flex-wrap justify-end gap-2">
               <button
-                onClick={() => setPendingDepth(null)}
-                className="size-8 grid place-items-center rounded-lg text-muted-foreground hover:bg-muted"
-              >
-                <X className="size-4" />
-              </button>
-            </div>
-            <div className="mt-5 flex justify-end gap-2">
-              <button
-                onClick={() => setPendingDepth(null)}
+                ref={cancelDepthRef}
+                onClick={dismissAdvanced}
                 className="px-4 py-2 rounded-xl text-sm hover:bg-muted transition"
               >
                 Annulla
               </button>
               <button
                 onClick={confirmAdvanced}
-                className="px-4 py-2 rounded-xl text-sm bg-primary text-primary-foreground shadow-soft hover:opacity-90 transition"
+                className="px-4 py-2 rounded-xl text-sm bg-primary text-primary-foreground"
               >
                 Attiva {pendingDepth.label}
               </button>
             </div>
-          </div>
-        </div>
-      )}
+          </DialogContent>
+        )}
+      </Dialog>
     </div>
   );
 }

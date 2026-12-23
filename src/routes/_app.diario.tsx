@@ -42,26 +42,29 @@ function DiarioPage() {
             {thoughts.length} pensieri conservati · {vaultId ? "vault aperto" : "vault bloccato"}
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <div className="relative">
+        <div className="flex w-full min-w-0 flex-col gap-2 sm:flex-row sm:items-center lg:w-auto">
+          <div className="relative min-w-0 flex-1">
             <Search className="size-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
+              aria-label="Cerca nel Diario"
               placeholder="Cerca…"
-              className="bg-card border border-border/60 rounded-lg pl-9 pr-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring/30 w-56"
+              className="bg-card border border-border/60 rounded-lg pl-9 pr-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring/30 w-full min-w-0 lg:w-56"
             />
           </div>
-          <div className="flex rounded-lg bg-card border border-border/60 p-0.5">
+          <div className="flex w-full min-w-0 rounded-lg bg-card border border-border/60 p-0.5 sm:w-auto">
             <button
               onClick={() => setView("timeline")}
-              className={`px-3 py-1.5 text-sm rounded-md flex items-center gap-2 ${view === "timeline" ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
+              aria-pressed={view === "timeline"}
+              className={`flex flex-1 items-center justify-center gap-1 px-2 py-2 text-sm rounded-md sm:flex-none sm:gap-2 sm:px-3 ${view === "timeline" ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
             >
               <BookOpen className="size-4" /> Timeline
             </button>
             <button
               onClick={() => setView("calendar")}
-              className={`px-3 py-1.5 text-sm rounded-md flex items-center gap-2 ${view === "calendar" ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
+              aria-pressed={view === "calendar"}
+              className={`flex flex-1 items-center justify-center gap-1 px-2 py-2 text-sm rounded-md sm:flex-none sm:gap-2 sm:px-3 ${view === "calendar" ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
             >
               <Calendar className="size-4" /> Calendario
             </button>
@@ -179,7 +182,7 @@ function DiarioPage() {
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-7 gap-2">
+        <div className="grid grid-cols-7 gap-1 sm:gap-2">
           {["L", "M", "M", "G", "V", "S", "D"].map((d, i) => (
             <div
               key={i}
@@ -195,7 +198,8 @@ function DiarioPage() {
             return (
               <div
                 key={i}
-                className={`aspect-square rounded-xl border p-2 flex flex-col justify-between ${
+                aria-current={isToday ? "date" : undefined}
+                className={`min-w-0 aspect-square rounded-xl border p-1 sm:p-2 flex flex-col justify-between ${
                   isToday
                     ? "bg-primary text-primary-foreground border-primary"
                     : "bg-card border-border/60"
