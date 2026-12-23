@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { exportThoughts } from "@/domain/thoughtVault";
+import { VaultExport } from "@/components/VaultExport";
 import { useThoughts } from "@/domain/ThoughtsProvider";
 
 export const Route = createFileRoute("/_app/profilo")({ component: ProfiloPage });
@@ -23,17 +23,6 @@ function ProfiloPage() {
   const open = async (create: boolean) => {
     const ok = await unlock(id.trim().toLowerCase(), password, create);
     if (ok) setPassword("");
-  };
-  const exportNotes = () => {
-    if (!vaultId) return;
-    const url = URL.createObjectURL(
-      new Blob([exportThoughts(thoughts)], { type: "application/json" }),
-    );
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = "humind-note.json";
-    anchor.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   return (
     <div className="px-6 md:px-12 py-10 max-w-4xl mx-auto pb-32 space-y-8">
@@ -156,16 +145,7 @@ function ProfiloPage() {
           </section>
           <section className="rounded-2xl bg-card border border-border p-6 space-y-3">
             <h2 className="font-display text-2xl">Gestione dei dati locali</h2>
-            <button
-              disabled={busy}
-              onClick={exportNotes}
-              className="block border rounded-lg px-4 py-2"
-            >
-              Esporta note (JSON non cifrato)
-            </button>
-            <p className="text-xs text-muted-foreground">
-              Il file esportato è leggibile in chiaro; conservalo con attenzione.
-            </p>
+            <VaultExport key={vaultId} thoughts={thoughts} busy={busy} />
             {!clearConfirm ? (
               <button
                 disabled={busy}

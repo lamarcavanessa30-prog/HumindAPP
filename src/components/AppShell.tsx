@@ -15,7 +15,8 @@ import {
   Wind,
   X,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useThoughts } from "@/domain/ThoughtsProvider";
 import { Button } from "@/components/ui/button";
 
@@ -39,9 +40,18 @@ export function AppShell() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { addThought, vaultId, busy, error } = useThoughts();
   const [captureOpen, setCaptureOpen] = useState(false);
+  const captureTrigger = useRef<HTMLButtonElement>(null);
+  const captureInput = useRef<HTMLTextAreaElement>(null);
+  const isChat = pathname === "/chat";
   const [mobileOpen, setMobileOpen] = useState(false);
   const [thought, setThought] = useState("");
   const [tag, setTag] = useState("Riflessione");
+  // A draft from a different (or locked) vault must never appear in the next vault.
+  useEffect(() => {
+    setThought("");
+    setTag("Riflessione");
+    setCaptureOpen(false);
+  }, [vaultId]);
 
   const saveThought = async () => {
     const saved = await addThought({
@@ -72,6 +82,7 @@ export function AppShell() {
         key={to}
         to={to}
         onClick={() => setMobileOpen(false)}
+        aria-current={active ? "page" : undefined}
         className={`app-nav-link ${active ? "app-nav-active" : ""}`}
       >
         <Icon className="size-4" strokeWidth={1.5} />
@@ -86,7 +97,7 @@ export function AppShell() {
   };
 
   return (
-    <div className="min-h-screen md:flex">
+    <div className={isChat ? "h-dvh overflow-hidden md:flex" : "min-h-screen md:flex"}>
       <aside className="app-sidebar hidden h-screen w-56 shrink-0 flex-col border-r border-border/60 px-5 py-7 md:sticky md:top-0 md:flex">
         <Link to="/" className="flex items-center gap-3 px-2">
           <span className="grid size-8 place-items-center rounded-full bg-primary text-primary-foreground">
@@ -113,6 +124,8 @@ export function AppShell() {
           variant="ghost"
           size="icon"
           aria-label={mobileOpen ? "Chiudi navigazione" : "Apri navigazione"}
+          aria-expanded={mobileOpen}
+          aria-controls={mobileOpen ? "mobile-navigation" : undefined}
           onClick={() => setMobileOpen((value) => !value)}
         >
           {mobileOpen ? <X /> : <Menu />}
@@ -120,15 +133,24 @@ export function AppShell() {
       </header>
 
       {mobileOpen && (
-        <div className="fixed inset-0 z-40 bg-background px-5 pb-10 pt-24 md:hidden">
+        <div
+          id="mobile-navigation"
+          className="fixed inset-0 z-40 overflow-y-auto bg-background px-5 pb-10 pt-24 md:hidden"
+        >
           <nav className="space-y-2">{primaryNav.map(navLink)}</nav>
           <div className="my-6 border-t border-border" />
           <nav className="space-y-1">{secondaryNav.map(navLink)}</nav>
         </div>
       )}
 
-      <main className="min-w-0 flex-1 pt-16 md:pt-0">
-        <div className="px-5 py-2 text-xs bg-secondary border-b border-border/60">
+      <main
+        className={
+          isChat
+            ? "flex h-full min-h-0 min-w-0 flex-1 flex-col pt-16 md:pt-0"
+            : "min-w-0 flex-1 pt-16 md:pt-0"
+        }
+      >
+        <div className="shrink-0 px-5 py-2 text-xs bg-secondary border-b border-border/60">
           Anteprima tecnica · solo dati sintetici.{" "}
           {vaultId ? (
             "Vault locale aperto."
@@ -148,6 +170,7 @@ export function AppShell() {
 
       {pathname !== "/" && pathname !== "/chat" && (
         <Button
+          ref={captureTrigger}
           onClick={() => setCaptureOpen(true)}
           className="fixed bottom-6 right-5 z-30 h-12 rounded-full px-5 shadow-float md:bottom-8 md:right-8"
         >
@@ -155,61 +178,66 @@ export function AppShell() {
         </Button>
       )}
 
-      {captureOpen && (
-        <div
-          className="fixed inset-0 z-[60] grid place-items-center bg-foreground/30 p-4 backdrop-blur-sm"
-          onClick={() => setCaptureOpen(false)}
+      <Dialog open={captureOpen} onOpenChange={setCaptureOpen}>
+        <DialogContent
+          className="z-[60] w-[calc(100%_-_2rem)] max-w-xl max-h-[90dvh] overflow-y-auto rounded-xl bg-card p-6 shadow-float md:p-8"
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            captureInput.current?.focus();
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            captureTrigger.current?.focus();
+          }}
         >
-          <div
-            onClick={(event) => event.stopPropagation()}
-            className="w-full max-w-xl bg-card p-6 shadow-float md:p-8"
-          >
-            <p className="editorial-kicker">Cattura un pensiero</p>
-            {!vaultId && (
-              <p className="text-sm mt-2">
-                Per salvare,{" "}
-                <Link to="/profilo" onClick={() => setCaptureOpen(false)} className="underline">
-                  apri il vault nel profilo
-                </Link>
-                .
-              </p>
-            )}
-            {error && (
-              <p role="alert" className="text-sm text-destructive">
-                {error}
-              </p>
-            )}
-            <textarea
-              autoFocus
-              value={thought}
-              onChange={(event) => setThought(event.target.value)}
-              placeholder="Cosa ti attraversa la mente in questo momento?"
-              rows={5}
-              className="mt-6 w-full resize-none bg-transparent font-display text-2xl leading-relaxed outline-none placeholder:text-muted-foreground/60"
-            />
-            <div className="mt-5 flex flex-wrap gap-2">
-              {["Riflessione", "Lettura", "Idea", "Sogno", "Emozione"].map((item) => (
-                <Button
-                  key={item}
-                  size="sm"
-                  variant={tag === item ? "default" : "outline"}
-                  onClick={() => setTag(item)}
-                >
-                  {item}
-                </Button>
-              ))}
-            </div>
-            <div className="mt-7 flex justify-end gap-2 border-t border-border pt-5">
-              <Button variant="ghost" onClick={() => setCaptureOpen(false)}>
-                Annulla
+          <DialogTitle className="editorial-kicker">Cattura un pensiero</DialogTitle>
+          <DialogDescription>Conserva una nota solo quando scegli di salvarla.</DialogDescription>
+          {!vaultId && (
+            <p className="text-sm mt-2">
+              Per salvare,{" "}
+              <Link to="/profilo" onClick={() => setCaptureOpen(false)} className="underline">
+                apri il vault nel profilo
+              </Link>
+              .
+            </p>
+          )}
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
+          <textarea
+            ref={captureInput}
+            aria-label="Cosa ti attraversa la mente in questo momento?"
+            value={thought}
+            onChange={(event) => setThought(event.target.value)}
+            placeholder="Cosa ti attraversa la mente in questo momento?"
+            rows={5}
+            className="mt-6 w-full resize-none bg-transparent font-display text-2xl leading-relaxed outline-none placeholder:text-muted-foreground/60"
+          />
+          <div className="mt-5 flex flex-wrap gap-2">
+            {["Riflessione", "Lettura", "Idea", "Sogno", "Emozione"].map((item) => (
+              <Button
+                key={item}
+                size="sm"
+                variant={tag === item ? "default" : "outline"}
+                aria-pressed={tag === item}
+                onClick={() => setTag(item)}
+              >
+                {item}
               </Button>
-              <Button onClick={saveThought} disabled={!thought.trim() || !vaultId || busy}>
-                Conserva
-              </Button>
-            </div>
+            ))}
           </div>
-        </div>
-      )}
+          <div className="mt-7 flex justify-end gap-2 border-t border-border pt-5">
+            <Button variant="ghost" onClick={() => setCaptureOpen(false)}>
+              Annulla
+            </Button>
+            <Button onClick={saveThought} disabled={!thought.trim() || !vaultId || busy}>
+              Conserva
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
