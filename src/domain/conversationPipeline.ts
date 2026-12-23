@@ -1,4 +1,4 @@
-import { assessSafety } from "./safetyGate";
+import { isSafetyBlocked, type SafetyAssessment, type SafetySessionMode } from "./safetyGate";
 import type { ConversationModePreference } from "./conversationPreferences";
 import { extractCognitiveCandidates, type CognitiveExtractionResult } from "./cognitiveExtraction";
 import { validateCognitiveExtraction, type CognitiveValidationResult } from "./cognitiveValidation";
@@ -36,11 +36,12 @@ export type ConversationPipelineInput = {
   conversationMode: ConversationModePreference;
   thoughts: Thought[];
   eventId?: string;
+  safetyMode?: SafetySessionMode;
 };
 
 export type ConversationPipelineResult = {
   promptContext: PromptContext;
-  safety: ReturnType<typeof assessSafety>;
+  safety: SafetyAssessment;
   extraction: CognitiveExtractionResult;
   validation: CognitiveValidationResult;
   memoryCandidates: MemoryCandidateResult;
@@ -58,23 +59,22 @@ export type ConversationPipelineResult = {
 export function runConversationPipeline(
   input: ConversationPipelineInput,
 ): ConversationPipelineResult {
-  const safety = assessSafety(input.currentUserMessage);
-  const urgent = safety.status === "urgent";
   const promptContext = composePromptContext({
     currentUserMessage: input.currentUserMessage,
     recentConversation: input.recentMessages,
-    conversationMode: urgent ? "ascolto" : input.conversationMode,
-    thoughts: urgent ? [] : input.thoughts,
+    conversationMode: input.conversationMode,
+    thoughts: input.thoughts,
+    safetyMode: input.safetyMode,
   });
-  const extraction = extractCognitiveCandidates(
-    urgent ? { ...promptContext, currentUserMessage: "" } : promptContext,
-  );
-  const validation = validateCognitiveExtraction(extraction, input.currentUserMessage);
+  const safety = promptContext.safety;
+  const blocked = isSafetyBlocked(safety);
+  const extraction = extractCognitiveCandidates(promptContext);
+  const validation = validateCognitiveExtraction(extraction, promptContext.currentUserMessage);
   const memoryCandidates = prepareMemoryCandidates(validation, input.eventId);
   const reviewGate = prepareMemoryReviewGate(memoryCandidates);
   const thoughtLookup = lookupExistingThoughts({
     reviewGate,
-    thoughts: input.thoughts.filter((t) => t.memoryAllowed === true),
+    thoughts: blocked ? [] : input.thoughts.filter((t) => t.memoryAllowed === true),
   });
   const memoryIntakeDraft = prepareMemoryIntakeDrafts(thoughtLookup);
   const memoryEligibility = evaluateMemoryEligibility(memoryIntakeDraft);

@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { Sparkles, Send, BookMarked } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { composeNarrativeReply, type NarrativeEvidence } from "@/domain/narrativeEngine";
-import { assessSafety, urgentReply } from "@/domain/safetyGate";
+import { assessSafety, isSafetyBlocked, replyForSafety } from "@/domain/safetyGate";
+import { useSafety } from "@/domain/safetyContext";
 import {
   analyzeConversationDepth,
   getNewAdvancedOffer,
@@ -124,7 +125,8 @@ function formatThoughtRef(createdAt: string) {
 function ChatPage() {
   const { addThought, thoughts, vaultId, busy } = useThoughts();
   const [savedIds, setSavedIds] = useState<string[]>([]);
-  const [safetyHold, setSafetyHold] = useState(false);
+  const { mode: safetyMode, getMode, inspect } = useSafety();
+  const safetyHold = safetyMode !== "normal";
   const [modeId, setModeId] = useState<ModeId>(DEFAULT_CONVERSATION_MODE);
   const [depthId, setDepthId] = useState<DepthId>("ascolto");
   const [modeRestored, setModeRestored] = useState(false);
@@ -162,22 +164,33 @@ function ChatPage() {
   };
   // Restore only the user's mode preference. Conversation content stays out of localStorage.
   useEffect(() => {
+    if (safetyMode === "checking") return;
+    if (safetyMode === "support") {
+      setModeId("ascolto");
+      setDepthId("ascolto");
+      setPendingDepth(null);
+      setAdvancedOffer(null);
+      setDepthPanelOpen(false);
+      setAcknowledgedAdvanced({});
+      setModeRestored(true);
+      return;
+    }
     const restored = resolveRestoredConversationMode(loadConversationModePreference());
     setModeId(restored.mode);
     setDepthId(restored.depth);
     if (restored.pendingDepth) offeredDepths.current.add(restored.pendingDepth);
     setPendingDepth(DEPTHS.find((item) => item.id === restored.pendingDepth) ?? null);
     setModeRestored(true);
-  }, []);
+  }, [safetyMode]);
 
   // TODO: Replace local preference persistence with the future conversation backend.
   useEffect(() => {
-    if (modeRestored) saveConversationModePreference(modeId);
-  }, [modeId, modeRestored]);
+    if (modeRestored && safetyMode === "normal") saveConversationModePreference(modeId);
+  }, [modeId, modeRestored, safetyMode]);
 
   const depth = DEPTHS.find((d) => d.id === depthId) ?? DEPTHS[1];
   const requestDepth = (next: Depth) => {
-    if (safetyHold) return;
+    if (getMode() !== "normal") return;
     if (isAdvancedConversationDepth(next.id) && !acknowledgedAdvanced[next.id]) {
       openDepthDialog(next);
       return;
@@ -206,7 +219,7 @@ function ChatPage() {
   };
 
   const confirmAdvanced = () => {
-    if (!pendingDepth || safetyHold) return;
+    if (!pendingDepth || getMode() !== "normal") return;
     setAcknowledgedAdvanced((a) => ({ ...a, [pendingDepth.id]: true }));
     setModeId(pendingDepth.id);
     applyDepth(pendingDepth);
@@ -215,7 +228,7 @@ function ChatPage() {
   };
 
   const activateAutomaticMode = () => {
-    if (safetyHold) return;
+    if (getMode() !== "normal") return;
     dismissAdvanced();
     setDepthPanelOpen(false);
     setModeId(DEFAULT_CONVERSATION_MODE);
@@ -223,12 +236,16 @@ function ChatPage() {
 
   const send = () => {
     const text = input.trim();
-    if (!text || text.length > 20000) return;
+    if (!text || text.length > 20000 || getMode() === "checking") return;
     const id = crypto.randomUUID();
     setInput("");
     const userMessage: Msg = { id, from: "me", text };
-    if (safetyHold || assessSafety(text).status === "urgent") {
-      setSafetyHold(true);
+    const continuingSupport = getMode() === "support" && !isSafetyBlocked(assessSafety(text));
+    const safety = inspect(
+      text,
+      messages.filter((m) => m.from === "me").map((m) => m.text),
+    );
+    if (isSafetyBlocked(safety)) {
       dismissAdvanced();
       setDepthPanelOpen(false);
       setAcknowledgedAdvanced({});
@@ -237,7 +254,12 @@ function ChatPage() {
       setMessages((m) => [
         ...m,
         userMessage,
-        { id: crypto.randomUUID(), from: "ai", text: urgentReply, level: "ascolto" },
+        {
+          id: crypto.randomUUID(),
+          from: "ai",
+          text: replyForSafety(safety, continuingSupport),
+          level: "ascolto",
+        },
       ]);
       return;
     }
@@ -251,6 +273,7 @@ function ChatPage() {
       recentMessages: recentConversation,
       conversationMode: modeId,
       thoughts,
+      safetyMode: getMode(),
     });
     const recentUserTexts = [
       ...messages
@@ -266,6 +289,7 @@ function ChatPage() {
             recentUserMessages: recentUserTexts,
             currentDepth: depthId,
             acknowledgedAdvanced,
+            safetyMode: getMode(),
           })
         : null;
     const nextDepth = adaptation?.nextDepth ?? depthId;
@@ -393,10 +417,10 @@ function ChatPage() {
             Motore locale a regole e concetti. Collegamenti da verificare, non interpretazioni o
             risposte generative.
           </p>
-          {safetyHold && (
+          {safetyMode === "support" && (
             <p role="status" className="text-sm">
-              Modalità di sicurezza: analisi avanzata e memorizzazione sospese per questa
-              conversazione.
+              Spazio di supporto: nessuna interpretazione, nessun recupero di memoria. HuMind non è
+              un servizio di emergenza.
             </p>
           )}
         </div>
@@ -428,7 +452,7 @@ function ChatPage() {
                 {m.from === "me" ? (
                   <div className="min-w-0 max-w-[85%] md:max-w-[78%] rounded-2xl rounded-tr-sm px-5 py-3 bg-primary text-primary-foreground shadow-soft">
                     <p className="leading-relaxed whitespace-pre-wrap break-words">{m.text}</p>
-                    {vaultId && !safetyHold && assessSafety(m.text).status !== "urgent" && (
+                    {vaultId && !safetyHold && !isSafetyBlocked(assessSafety(m.text)) && (
                       <button
                         disabled={busy || savedIds.includes(m.id)}
                         className="mt-2 text-xs underline disabled:opacity-70"
@@ -458,7 +482,7 @@ function ChatPage() {
                     <p className="font-display text-lg leading-relaxed text-foreground whitespace-pre-wrap break-words">
                       {m.text}
                     </p>
-                    {!!m.refs?.length && (
+                    {!safetyHold && !!m.refs?.length && (
                       <div className="mt-3 flex flex-wrap gap-2">
                         {m.refs?.map((r) => (
                           <Link
@@ -531,15 +555,16 @@ function ChatPage() {
           <button
             aria-label="Invia messaggio"
             onClick={send}
-            disabled={!input.trim()}
+            disabled={!input.trim() || safetyMode === "checking"}
             className="size-10 shrink-0 disabled:opacity-50 grid place-items-center rounded-xl bg-primary text-primary-foreground hover:opacity-90 transition shadow-soft"
           >
             <Send className="size-4" />
           </button>
         </div>
         <div className="max-w-3xl mx-auto mt-2 text-[10px] md:text-[11px] text-muted-foreground text-center">
-          Nessun salvataggio automatico. Per conservare una nota, apri il vault nel profilo e scegli
-          Salva nel Diario.
+          {safetyHold
+            ? "Nessuna nuova nota salvata durante la sospensione delle analisi."
+            : "Nessun salvataggio automatico. Per conservare una nota, apri il vault nel profilo e scegli Salva nel Diario."}
         </div>
       </div>
 

@@ -1,3 +1,9 @@
+import {
+  assessSafetyContext,
+  isSafetyBlocked,
+  type SafetyAssessment,
+  type SafetySessionMode,
+} from "./safetyGate";
 import type { NarrativeEvidence } from "./narrativeEngine";
 import { retrieveMemoryWithEvidence } from "./memoryRetrieval";
 import type { Thought } from "./thoughts";
@@ -11,6 +17,7 @@ export type PromptConversationMessage = {
 };
 
 export type PromptContext = {
+  safety: SafetyAssessment;
   currentUserMessage: string;
   recentConversation: PromptConversationMessage[];
   conversationMode: ConversationModePreference;
@@ -26,12 +33,24 @@ export function composePromptContext(params: {
   recentConversation: PromptConversationMessage[];
   conversationMode: ConversationModePreference;
   thoughts?: Thought[];
+  safetyMode?: SafetySessionMode;
 }): PromptContext {
-  const retrieval = retrieveMemoryWithEvidence(params.currentUserMessage, params.thoughts ?? []);
+  const safety = assessSafetyContext({
+    text: params.currentUserMessage,
+    recentUserMessages: params.recentConversation
+      .filter((m) => m.role === "user")
+      .map((m) => m.text),
+    mode: params.safetyMode,
+  });
+  const blocked = isSafetyBlocked(safety);
+  const retrieval = blocked
+    ? { memoryContext: [], memoryEvidence: [] }
+    : retrieveMemoryWithEvidence(params.currentUserMessage, params.thoughts ?? []);
   return {
-    currentUserMessage: params.currentUserMessage,
-    recentConversation: params.recentConversation,
-    conversationMode: params.conversationMode,
+    safety,
+    currentUserMessage: blocked ? "" : params.currentUserMessage,
+    recentConversation: blocked ? [] : params.recentConversation,
+    conversationMode: blocked ? "ascolto" : params.conversationMode,
     ...retrieval,
     reflections: null,
     patterns: null,

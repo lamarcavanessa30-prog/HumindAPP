@@ -7,11 +7,12 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { ThoughtsProvider } from "../domain/ThoughtsProvider";
-import { reportLovableError } from "../lib/lovable-error-reporting";
+import { SafetyProvider } from "../domain/SafetyProvider";
+import { EmergencyFallback } from "../components/CrisisSupport";
 
 function NotFoundComponent() {
   return (
@@ -30,17 +31,18 @@ function NotFoundComponent() {
             Go home
           </Link>
         </div>
+        <div className="mt-6">
+          <EmergencyFallback />
+        </div>
       </div>
     </div>
   );
 }
 
-function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
-  console.error(error);
+function ErrorComponent({ reset }: { error: Error; reset: () => void }) {
+  // The prototype processes private narrative text. Do not send raw exceptions
+  // to an external reporter from this boundary.
   const router = useRouter();
-  useEffect(() => {
-    reportLovableError(error, { boundary: "tanstack_root_error_component" });
-  }, [error]);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -67,6 +69,9 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
           >
             Go home
           </a>
+        </div>
+        <div className="mt-6">
+          <EmergencyFallback />
         </div>
       </div>
     </div>
@@ -125,10 +130,12 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <ThoughtsProvider>
-        {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-        <Outlet />
-      </ThoughtsProvider>
+      <SafetyProvider>
+        <ThoughtsProvider>
+          {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+          <Outlet />
+        </ThoughtsProvider>
+      </SafetyProvider>
     </QueryClientProvider>
   );
 }

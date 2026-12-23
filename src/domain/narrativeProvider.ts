@@ -1,4 +1,4 @@
-import { assessSafety } from "./safetyGate";
+import { assessSafetyContext, isSafetyBlocked, type SafetySessionMode } from "./safetyGate";
 
 // Provider-neutral structured response boundary. No network or provider is
 // configured. It handles only an explicitly authorized current utterance.
@@ -54,13 +54,24 @@ export function validateProviderProposals(text: string, value: unknown): Provide
 export async function requestProviderProposals(input: {
   text: string;
   authorized: boolean;
+  safetyMode: SafetySessionMode;
+  recentUserMessages?: readonly string[];
   adapter: NarrativeProvider;
 }): Promise<{
   status: "not_authorized" | "safety_blocked" | "invalid_input" | "ok" | "unavailable";
   proposals: ProviderProposal[];
 }> {
   if (input.authorized !== true) return { status: "not_authorized", proposals: [] };
-  if (assessSafety(input.text).status === "urgent")
+  if (
+    input.safetyMode !== "normal" ||
+    isSafetyBlocked(
+      assessSafetyContext({
+        text: input.text,
+        recentUserMessages: input.recentUserMessages,
+        mode: input.safetyMode,
+      }),
+    )
+  )
     return { status: "safety_blocked", proposals: [] };
   if (!input.text.trim() || input.text.length > 20000)
     return { status: "invalid_input", proposals: [] };

@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useThoughts } from "@/domain/ThoughtsProvider";
+import { useSafety } from "@/domain/safetyContext";
 import { buildLongitudinalThemes } from "@/domain/narrativeEngine";
 import { NarrativeThemeCard } from "@/components/NarrativeThemeCard";
 import { Search } from "lucide-react";
@@ -9,7 +10,11 @@ export const Route = createFileRoute("/_app/mappa")({ component: MapPage });
 
 function MapPage() {
   const { thoughts, vaultId } = useThoughts();
-  const themes = useMemo(() => buildLongitudinalThemes(thoughts), [thoughts]);
+  const { mode: safetyMode } = useSafety();
+  const themes = useMemo(
+    () => buildLongitudinalThemes(thoughts, safetyMode),
+    [thoughts, safetyMode],
+  );
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState("");
   const filtered = themes.filter((t) => t.label.toLowerCase().includes(query.trim().toLowerCase()));
