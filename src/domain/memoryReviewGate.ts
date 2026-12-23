@@ -70,4 +70,3 @@ export function prepareMemoryReviewGate(candidates: MemoryCandidateResult): Memo
 
   return { readyForReview, skipped };
 }
-

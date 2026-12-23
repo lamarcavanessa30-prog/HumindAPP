@@ -167,8 +167,7 @@ const FRAMEWORKS: Framework[] = [
     ],
     usage:
       "Hu-Mind utilizza concetti di attaccamento per osservare dinamiche di ricerca di prossimità, gestione della distanza e regolazione nelle relazioni significative.",
-    limits:
-      "Gli stili sono tendenze descrittive, non categorie rigide né etichette personali.",
+    limits: "Gli stili sono tendenze descrittive, non categorie rigide né etichette personali.",
     sources: [
       "Bowlby, J. (1988). A Secure Base.",
       "Mikulincer, M., Shaver, P. R. (2007). Attachment in Adulthood.",
@@ -213,10 +212,7 @@ const FRAMEWORKS: Framework[] = [
       "Hu-Mind utilizza concetti di neuroscienze cognitive come metafore esplicative dei propri ragionamenti, mai come letture cliniche del cervello dell'utente.",
     limits:
       "Le inferenze neuroscientifiche su singole persone sulla base di comportamento sono sempre indirette e approssimative.",
-    sources: [
-      "Damasio, A. (2010). Self Comes to Mind.",
-      "LeDoux, J. (2002). Synaptic Self.",
-    ],
+    sources: ["Damasio, A. (2010). Self Comes to Mind.", "LeDoux, J. (2002). Synaptic Self."],
   },
   {
     id: "personality",
@@ -298,8 +294,8 @@ function KnowledgePage() {
           Le fondamenta scientifiche di Hu-Mind.
         </h1>
         <p className="text-sm md:text-base text-muted-foreground mt-4 max-w-2xl leading-relaxed">
-          Non una biblioteca, ma una mappa esplicita dei modelli teorici che Hu-Mind utilizza
-          per organizzare e restituire il tuo materiale. Ogni framework è descritto insieme ai suoi
+          Non una biblioteca, ma una mappa esplicita dei modelli teorici che Hu-Mind utilizza per
+          organizzare e restituire il tuo materiale. Ogni framework è descritto insieme ai suoi
           limiti, perché la fiducia nasce dalla trasparenza, non dall'apparenza di intelligenza.
           Questa pagina è una libreria informativa, non un motore di misurazione.
         </p>
@@ -307,27 +303,41 @@ function KnowledgePage() {
 
       {/* Principle */}
       <section className="mb-10 rounded-3xl border border-border/60 bg-secondary/40 p-6 md:p-8">
-        <div className="text-[11px] uppercase tracking-widest text-muted-foreground mb-2">principio fondamentale</div>
+        <div className="text-[11px] uppercase tracking-widest text-muted-foreground mb-2">
+          principio fondamentale
+        </div>
         <p className="font-display text-xl md:text-2xl leading-snug text-foreground">
-          Le persone non devono fidarsi di Hu-Mind perché sembra intelligente.
-          Devono potersi fidare perché il suo ragionamento è trasparente.
+          Le persone non devono fidarsi di Hu-Mind perché sembra intelligente. Devono potersi fidare
+          perché il suo ragionamento è trasparente.
         </p>
       </section>
 
       {/* Reasoning path */}
       <section className="mb-12">
-        <div className="text-[11px] uppercase tracking-widest text-muted-foreground mb-3">come pensa hu-mind</div>
+        <div className="text-[11px] uppercase tracking-widest text-muted-foreground mb-3">
+          come pensa hu-mind
+        </div>
         <div className="rounded-2xl bg-card border border-border/60 p-5">
           <div className="flex flex-wrap items-center gap-2 text-sm">
-            {["Conversazioni", "Temi", "Pattern", "Evidenze", "Framework", "Osservazione finale"].map((s, i, arr) => (
+            {[
+              "Conversazioni",
+              "Temi",
+              "Pattern",
+              "Evidenze",
+              "Framework",
+              "Osservazione finale",
+            ].map((s, i, arr) => (
               <span key={s} className="flex items-center gap-2">
-                <span className="px-3 py-1.5 rounded-full bg-secondary/60 border border-border/60 text-foreground/85">{s}</span>
+                <span className="px-3 py-1.5 rounded-full bg-secondary/60 border border-border/60 text-foreground/85">
+                  {s}
+                </span>
                 {i < arr.length - 1 && <ArrowRight className="size-3.5 text-muted-foreground" />}
               </span>
             ))}
           </div>
           <p className="text-xs text-muted-foreground mt-4 leading-relaxed">
-            Ogni osservazione importante può essere espansa per mostrare quale parte di questo percorso l'ha generata.
+            Ogni osservazione importante può essere espansa per mostrare quale parte di questo
+            percorso l'ha generata.
           </p>
         </div>
       </section>
@@ -360,9 +370,13 @@ function KnowledgePage() {
                       </span>
                     )}
                   </div>
-                  <p className="text-sm text-muted-foreground mt-1 leading-relaxed">{f.description}</p>
+                  <p className="text-sm text-muted-foreground mt-1 leading-relaxed">
+                    {f.description}
+                  </p>
                 </div>
-                <ChevronDown className={`size-4 text-muted-foreground shrink-0 mt-2 transition-transform ${open ? "rotate-180" : ""}`} />
+                <ChevronDown
+                  className={`size-4 text-muted-foreground shrink-0 mt-2 transition-transform ${open ? "rotate-180" : ""}`}
+                />
               </button>
 
               {open && (
@@ -370,7 +384,12 @@ function KnowledgePage() {
                   <Block label="Autori principali">
                     <div className="flex flex-wrap gap-2">
                       {f.authors.map((a) => (
-                        <span key={a} className="text-xs px-2.5 py-1 rounded-full bg-card border border-border/60">{a}</span>
+                        <span
+                          key={a}
+                          className="text-xs px-2.5 py-1 rounded-full bg-card border border-border/60"
+                        >
+                          {a}
+                        </span>
                       ))}
                     </div>
                   </Block>
@@ -399,7 +418,9 @@ function KnowledgePage() {
                   <Block label="Fonti di riferimento">
                     <ul className="space-y-1">
                       {f.sources.map((s) => (
-                        <li key={s} className="text-xs text-muted-foreground leading-relaxed">— {s}</li>
+                        <li key={s} className="text-xs text-muted-foreground leading-relaxed">
+                          — {s}
+                        </li>
                       ))}
                     </ul>
                   </Block>
@@ -414,9 +435,10 @@ function KnowledgePage() {
       <div className="mt-12 rounded-2xl border border-border/60 bg-secondary/40 p-5 flex gap-3">
         <Info className="size-4 text-primary shrink-0 mt-0.5" />
         <p className="text-xs md:text-sm text-foreground/75 leading-relaxed">
-          Le osservazioni di Hu-Mind rappresentano ipotesi riflessive costruite a partire dal materiale
-          condiviso dall'utente e da lenti teoriche esplicite. Non sono etichette, punteggi o conclusioni
-          sulla persona. Hu-Mind supporta consapevolezza personale e memoria narrativa.
+          Le osservazioni di Hu-Mind rappresentano ipotesi riflessive costruite a partire dal
+          materiale condiviso dall'utente e da lenti teoriche esplicite. Non sono etichette,
+          punteggi o conclusioni sulla persona. Hu-Mind supporta consapevolezza personale e memoria
+          narrativa.
         </p>
       </div>
     </div>
@@ -426,7 +448,9 @@ function KnowledgePage() {
 function Block({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <div className="text-[10px] uppercase tracking-widest text-muted-foreground mb-2">{label}</div>
+      <div className="text-[10px] uppercase tracking-widest text-muted-foreground mb-2">
+        {label}
+      </div>
       {children}
     </div>
   );

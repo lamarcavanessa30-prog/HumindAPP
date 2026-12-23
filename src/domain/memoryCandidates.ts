@@ -12,8 +12,11 @@ export type MemoryCandidateStatus = Extract<MemoryStatus, "candidate">;
 export type MemoryCandidate = {
   id: string;
   source: MemoryCandidateSource;
+  sourceEventId: string;
   category: MemoryCategory;
   observedText: string;
+  evidenceStart: number;
+  evidenceEnd: number;
   inferredMeaning?: string;
   confidence: CognitiveExtractionConfidence | null;
   createdAt: null;
@@ -43,11 +46,14 @@ const CANDIDATE_CATEGORIES: CognitiveCandidateCategory[] = [
   "safetyMarkers",
 ];
 
-function createCandidateId(category: CognitiveCandidateCategory, index: number) {
-  return `memory_candidate_${category}_${index}`;
+function createCandidateId(category: CognitiveCandidateCategory, index: number, eventId: string) {
+  return `memory_candidate_${eventId}_${category}_${index}`;
 }
 
-export function prepareMemoryCandidates(validation: CognitiveValidationResult): MemoryCandidateResult {
+export function prepareMemoryCandidates(
+  validation: CognitiveValidationResult,
+  eventId: string = crypto.randomUUID(),
+): MemoryCandidateResult {
   const candidates: MemoryCandidate[] = [];
   const skipped: SkippedMemoryCandidate[] = [];
 
@@ -65,10 +71,13 @@ export function prepareMemoryCandidates(validation: CognitiveValidationResult): 
       }
 
       candidates.push({
-        id: createCandidateId(category, index),
+        id: createCandidateId(category, index, eventId),
         source: "cognitive_validation",
+        sourceEventId: eventId,
         category,
         observedText,
+        evidenceStart: candidate.evidence.start,
+        evidenceEnd: candidate.evidence.end,
         inferredMeaning: candidate.inference?.label,
         confidence: candidate.inference?.confidence ?? null,
         createdAt: null,

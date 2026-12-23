@@ -11,7 +11,9 @@ export type NoopMemoryRepositorySaveResult = MemoryRepositorySaveResult & {
 };
 
 export class NoopMemoryRepository implements MemoryRepository {
-  async saveMemoryRecord(input: MemoryRepositorySaveInput): Promise<NoopMemoryRepositorySaveResult> {
+  async saveMemoryRecord(
+    input: MemoryRepositorySaveInput,
+  ): Promise<NoopMemoryRepositorySaveResult> {
     return {
       status: "noop",
       operation: input.operation,

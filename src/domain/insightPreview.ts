@@ -23,7 +23,8 @@ export function createInsightPreview(thoughts: Thought[]): InsightPreviewResult 
       latestThoughtDate,
       hasEnoughThoughtsForFutureInsights,
       status: "empty",
-      message: "Quando inizierai a conservare pensieri, Hu-Mind potra mostrarti una prima anteprima neutra del materiale raccolto.",
+      message:
+        "Quando inizierai a conservare pensieri, Hu-Mind potra mostrarti una prima anteprima neutra del materiale raccolto.",
     };
   }
 
@@ -33,7 +34,8 @@ export function createInsightPreview(thoughts: Thought[]): InsightPreviewResult 
       latestThoughtDate,
       hasEnoughThoughtsForFutureInsights,
       status: "collecting",
-      message: "Continua a scrivere: pochi pensieri alla volta costruiscono una base piu leggibile nel tempo.",
+      message:
+        "Continua a scrivere: pochi pensieri alla volta costruiscono una base piu leggibile nel tempo.",
     };
   }
 
@@ -42,7 +44,8 @@ export function createInsightPreview(thoughts: Thought[]): InsightPreviewResult 
     latestThoughtDate,
     hasEnoughThoughtsForFutureInsights,
     status: "ready",
-    message: "Hai abbastanza pensieri salvati per preparare, in futuro, anteprime piu ricche sempre basate sui tuoi dati reali.",
+    message:
+      "Hai abbastanza pensieri salvati per preparare, in futuro, anteprime piu ricche sempre basate sui tuoi dati reali.",
   };
 }
 

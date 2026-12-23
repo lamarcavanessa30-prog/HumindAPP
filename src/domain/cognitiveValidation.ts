@@ -10,7 +10,8 @@ export type CognitiveValidationRejectionReason =
   | "empty_observation"
   | "duplicate_observation"
   | "confidence_below_threshold"
-  | "malformed_candidate";
+  | "malformed_candidate"
+  | "unverified_evidence";
 
 export type RejectedCognitiveCandidate = {
   category: CognitiveCandidateCategory;
@@ -56,6 +57,10 @@ function isCognitiveCandidate(candidate: unknown): candidate is CognitiveCandida
     !!value.evidence &&
     value.evidence.kind === "observed_text" &&
     typeof value.evidence.text === "string" &&
+    Number.isInteger(value.evidence.start) &&
+    Number.isInteger(value.evidence.end) &&
+    value.evidence.start >= 0 &&
+    value.evidence.end > value.evidence.start &&
     (!value.inference ||
       (typeof value.inference.label === "string" &&
         KNOWN_CONFIDENCE_VALUES.includes(value.inference.confidence)))
@@ -69,11 +74,18 @@ function getCandidateKey(candidate: CognitiveCandidate) {
 function validateCandidate(params: {
   candidate: unknown;
   seen: Set<string>;
+  sourceText?: string;
 }): CognitiveCandidate | CognitiveValidationRejectionReason {
   if (!isCognitiveCandidate(params.candidate)) return "malformed_candidate";
 
   const evidenceText = params.candidate.evidence.text.trim();
   if (!evidenceText) return "empty_observation";
+  const e = params.candidate.evidence;
+  if (
+    params.sourceText !== undefined &&
+    (e.end > params.sourceText.length || params.sourceText.slice(e.start, e.end) !== e.text)
+  )
+    return "unverified_evidence";
 
   if (
     params.candidate.inference &&
@@ -91,6 +103,7 @@ function validateCandidate(params: {
 
 export function validateCognitiveExtraction(
   extraction: CognitiveExtractionResult,
+  sourceText?: string,
 ): CognitiveValidationResult {
   const accepted = createEmptyExtraction();
   const rejected: RejectedCognitiveCandidate[] = [];
@@ -99,7 +112,7 @@ export function validateCognitiveExtraction(
     const seen = new Set<string>();
 
     extraction[category].forEach((candidate) => {
-      const validation = validateCandidate({ candidate, seen });
+      const validation = validateCandidate({ candidate, seen, sourceText });
 
       if (typeof validation === "string") {
         rejected.push({ category, candidate, reason: validation });

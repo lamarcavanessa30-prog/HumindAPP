@@ -64,14 +64,17 @@ export const memoryRecordFactoryFixture = createMemoryRecords(memoryEligibilityF
 
 export const memoryStorageDecisionFixture = decideMemoryStorage(memoryRecordFactoryFixture);
 
-export const memoryStorageRequestFixture =
-  prepareMemoryStorageRequests(memoryStorageDecisionFixture);
+export const memoryStorageRequestFixture = prepareMemoryStorageRequests(
+  memoryStorageDecisionFixture,
+);
 
-export const memoryRepositoryInputFixture =
-  prepareMemoryRepositoryInputs(memoryStorageRequestFixture);
+export const memoryRepositoryInputFixture = prepareMemoryRepositoryInputs(
+  memoryStorageRequestFixture,
+);
 
-export const memoryPersistencePlanFixture =
-  prepareMemoryPersistencePlan(memoryRepositoryInputFixture);
+export const memoryPersistencePlanFixture = prepareMemoryPersistencePlan(
+  memoryRepositoryInputFixture,
+);
 
 export const memoryPipelineValidationFixture = validateMemoryPipeline({
   memoryStorageDecision: memoryStorageDecisionFixture,

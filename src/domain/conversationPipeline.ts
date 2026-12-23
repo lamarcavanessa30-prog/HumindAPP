@@ -1,3 +1,4 @@
+import { assessSafety } from "./safetyGate";
 import type { ConversationModePreference } from "./conversationPreferences";
 import { extractCognitiveCandidates, type CognitiveExtractionResult } from "./cognitiveExtraction";
 import { validateCognitiveExtraction, type CognitiveValidationResult } from "./cognitiveValidation";
@@ -19,7 +20,11 @@ import {
   prepareMemoryStorageRequests,
   type MemoryStorageRequestResult,
 } from "./memoryStorageRequest";
-import { composePromptContext, type PromptContext, type PromptConversationMessage } from "./promptComposer";
+import {
+  composePromptContext,
+  type PromptContext,
+  type PromptConversationMessage,
+} from "./promptComposer";
 import { lookupExistingThoughts, type ThoughtLookupResult } from "./thoughtLookup";
 import type { Thought } from "./thoughts";
 
@@ -30,10 +35,12 @@ export type ConversationPipelineInput = {
   recentMessages: ConversationPipelineMessage[];
   conversationMode: ConversationModePreference;
   thoughts: Thought[];
+  eventId?: string;
 };
 
 export type ConversationPipelineResult = {
   promptContext: PromptContext;
+  safety: ReturnType<typeof assessSafety>;
   extraction: CognitiveExtractionResult;
   validation: CognitiveValidationResult;
   memoryCandidates: MemoryCandidateResult;
@@ -48,17 +55,27 @@ export type ConversationPipelineResult = {
   memoryPersistencePlan: MemoryPersistencePlanResult;
 };
 
-export function runConversationPipeline(input: ConversationPipelineInput): ConversationPipelineResult {
+export function runConversationPipeline(
+  input: ConversationPipelineInput,
+): ConversationPipelineResult {
+  const safety = assessSafety(input.currentUserMessage);
+  const urgent = safety.status === "urgent";
   const promptContext = composePromptContext({
     currentUserMessage: input.currentUserMessage,
     recentConversation: input.recentMessages,
-    conversationMode: input.conversationMode,
+    conversationMode: urgent ? "ascolto" : input.conversationMode,
+    thoughts: urgent ? [] : input.thoughts,
   });
-  const extraction = extractCognitiveCandidates(promptContext);
-  const validation = validateCognitiveExtraction(extraction);
-  const memoryCandidates = prepareMemoryCandidates(validation);
+  const extraction = extractCognitiveCandidates(
+    urgent ? { ...promptContext, currentUserMessage: "" } : promptContext,
+  );
+  const validation = validateCognitiveExtraction(extraction, input.currentUserMessage);
+  const memoryCandidates = prepareMemoryCandidates(validation, input.eventId);
   const reviewGate = prepareMemoryReviewGate(memoryCandidates);
-  const thoughtLookup = lookupExistingThoughts({ reviewGate, thoughts: input.thoughts });
+  const thoughtLookup = lookupExistingThoughts({
+    reviewGate,
+    thoughts: input.thoughts.filter((t) => t.memoryAllowed === true),
+  });
   const memoryIntakeDraft = prepareMemoryIntakeDrafts(thoughtLookup);
   const memoryEligibility = evaluateMemoryEligibility(memoryIntakeDraft);
   const memoryRecordFactory = createMemoryRecords(memoryEligibility);
@@ -69,6 +86,7 @@ export function runConversationPipeline(input: ConversationPipelineInput): Conve
 
   return {
     promptContext,
+    safety,
     extraction,
     validation,
     memoryCandidates,

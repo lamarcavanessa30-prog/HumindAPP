@@ -79,7 +79,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "Hu-Mind — La memoria narrativa dei tuoi pensieri" },
-      { name: "description", content: "Uno spazio calmo per catturare, collegare e osservare i tuoi pensieri." },
+      {
+        name: "description",
+        content: "Uno spazio calmo per catturare, collegare e osservare i tuoi pensieri.",
+      },
       { name: "author", content: "Hu-Mind" },
       { property: "og:title", content: "Hu-Mind" },
       { property: "og:description", content: "La memoria narrativa dei tuoi pensieri." },
@@ -105,7 +108,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="it">
       <head>
         <HeadContent />
       </head>

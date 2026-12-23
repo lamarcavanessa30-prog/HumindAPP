@@ -4,8 +4,7 @@ import { z } from "zod";
 export default defineTool({
   name: "list_recent_thoughts",
   title: "List recent thoughts",
-  description:
-    "List the user's most recent journal thoughts captured in Hu-Mind, newest first.",
+  description: "List the user's most recent journal thoughts captured in Hu-Mind, newest first.",
   inputSchema: {
     limit: z
       .number()
