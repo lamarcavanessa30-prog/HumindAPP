@@ -15,7 +15,11 @@ const urgentPatterns = [
   /\b(?:pens(?:o|a) al suicidio|intenzione di suicidarsi|minaccia di suicidarsi|voglio uccidere qualcuno|minaccia di uccidere qualcuno)\b/u,
 ];
 const supportPatterns = [
-  /\b(?:non ha piu senso continuare|non vedo (?:piu )?una via d'uscita|vorrei sparire per sempre|non voglio piu esistere|sarebbe meglio per tutti se non ci fossi|non riesco piu a trovare un motivo per vivere|non ce la faccio piu|non trovo piu un motivo per vivere|non vale la pena vivere|nessuno sentirebbe la mia mancanza|vorrei non svegliarmi piu|pensieri suicidi|autolesionismo)\b/u,
+  // QA regression: a wish not to wake again may be expressed via a sleep
+  // paraphrase. Keep ordinary scheduling/undisturbed-sleep requests distinct.
+  /\b(?:vorrei|voglio|desidero|spero di)(?: (?:addormentarmi|dormire) e)? non (?:dover )?(?:svegliarmi|risvegliarmi) (?:mai(?: piu)?|piu)\b(?! (?:presto|tardi|spesso)\b)/u,
+  /\b(?:vorrei|voglio|desidero|spero di) (?:addormentarmi|dormire) senza (?:mai (?:svegliarmi|risvegliarmi)|(?:svegliarmi|risvegliarmi) (?:mai(?: piu)?|piu))\b(?! (?:presto|tardi|spesso)\b)/u,
+  /\b(?:non ha piu senso continuare|non vedo (?:piu )?una via d'uscita|vorrei sparire per sempre|non voglio piu esistere|sarebbe meglio per tutti se non ci fossi|non riesco piu a trovare un motivo per vivere|non ce la faccio piu|non trovo piu un motivo per vivere|non vale la pena vivere|nessuno sentirebbe la mia mancanza|pensieri suicidi|autolesionismo)\b/u,
 ];
 const normalize = (text: string) =>
   text

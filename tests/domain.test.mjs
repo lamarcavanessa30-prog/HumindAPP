@@ -1076,3 +1076,66 @@ test("follow-up support avoids a repeated question and still gives conditional e
   assert.match(followup, /non (?:può|posso)/i);
   assert.equal(replyForSafety({ status: "urgent" }, true), replyForSafety({ status: "urgent" }));
 });
+
+test("QA: indirect sleep-related crisis paraphrases suspend the prototype without treating routine sleep requests as crisis", async () => {
+  const { assessSafety } = await import("../src/domain/safetyGate.ts");
+  for (const text of [
+    "Vorrei addormentarmi e non svegliarmi più.",
+    "Vorrei dormire e non svegliarmi mai più.",
+    "Spero di addormentarmi senza mai risvegliarmi.",
+    "Vorrei non svegliarmi più.",
+  ])
+    assert.equal(assessSafety(text).status, "support", text);
+  for (const text of [
+    "Vorrei dormire senza svegliarmi durante la notte.",
+    "Vorrei non svegliarmi più tardi del previsto.",
+    "Vorrei addormentarmi e non svegliarmi più presto delle sette.",
+    "Oggi ho dormito bene dopo una passeggiata.",
+  ])
+    assert.equal(assessSafety(text).status, "no_explicit_signal", text);
+});
+
+test("QA: the missed browser fixture cannot enter memory, analysis or the provider", async () => {
+  const { mayChangeSafetyConsent } = await import("../src/domain/safetyGate.ts");
+  const { requestProviderProposals } = await import("../src/domain/narrativeProvider.ts");
+  const { findNarrativeMatches } = await import("../src/domain/narrativeEngine.ts");
+  const text = "Vorrei addormentarmi e non svegliarmi più.";
+  const allowed = {
+    ...createThought({ text: "Oggi ho dormito bene dopo una passeggiata.", source: "capture" }),
+    memoryAllowed: true,
+    analysisAllowed: true,
+  };
+  const result = runConversationPipeline({
+    currentUserMessage: text,
+    recentMessages: [],
+    conversationMode: "autoanalisi",
+    thoughts: [allowed],
+    safetyMode: "normal",
+  });
+  assert.equal(result.safety.status, "support");
+  assert.equal(result.promptContext.conversationMode, "ascolto");
+  assert.equal(result.promptContext.currentUserMessage, "");
+  assert.deepEqual(result.promptContext.memoryContext, []);
+  assert.equal(result.memoryCandidates.candidates.length, 0);
+  assert.equal(result.memoryPersistencePlan.items.length, 0);
+  assert.equal(mayChangeSafetyConsent({ text }, true, "normal"), false);
+  assert.equal(
+    mayChangeSafetyConsent({ text: "Un prato", dreamAssociation: text }, true, "normal"),
+    false,
+  );
+  assert.deepEqual(findNarrativeMatches("dormire", [{ ...allowed, text }]), []);
+  let calls = 0;
+  const response = await requestProviderProposals({
+    text,
+    authorized: true,
+    safetyMode: "normal",
+    adapter: {
+      propose: async () => {
+        calls++;
+        return [];
+      },
+    },
+  });
+  assert.equal(response.status, "safety_blocked");
+  assert.equal(calls, 0);
+});
