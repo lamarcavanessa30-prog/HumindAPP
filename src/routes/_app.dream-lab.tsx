@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { linkDreamAssociations } from "@/domain/narrativeEngine";
 import { useThoughts } from "@/domain/ThoughtsProvider";
+import { useSafety } from "@/domain/safetyContext";
 import { ArrowLeft, Check, MoonStar } from "lucide-react";
 
 export const Route = createFileRoute("/_app/dream-lab")({
@@ -35,6 +36,7 @@ const lenses = [
 
 function DreamLabPage() {
   const { addThought, vaultId, busy, thoughts } = useThoughts();
+  const { mode: safetyMode } = useSafety();
   const [dream, setDream] = useState("");
   const [association, setAssociation] = useState("");
   const [saved, setSaved] = useState(false);
@@ -44,7 +46,7 @@ function DreamLabPage() {
     (t) => t.source === "dream" && t.analysisAllowed === true && !!t.dreamAssociation,
   );
   const selected = dreams.find((t) => t.id === selectedId);
-  const connections = selected ? linkDreamAssociations(selected, thoughts) : [];
+  const connections = selected ? linkDreamAssociations(selected, thoughts, safetyMode) : [];
   const save = async () => {
     if (
       await addThought({
@@ -121,7 +123,7 @@ function DreamLabPage() {
             </Link>
           )}
           <button
-            disabled={!vaultId || busy || !dream.trim()}
+            disabled={safetyMode !== "normal" || !vaultId || busy || !dream.trim()}
             onClick={() => void save()}
             className="px-4 py-2 rounded-lg bg-primary text-primary-foreground disabled:opacity-50"
           >

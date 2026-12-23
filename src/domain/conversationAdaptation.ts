@@ -1,4 +1,4 @@
-import { assessSafety } from "./safetyGate";
+import { assessSafetyContext, isSafetyBlocked, type SafetySessionMode } from "./safetyGate";
 export type ConversationDepthId =
   | "ascolto"
   | "riflessione"
@@ -168,7 +168,32 @@ export function analyzeConversationDepth(params: {
   recentUserMessages: string[];
   currentDepth: ConversationDepthId;
   acknowledgedAdvanced?: AdvancedDepthAcknowledgements;
+  safetyMode?: SafetySessionMode;
 }): AdaptationResult {
+  if (
+    isSafetyBlocked(
+      assessSafetyContext({
+        text: params.message,
+        recentUserMessages: params.recentUserMessages,
+        mode: params.safetyMode,
+      }),
+    )
+  )
+    return {
+      suggestedDepth: "ascolto",
+      nextDepth: "ascolto",
+      consentRequiredDepth: null,
+      signals: {
+        wordCount: 0,
+        emotionalVocabulary: 0,
+        reflectiveVocabulary: 0,
+        narrativeVocabulary: 0,
+        connectedIdeas: 0,
+        questionCount: 0,
+        recentMessageCount: 0,
+      },
+      rationale: "Priorità alla sicurezza.",
+    };
   const normalized = params.message.toLowerCase();
   const signals: AdaptationSignals = {
     wordCount: countWords(params.message),
@@ -180,14 +205,6 @@ export function analyzeConversationDepth(params: {
     recentMessageCount: params.recentUserMessages.length,
   };
 
-  if (assessSafety(params.message).status === "urgent")
-    return {
-      suggestedDepth: "ascolto",
-      nextDepth: "ascolto",
-      consentRequiredDepth: null,
-      signals,
-      rationale: "Priorità alla sicurezza.",
-    };
   const suggestedDepth = chooseSuggestedDepth(signals);
   const proposedDepth = stepTowardDepth(params.currentDepth, suggestedDepth);
   const blockedByConsent =

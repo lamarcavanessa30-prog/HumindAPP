@@ -1,4 +1,9 @@
-import { assessSafety, urgentReply } from "./safetyGate";
+import {
+  assessSafety,
+  isSafetyBlocked,
+  replyForSafety,
+  type SafetySessionMode,
+} from "./safetyGate";
 import { isValidThought, type Thought } from "./thoughts";
 import type { PromptContext } from "./promptComposer";
 import type { CognitiveExtractionResult } from "./cognitiveExtraction";
@@ -110,8 +115,8 @@ export type NarrativeMatch = {
 const isEligible = (t: Thought, purpose: "chat" | "analysis" = "chat") =>
   isValidThought(t) &&
   (purpose === "chat" ? t.memoryAllowed === true : t.analysisAllowed === true) &&
-  assessSafety(t.text).status !== "urgent" &&
-  assessSafety(t.dreamAssociation ?? "").status !== "urgent";
+  !isSafetyBlocked(assessSafety(t.text)) &&
+  !isSafetyBlocked(assessSafety(t.dreamAssociation ?? ""));
 function evidenceFor(note: Thought, term: Term, kind: EvidenceKind): NarrativeEvidence {
   return {
     noteId: note.id,
@@ -138,8 +143,9 @@ export function findNarrativeMatches(
   query: string,
   notes: readonly Thought[],
   purpose: "chat" | "analysis" = "chat",
+  mode: SafetySessionMode = "normal",
 ): NarrativeMatch[] {
-  if (!query.trim() || assessSafety(query).status === "urgent") return [];
+  if (mode !== "normal" || !query.trim() || isSafetyBlocked(assessSafety(query))) return [];
   const queryTerms = terms(query.slice(0, 20000));
   const words = new Set(queryTerms.map((t) => t.word));
   const concepts = new Set(queryTerms.flatMap((t) => (t.concept ? [t.concept] : [])));
@@ -184,7 +190,11 @@ export type LongitudinalTheme = {
   lastDate: string;
   evidence: NarrativeEvidence[];
 };
-export function buildLongitudinalThemes(notes: readonly Thought[]): LongitudinalTheme[] {
+export function buildLongitudinalThemes(
+  notes: readonly Thought[],
+  mode: SafetySessionMode = "normal",
+): LongitudinalTheme[] {
+  if (mode !== "normal") return [];
   const groups = new Map<ConceptId, Map<string, NarrativeEvidence>>();
   const seen = new Set<string>();
   for (const note of [...notes]
@@ -220,7 +230,12 @@ export function buildLongitudinalThemes(notes: readonly Thought[]): Longitudinal
     .sort((a, b) => b.days - a.days || a.concept.localeCompare(b.concept))
     .slice(0, 8);
 }
-export function linkDreamAssociations(dream: Thought, notes: readonly Thought[]): NarrativeMatch[] {
+export function linkDreamAssociations(
+  dream: Thought,
+  notes: readonly Thought[],
+  mode: SafetySessionMode = "normal",
+): NarrativeMatch[] {
+  if (mode !== "normal") return [];
   if (!isEligible(dream, "analysis") || dream.source !== "dream" || !dream.dreamAssociation)
     return [];
   return findNarrativeMatches(
@@ -239,7 +254,9 @@ export function composeNarrativeReply(
   extraction: CognitiveExtractionResult,
   depth: ConversationDepthId,
 ): string {
-  if (assessSafety(context.currentUserMessage).status === "urgent") return urgentReply;
+  if (isSafetyBlocked(context.safety)) return replyForSafety(context.safety);
+  const currentSafety = assessSafety(context.currentUserMessage);
+  if (isSafetyBlocked(currentSafety)) return replyForSafety(currentSafety);
   const goal = extraction.goals[0]?.evidence.text;
   const preference = extraction.preferences[0]?.evidence.text;
   const reported =

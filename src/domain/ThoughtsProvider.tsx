@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
 import { createThought, isValidThought, type NewThoughtInput, type Thought } from "./thoughts";
 import { openVault, type ThoughtVault } from "./thoughtVault";
+import { useSafety } from "./safetyContext";
+import { isSafetyBlocked, mayChangeSafetyConsent } from "./safetyGate";
 
 type ThoughtsContextValue = {
   thoughts: Thought[];
@@ -18,6 +20,7 @@ type ThoughtsContextValue = {
 const ThoughtsContext = createContext<ThoughtsContextValue | null>(null);
 
 export function ThoughtsProvider({ children }: { children: ReactNode }) {
+  const { getMode, inspect } = useSafety();
   const vault = useRef<ThoughtVault | null>(null);
   const inFlight = useRef(false);
   const [thoughts, setThoughts] = useState<Thought[]>([]);
@@ -76,6 +79,10 @@ export function ThoughtsProvider({ children }: { children: ReactNode }) {
 
   const addThought = useCallback(
     async (input: NewThoughtInput) => {
+      if (isSafetyBlocked(inspect(input.text + "\n" + (input.dreamAssociation ?? "")))) {
+        setError("Nuova memorizzazione sospesa. Le note esistenti non sono state modificate.");
+        return null;
+      }
       const thought = createThought(input);
       if (!isValidThought(thought)) {
         setError("Nota non valida: inserisci un testo da 1 a 20.000 caratteri.");
@@ -84,7 +91,30 @@ export function ThoughtsProvider({ children }: { children: ReactNode }) {
       const saved = await change((current) => [thought, ...current]);
       return saved ? thought : null;
     },
-    [change],
+    [change, inspect],
+  );
+
+  const updateConsent = useCallback(
+    (id: string, allowed: boolean, purpose: "chat" | "analysis") => {
+      const note = vault.current?.list().find((t) => t.id === id);
+      if (!note || !mayChangeSafetyConsent(note, allowed, getMode())) {
+        setError(
+          "Autorizzazione non disponibile. La revoca e la cancellazione restano disponibili.",
+        );
+        return Promise.resolve(false);
+      }
+      return change((current) =>
+        current.map((t) =>
+          t.id === id
+            ? {
+                ...t,
+                ...(purpose === "chat" ? { memoryAllowed: allowed } : { analysisAllowed: allowed }),
+              }
+            : t,
+        ),
+      );
+    },
+    [change, getMode],
   );
 
   return (
@@ -97,14 +127,8 @@ export function ThoughtsProvider({ children }: { children: ReactNode }) {
         unlock,
         lock,
         addThought,
-        reviewThought: (id, allowed) =>
-          change((current) =>
-            current.map((t) => (t.id === id ? { ...t, memoryAllowed: allowed } : t)),
-          ),
-        reviewAnalysis: (id, allowed) =>
-          change((current) =>
-            current.map((t) => (t.id === id ? { ...t, analysisAllowed: allowed } : t)),
-          ),
+        reviewThought: (id, allowed) => updateConsent(id, allowed, "chat"),
+        reviewAnalysis: (id, allowed) => updateConsent(id, allowed, "analysis"),
         deleteThought: (id) => change((current) => current.filter((t) => t.id !== id)),
         clearThoughts: () => change(() => []),
       }}

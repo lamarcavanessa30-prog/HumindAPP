@@ -22,6 +22,7 @@ for (const path of routes) {
   assert.equal(response.status, 200, `${path}: HTTP ${response.status}`);
   assert.match(response.headers.get("content-type") ?? "", /text\/html/, `${path}: HTML response`);
   assert.match(html, /HuMind|Hu-Mind/i, `${path}: expected app content`);
+  assert.match(html, /Aiuto e sicurezza/, `${path}: accessible support entry point`);
   if (path === "/") homeHtml = html;
   if (path === "/dream-lab") assert.match(html, /Dream Lab/);
   console.log(`PASS ${path}: HTTP ${response.status}`);
@@ -34,6 +35,7 @@ assert.ok((await asset.arrayBuffer()).byteLength > 0);
 console.log(`PASS ${assetPath}: compiled asset served`);
 const notFound = await worker.fetch(new Request(`${origin}/__humind_sprint0_missing__`));
 assert.equal(notFound.status, 404, "Unknown route must report 404");
+assert.match(await notFound.text(), /tel:112/, "Error page must retain emergency resource");
 console.log("PASS unknown route: HTTP 404");
 console.log(
   "12/12 compiled-worker smoke checks passed (local Node simulation, not Cloudflare runtime).",
