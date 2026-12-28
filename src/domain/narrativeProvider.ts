@@ -51,14 +51,29 @@ export function validateProviderProposals(text: string, value: unknown): Provide
   }
   return result;
 }
+// A caller must bind the request to its current authorization, vault/session
+// revision and shared cancellation signal. No real adapter is configured.
+export type ProviderRequestScope = {
+  signal: AbortSignal;
+  isCurrent: () => boolean;
+  getSafetyMode: () => SafetySessionMode;
+};
+
 export async function requestProviderProposals(input: {
   text: string;
   authorized: boolean;
   safetyMode: SafetySessionMode;
   recentUserMessages?: readonly string[];
+  scope: ProviderRequestScope;
   adapter: NarrativeProvider;
 }): Promise<{
-  status: "not_authorized" | "safety_blocked" | "invalid_input" | "ok" | "unavailable";
+  status:
+    | "not_authorized"
+    | "safety_blocked"
+    | "invalid_input"
+    | "ok"
+    | "unavailable"
+    | "cancelled";
   proposals: ProviderProposal[];
 }> {
   if (input.authorized !== true) return { status: "not_authorized", proposals: [] };
@@ -75,11 +90,44 @@ export async function requestProviderProposals(input: {
     return { status: "safety_blocked", proposals: [] };
   if (!input.text.trim() || input.text.length > 20000)
     return { status: "invalid_input", proposals: [] };
+  const scope = input.scope;
+  const valid = () => {
+    try {
+      return (
+        !!scope &&
+        !scope.signal.aborted &&
+        scope.isCurrent() === true &&
+        scope.getSafetyMode() === "normal" &&
+        input.authorized === true &&
+        input.safetyMode === "normal"
+      );
+    } catch {
+      return false;
+    }
+  };
+  if (!valid()) return { status: "cancelled", proposals: [] };
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let stop: () => void = () => {};
   try {
+    const cancelled = new Promise<never>((_, reject) => {
+      stop = () => {
+        controller.abort();
+        reject(new Error("cancelled"));
+      };
+      scope.signal.addEventListener("abort", stop, { once: true });
+    });
+    // A synchronous adapter failure or preflight cancellation must not leave
+    // an unhandled rejection before Promise.race is installed.
+    void cancelled.catch(() => {});
+    // Re-check before any transmission, then after the asynchronous boundary.
+    if (!valid()) {
+      controller.abort();
+      return { status: "cancelled", proposals: [] };
+    }
     const response = await Promise.race([
       input.adapter.propose(input.text, controller.signal),
+      cancelled,
       new Promise<never>((_, reject) => {
         timer = setTimeout(() => {
           controller.abort();
@@ -87,11 +135,20 @@ export async function requestProviderProposals(input: {
         }, 10000);
       }),
     ]);
+    if (!valid()) {
+      controller.abort();
+      return { status: "cancelled", proposals: [] };
+    }
     if (!Array.isArray(response)) return { status: "unavailable", proposals: [] };
     return { status: "ok", proposals: validateProviderProposals(input.text, response) };
   } catch {
+    if (!valid()) {
+      controller.abort();
+      return { status: "cancelled", proposals: [] };
+    }
     return { status: "unavailable", proposals: [] };
   } finally {
+    scope.signal.removeEventListener("abort", stop);
     if (timer !== undefined) clearTimeout(timer);
   }
 }

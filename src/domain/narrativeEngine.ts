@@ -142,8 +142,8 @@ function passages(note: Thought): { text: string; kind: EvidenceKind }[] {
 export function findNarrativeMatches(
   query: string,
   notes: readonly Thought[],
-  purpose: "chat" | "analysis" = "chat",
-  mode: SafetySessionMode = "normal",
+  purpose: "chat" | "analysis",
+  mode: SafetySessionMode,
 ): NarrativeMatch[] {
   if (mode !== "normal" || !query.trim() || isSafetyBlocked(assessSafety(query))) return [];
   const queryTerms = terms(query.slice(0, 20000));
@@ -192,7 +192,7 @@ export type LongitudinalTheme = {
 };
 export function buildLongitudinalThemes(
   notes: readonly Thought[],
-  mode: SafetySessionMode = "normal",
+  mode: SafetySessionMode,
 ): LongitudinalTheme[] {
   if (mode !== "normal") return [];
   const groups = new Map<ConceptId, Map<string, NarrativeEvidence>>();
@@ -233,7 +233,7 @@ export function buildLongitudinalThemes(
 export function linkDreamAssociations(
   dream: Thought,
   notes: readonly Thought[],
-  mode: SafetySessionMode = "normal",
+  mode: SafetySessionMode,
 ): NarrativeMatch[] {
   if (mode !== "normal") return [];
   if (!isEligible(dream, "analysis") || dream.source !== "dream" || !dream.dreamAssociation)
@@ -242,6 +242,7 @@ export function linkDreamAssociations(
     dream.dreamAssociation,
     notes.filter((t) => t.id !== dream.id && t.source !== "dream"),
     "analysis",
+    mode,
   );
 }
 const KIND_LABEL: Record<EvidenceKind, string> = {

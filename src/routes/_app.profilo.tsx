@@ -13,6 +13,7 @@ function ProfiloPage() {
     unlock,
     lock,
     clearThoughts,
+    verifyVault,
     reviewThought,
     reviewAnalysis,
     error,
@@ -145,7 +146,7 @@ function ProfiloPage() {
           </section>
           <section className="rounded-2xl bg-card border border-border p-6 space-y-3">
             <h2 className="font-display text-2xl">Gestione dei dati locali</h2>
-            <VaultExport key={vaultId} thoughts={thoughts} busy={busy} />
+            <VaultExport key={vaultId} thoughts={thoughts} busy={busy} verifyVault={verifyVault} />
             {!clearConfirm ? (
               <button
                 disabled={busy}

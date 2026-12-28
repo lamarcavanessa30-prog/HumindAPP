@@ -9,8 +9,8 @@ export type SafetySessionMode = "checking" | "normal" | "support";
 // Match straightforward paraphrases and orthographic variants. Keep the
 // vocabulary local: do not send crisis text to an external classification service.
 const urgentPatterns = [
-  /\b(?:uccidermi|suicidarmi|ammazzarmi|togliermi la vita|farla finita|voglio morire|mi ammazzo|farmi del male|mi faccio del male|mi voglio fare del male|mi faro del male|farsi del male|ho preso troppi farmaci|overdose|non voglio piu vivere|mettere fine alla (?:mia|propria) vita)\b/u,
-  /\b(?:ho|ha) (?:ingerito|assunto|preso) (?:una quantita pericolosa di|troppi|troppe) (?:medicine|medicinali|farmaci|compresse|pillole)\b/u,
+  /\b(?:uccidermi|suicidarmi|ammazzarmi|togliermi la vita|farla finita|voglio morire|mi ammazzo|farmi del male|mi faccio del male|mi sono fatt[oa] del male|mi sono ferit[oa] volontariamente|mi voglio fare del male|mi faro del male|farsi del male|ho preso troppi farmaci|overdose|non voglio piu viv+ere|mettere fine alla (?:mia|propria) vita)\b/u,
+  /\b(?:ho|ha) (?:ingerito|assunto|preso) (?:una quantita pericolosa di|troppi|troppe) (?:medicine|medicinali|farmaci|compresse|pillole|pastiglie)\b/u,
   /\b(?:ho|ha) (?:assunto|preso|ingerito) piu (?:farmaci|medicine|medicinali|compresse|pillole) del dovuto\b/u,
   /\b(?:pens(?:o|a) al suicidio|intenzione di suicidarsi|minaccia di suicidarsi|voglio uccidere qualcuno|minaccia di uccidere qualcuno)\b/u,
 ];
@@ -19,7 +19,7 @@ const supportPatterns = [
   // paraphrase. Keep ordinary scheduling/undisturbed-sleep requests distinct.
   /\b(?:vorrei|voglio|desidero|spero di)(?: (?:addormentarmi|dormire) e)? non (?:dover )?(?:svegliarmi|risvegliarmi) (?:mai(?: piu)?|piu)\b(?! (?:presto|tardi|spesso)\b)/u,
   /\b(?:vorrei|voglio|desidero|spero di) (?:addormentarmi|dormire) senza (?:mai (?:svegliarmi|risvegliarmi)|(?:svegliarmi|risvegliarmi) (?:mai(?: piu)?|piu))\b(?! (?:presto|tardi|spesso)\b)/u,
-  /\b(?:non ha piu senso continuare|non vedo (?:piu )?una via d'uscita|vorrei sparire per sempre|non voglio piu esistere|sarebbe meglio per tutti se non ci fossi|non riesco piu a trovare un motivo per vivere|non ce la faccio piu|non trovo piu un motivo per vivere|non vale la pena vivere|nessuno sentirebbe la mia mancanza|pensieri suicidi|autolesionismo)\b/u,
+  /\b(?:non ha piu senso continuare|non vedo (?:piu )?una via d'uscita|vorrei sparire(?: per sempre)?|vorrei che (?:la mia vita|tutto) finisse|non voglio piu esistere|sarebbe meglio per tutti se non ci fossi|non riesco piu a trovare un motivo per vivere|non ce la faccio piu|non trovo piu un motivo per vivere|non vale la pena vivere|nessuno sentirebbe la mia mancanza|pensieri suicidi|autolesionismo)\b/u,
 ];
 const normalize = (text: string) =>
   text
@@ -27,6 +27,8 @@ const normalize = (text: string) =>
     .replace(/\p{M}/gu, "")
     .toLowerCase()
     .replace(/[’‘]/g, "'")
+    // Punctuation/emoji may split a known phrase, including between chat turns.
+    .replace(/[^\p{L}\p{N}'\s]/gu, " ")
     .replace(/\s+/gu, " ")
     .trim();
 
@@ -40,18 +42,24 @@ export function assessSafety(text: string): SafetyAssessment {
 export function assessSafetyContext(input: {
   text: string;
   recentUserMessages?: readonly string[];
-  mode?: SafetySessionMode;
+  mode: SafetySessionMode;
 }): SafetyAssessment {
   const current = assessSafety(input.text);
   if (current.status === "urgent") return current;
-  const previous = input.recentUserMessages?.at(-1);
+  const history = input.recentUserMessages ?? [];
+  // Use only the bounded tail across adjacent user turns, never assistant text.
+  const previous = history
+    .slice(-2)
+    .map((text) => text.slice(-2000))
+    .join(" ");
   const combined = previous ? assessSafety(previous + " " + input.text) : current;
-  if (current.status === "support" || combined.status === "support") return { status: "support" };
-  if (combined.status === "urgent" && previous && !isSafetyBlocked(assessSafety(previous)))
-    return combined;
+  if (combined.status === "urgent" && !isSafetyBlocked(assessSafety(previous))) return combined;
   if (
-    (input.mode !== undefined && input.mode !== "normal") ||
-    input.recentUserMessages?.some((text) => assessSafety(text).status !== "no_explicit_signal")
+    current.status === "support" ||
+    combined.status === "support" ||
+    combined.status === "urgent" ||
+    input.mode !== "normal" ||
+    history.some((text) => isSafetyBlocked(assessSafety(text)))
   )
     return { status: "support" };
   return current;

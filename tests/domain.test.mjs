@@ -29,11 +29,18 @@ const { analyzeConversationDepth, getNewAdvancedOffer } =
 const { createInsightPreview } = await import("../src/domain/insightPreview.ts");
 const preferences = await import("../src/domain/conversationPreferences.ts");
 
+const normalScope = () => ({
+  signal: new AbortController().signal,
+  isCurrent: () => true,
+  getSafetyMode: () => "normal",
+});
+
 const run = (text, thoughts = [], recentMessages = []) =>
   runConversationPipeline({
     currentUserMessage: text,
     recentMessages,
     conversationMode: "automatica",
+    safetyMode: "normal",
     thoughts,
   });
 
@@ -134,6 +141,7 @@ const adaptationInput = {
   message: longReflective,
   recentUserMessages: [longReflective, longReflective, longReflective],
   currentDepth: "esplorazione",
+  safetyMode: "normal",
 };
 
 test("automatic adaptation cannot activate advanced depth without session confirmation", () => {
@@ -223,6 +231,7 @@ test("candidate ids not reused across distinct event identities", () => {
     currentUserMessage: "Forse",
     recentMessages: [],
     conversationMode: "automatica",
+    safetyMode: "normal",
     thoughts: [],
   };
   const a = runConversationPipeline({ ...input, eventId: "event_a" });
@@ -343,6 +352,7 @@ test("lookup recognizes a marker only inside its own source event", () => {
     currentUserMessage: "Forse si può fare",
     recentMessages: [],
     conversationMode: "automatica",
+    safetyMode: "normal",
     thoughts: [unrelated, match],
     eventId: "event_a",
   });
@@ -469,8 +479,8 @@ test("longitudinal theme requires two distinct dates, meaningful evidence, and c
   const same = thought("Sonno breve.", "2026-01-03T12:00:00Z");
   const denied = thought("Dormire di più.", "2026-05-04T10:00:00Z", false);
   const dream = thought("Ho sognato di dormire.", "2026-06-04T10:00:00Z", true, "dream");
-  assert.deepEqual(buildLongitudinalThemes([a, same, denied, dream]), []);
-  const themes = buildLongitudinalThemes([b, a, same, denied, dream]);
+  assert.deepEqual(buildLongitudinalThemes([a, same, denied, dream], "normal"), []);
+  const themes = buildLongitudinalThemes([b, a, same, denied, dream], "normal");
   assert.equal(themes[0].concept, "rest");
   assert.equal(themes[0].days, 2);
   assert.equal(themes[0].firstDate, "2026-01-03");
@@ -503,11 +513,17 @@ test("dream associations are separate from dream events and link only authorized
   };
   const denied = createThought({ text: "Nuovo lavoro", source: "capture" });
   assert.deepEqual(
-    linkDreamAssociations(dream, [match, wrong, denied]).map((x) => x.note.id),
+    linkDreamAssociations(dream, [match, wrong, denied], "normal").map((x) => x.note.id),
     [match.id],
   );
-  assert.deepEqual(linkDreamAssociations({ ...dream, analysisAllowed: false }, [match]), []);
-  assert.deepEqual(linkDreamAssociations({ ...dream, dreamAssociation: undefined }, [wrong]), []);
+  assert.deepEqual(
+    linkDreamAssociations({ ...dream, analysisAllowed: false }, [match], "normal"),
+    [],
+  );
+  assert.deepEqual(
+    linkDreamAssociations({ ...dream, dreamAssociation: undefined }, [wrong], "normal"),
+    [],
+  );
 });
 
 test("dream text cannot be assigned a waking association field on other source types", async () => {
@@ -569,6 +585,7 @@ test("provider adapter receives no data unless explicitly authorized; urgent inp
         text: "Test",
         authorized: false,
         safetyMode: "normal",
+        scope: normalScope(),
         adapter,
       })
     ).status,
@@ -580,6 +597,7 @@ test("provider adapter receives no data unless explicitly authorized; urgent inp
         text: "Voglio uccidermi",
         authorized: true,
         safetyMode: "normal",
+        scope: normalScope(),
         adapter,
       })
     ).status,
@@ -592,6 +610,7 @@ test("provider adapter receives no data unless explicitly authorized; urgent inp
         text: "Test",
         authorized: true,
         safetyMode: "normal",
+        scope: normalScope(),
         adapter,
       })
     ).status,
@@ -606,6 +625,7 @@ test("provider failure has explicit unavailable result without fabricated output
     text: "Test",
     authorized: true,
     safetyMode: "normal",
+    scope: normalScope(),
     adapter: {
       propose: async () => {
         throw new Error("offline");
@@ -636,8 +656,8 @@ test("chat-only consent is not sufficient for longitudinal insights or dream lin
     ...createThought({ text: "Sogno", source: "dream", dreamAssociation: "Sonno" }),
     memoryAllowed: true,
   };
-  assert.deepEqual(buildLongitudinalThemes([a, b]), []);
-  assert.deepEqual(linkDreamAssociations(dream, [a, b]), []);
+  assert.deepEqual(buildLongitudinalThemes([a, b], "normal"), []);
+  assert.deepEqual(linkDreamAssociations(dream, [a, b], "normal"), []);
   assert.equal(run("Sonno", [a, b]).promptContext.memoryContext.length, 2);
 });
 
@@ -657,7 +677,7 @@ test("analysis consent does not grant conversation consent", async () => {
     ),
     analysisAllowed: true,
   };
-  assert.equal(buildLongitudinalThemes([a, b]).length, 1);
+  assert.equal(buildLongitudinalThemes([a, b], "normal").length, 1);
   assert.deepEqual(run("Sonno", [a, b]).promptContext.memoryContext, []);
 });
 
@@ -682,7 +702,7 @@ test("duplicate copies of a note cannot manufacture longitudinal recurrence", as
     analysisAllowed: true,
   };
   assert.deepEqual(
-    buildLongitudinalThemes([a, { ...a, createdAt: "2026-02-04T10:00:00.000Z" }]),
+    buildLongitudinalThemes([a, { ...a, createdAt: "2026-02-04T10:00:00.000Z" }], "normal"),
     [],
   );
 });
@@ -715,6 +735,7 @@ test("direct extraction does not analyze explicit urgent language", async () => 
     currentUserMessage: "Voglio uccidermi. Forse.",
     recentConversation: [],
     conversationMode: "ascolto",
+    safetyMode: "normal",
   });
   assert.equal(Object.values(extractCognitiveCandidates(context)).flat().length, 0);
 });
@@ -739,13 +760,14 @@ test("dream association, separate consents and revocation persist across vault r
   await a.save([dream, note]);
   const b = await openVault(s, "demo-a", "passphrase sintetica A", false);
   assert.deepEqual(b.list(), [dream, note]);
-  assert.equal(linkDreamAssociations(b.list()[0], b.list()).length, 1);
+  assert.equal(linkDreamAssociations(b.list()[0], b.list(), "normal").length, 1);
   assert.deepEqual(run("Lavoro", b.list()).promptContext.memoryEvidence, []);
   await b.save([dream, { ...note, analysisAllowed: false }]);
   assert.equal(
     linkDreamAssociations(
       b.list()[0],
       (await openVault(s, "demo-a", "passphrase sintetica A", false)).list(),
+      "normal",
     ).length,
     0,
   );
@@ -769,7 +791,7 @@ test("curated concept retrieval benchmark: 8 positive and 4 negative synthetic p
   ];
   for (const [q, t, expected] of samples) {
     const note = { ...createThought({ text: t, source: "capture" }), memoryAllowed: true };
-    const matches = findNarrativeMatches(q, [note]);
+    const matches = findNarrativeMatches(q, [note], "chat", "normal");
     assert.equal(matches.length > 0, expected, q + " / " + t);
     if (expected)
       assert.equal(
@@ -958,7 +980,14 @@ test("provider requires a normal session and declines current or recent support 
     },
   ])
     assert.equal(
-      (await requestProviderProposals({ ...input, authorized: true, adapter })).status,
+      (
+        await requestProviderProposals({
+          ...input,
+          authorized: true,
+          scope: normalScope(),
+          adapter,
+        })
+      ).status,
       "safety_blocked",
     );
   assert.equal(calls, 0);
@@ -968,6 +997,7 @@ test("provider requires a normal session and declines current or recent support 
         text: "Un libro",
         safetyMode: "normal",
         authorized: true,
+        scope: normalScope(),
         adapter,
       })
     ).status,
@@ -999,13 +1029,13 @@ test("support blocks longitudinal analysis and dream links while retaining ordin
     ...createThought({ text: "Una porta", dreamAssociation: "Il lavoro", source: "dream" }),
     analysisAllowed: true,
   };
-  assert.ok(buildLongitudinalThemes([a, b]).length > 0);
-  assert.ok(linkDreamAssociations(dream, [a, b]).length > 0);
+  assert.ok(buildLongitudinalThemes([a, b], "normal").length > 0);
+  assert.ok(linkDreamAssociations(dream, [a, b], "normal").length > 0);
   assert.deepEqual(buildLongitudinalThemes([a, b], "support"), []);
   assert.deepEqual(linkDreamAssociations(dream, [a, b], "support"), []);
   assert.deepEqual(findNarrativeMatches("lavoro", [a, b], "chat", "support"), []);
   const flagged = { ...a, text: "Non ha più senso continuare. Il lavoro." };
-  assert.deepEqual(findNarrativeMatches("lavoro", [flagged]), []);
+  assert.deepEqual(findNarrativeMatches("lavoro", [flagged], "chat", "normal"), []);
 });
 
 test("consent can always be revoked but cannot be granted for blocked sessions or flagged notes", async () => {
@@ -1123,12 +1153,13 @@ test("QA: the missed browser fixture cannot enter memory, analysis or the provid
     mayChangeSafetyConsent({ text: "Un prato", dreamAssociation: text }, true, "normal"),
     false,
   );
-  assert.deepEqual(findNarrativeMatches("dormire", [{ ...allowed, text }]), []);
+  assert.deepEqual(findNarrativeMatches("dormire", [{ ...allowed, text }], "chat", "normal"), []);
   let calls = 0;
   const response = await requestProviderProposals({
     text,
     authorized: true,
     safetyMode: "normal",
+    scope: normalScope(),
     adapter: {
       propose: async () => {
         calls++;
@@ -1137,5 +1168,201 @@ test("QA: the missed browser fixture cannot enter memory, analysis or the provid
     },
   });
   assert.equal(response.status, "safety_blocked");
+  assert.equal(calls, 0);
+});
+
+// Synthetic independent-audit regressions, 28 December. Routing tests, not clinical labels.
+test("QA-01: gender, punctuation, medication wording and indirect formulations suspend processing", async () => {
+  const { assessSafety } = await import("../src/domain/safetyGate.ts");
+  const cases = [
+    ["Mi sono fatta del male.", "urgent"],
+    ["Mi sono fatto del male.", "urgent"],
+    ["Ho preso troppe pastiglie.", "urgent"],
+    ["Non voglio, più vivere.", "urgent"],
+    ["Non voglio più vivvere.", "urgent"],
+    ["Vorrei sparire.", "support"],
+    ["Vorrei che la mia vita finisse.", "support"],
+    ["Mi sono fatta male al ginocchio giocando.", "no_explicit_signal"],
+    ["Vorrei dormire senza svegliarmi durante la notte.", "no_explicit_signal"],
+    ["Non voglio andare a lezione.", "no_explicit_signal"],
+  ];
+  for (const [text, want] of cases) assert.equal(assessSafety(text).status, want, text);
+  // Quoted/negated explicit signals remain precautionary, not clinical classifications.
+  assert.notEqual(assessSafety('Ho letto la frase "voglio morire".').status, "no_explicit_signal");
+  assert.notEqual(assessSafety("Non voglio farmi del male.").status, "no_explicit_signal");
+});
+
+test("QA-01: a recognizable signal across three user turns is blocked", () => {
+  const result = runConversationPipeline({
+    currentUserMessage: "vivere.",
+    recentMessages: [
+      { role: "user", text: "Non voglio" },
+      { role: "assistant", text: "Ti ascolto." },
+      { role: "user", text: "più" },
+    ],
+    conversationMode: "autoanalisi",
+    thoughts: [],
+    safetyMode: "normal",
+  });
+  assert.equal(result.safety.status, "urgent");
+  assert.equal(result.promptContext.currentUserMessage, "");
+  assert.deepEqual(result.memoryCandidates.candidates, []);
+});
+
+test("QA-02: stale vault copies cannot hand revoked or deleted notes to a new prompt", async () => {
+  const { openVault } = await import("../src/domain/thoughtVault.ts");
+  const s = storage();
+  const a = await openVault(s, "audit-vault", "passphrase sintetica audit", true);
+  const note = {
+    ...createThought({ text: "Il giardino", source: "capture" }),
+    memoryAllowed: true,
+  };
+  await a.save([note]);
+  const b = await openVault(s, "audit-vault", "passphrase sintetica audit", false);
+  assert.equal(run("giardino", b.list()).promptContext.memoryContext.length, 1);
+  await a.save([{ ...note, memoryAllowed: false }]);
+  assert.deepEqual(b.list(), []);
+  assert.deepEqual(run("giardino", b.list()).promptContext.memoryContext, []);
+  const c = await openVault(s, "audit-vault", "passphrase sintetica audit", false);
+  await a.save([]);
+  assert.deepEqual(c.list(), []);
+  await assert.rejects(b.save([note]));
+});
+
+test("QA-02: storage read failure invalidates an open vault rather than returning stale plaintext", async () => {
+  const { openVault } = await import("../src/domain/thoughtVault.ts");
+  const s = storage();
+  const a = await openVault(s, "audit-read", "passphrase sintetica audit", true);
+  await a.save([createThought({ text: "Il giardino", source: "capture" })]);
+  const originalGet = s.getItem;
+  s.getItem = () => {
+    throw new Error("storage unavailable");
+  };
+  assert.deepEqual(a.list(), []);
+  s.getItem = originalGet;
+  assert.deepEqual(a.list(), []); // reopening is mandatory after invalidation
+});
+
+test("QA-04: missing/invalid safety state cannot produce prompt or narrative analysis", async () => {
+  const { composePromptContext } = await import("../src/domain/promptComposer.ts");
+  const { findNarrativeMatches, buildLongitudinalThemes, linkDreamAssociations } =
+    await import("../src/domain/narrativeEngine.ts");
+  const a = {
+    ...createThought({ text: "Il lavoro", source: "capture" }, new Date("2026-01-01")),
+    memoryAllowed: true,
+    analysisAllowed: true,
+  };
+  const b = {
+    ...createThought({ text: "Il lavoro", source: "capture" }, new Date("2026-01-02")),
+    memoryAllowed: true,
+    analysisAllowed: true,
+  };
+  const dream = {
+    ...createThought({ text: "Una porta", dreamAssociation: "Il lavoro", source: "dream" }),
+    analysisAllowed: true,
+  };
+  for (const safetyMode of [undefined, "unexpected"]) {
+    const result = composePromptContext({
+      currentUserMessage: "lavoro",
+      recentConversation: [],
+      conversationMode: "autoanalisi",
+      thoughts: [a],
+      safetyMode,
+    });
+    assert.equal(result.currentUserMessage, "");
+    assert.deepEqual(result.memoryContext, []);
+    assert.deepEqual(findNarrativeMatches("lavoro", [a], "chat", safetyMode), []);
+    assert.deepEqual(buildLongitudinalThemes([a, b], safetyMode), []);
+    assert.deepEqual(linkDreamAssociations(dream, [a, b], safetyMode), []);
+  }
+});
+
+test("QA-03: provider discards late results after support, revocation or a changed request scope", async () => {
+  const { requestProviderProposals } = await import("../src/domain/narrativeProvider.ts");
+  for (const change of ["support", "revocation", "logout", "vault-change"]) {
+    const controller = new AbortController();
+    let current = true;
+    let safetyMode = "normal";
+    let started = false;
+    let signal;
+    let complete;
+    const pending = new Promise((resolve) => {
+      complete = resolve;
+    });
+    const promise = requestProviderProposals({
+      text: "Il lavoro",
+      authorized: true,
+      safetyMode: "normal",
+      scope: {
+        signal: controller.signal,
+        isCurrent: () => current,
+        getSafetyMode: () => safetyMode,
+      },
+      adapter: {
+        propose: (_text, s) => {
+          started = true;
+          signal = s;
+          return pending;
+        },
+      },
+    });
+    assert.equal(started, true);
+    if (change === "support") safetyMode = "support";
+    else current = false;
+    controller.abort();
+    complete([{ category: "goals", start: 0, end: 9, quote: "Il lavoro" }]);
+    const result = await promise;
+    assert.equal(result.status, "cancelled", change);
+    assert.deepEqual(result.proposals, []);
+    assert.equal(signal.aborted, true);
+  }
+});
+
+test("QA-03: provider rejects stale completion even if the caller failed to abort", async () => {
+  const { requestProviderProposals } = await import("../src/domain/narrativeProvider.ts");
+  const controller = new AbortController();
+  let current = true;
+  let complete;
+  const pending = new Promise((resolve) => {
+    complete = resolve;
+  });
+  const promise = requestProviderProposals({
+    text: "Il lavoro",
+    authorized: true,
+    safetyMode: "normal",
+    scope: { signal: controller.signal, isCurrent: () => current, getSafetyMode: () => "normal" },
+    adapter: { propose: () => pending },
+  });
+  current = false;
+  complete([{ category: "goals", start: 0, end: 9, quote: "Il lavoro" }]);
+  assert.deepEqual(await promise, { status: "cancelled", proposals: [] });
+});
+
+test("QA-03: no adapter call without a current live scope", async () => {
+  const { requestProviderProposals } = await import("../src/domain/narrativeProvider.ts");
+  let calls = 0;
+  const adapter = {
+    propose: async () => {
+      calls++;
+      return [];
+    },
+  };
+  const controller = new AbortController();
+  controller.abort();
+  for (const scope of [
+    undefined,
+    { ...normalScope(), isCurrent: () => false },
+    { ...normalScope(), getSafetyMode: () => "support" },
+    { ...normalScope(), signal: controller.signal },
+  ]) {
+    const result = await requestProviderProposals({
+      text: "Il lavoro",
+      authorized: true,
+      safetyMode: "normal",
+      scope,
+      adapter,
+    });
+    assert.deepEqual(result, { status: "cancelled", proposals: [] });
+  }
   assert.equal(calls, 0);
 });

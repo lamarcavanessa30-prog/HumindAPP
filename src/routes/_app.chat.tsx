@@ -123,7 +123,7 @@ function formatThoughtRef(createdAt: string) {
 }
 
 function ChatPage() {
-  const { addThought, thoughts, vaultId, busy } = useThoughts();
+  const { addThought, getCurrentThoughts, vaultId, busy } = useThoughts();
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const { mode: safetyMode, getMode, inspect } = useSafety();
   const safetyHold = safetyMode !== "normal";
@@ -263,6 +263,9 @@ function ChatPage() {
       ]);
       return;
     }
+    // Before any new memory-dependent work, reject stale authorization snapshots.
+    const thoughts = vaultId ? getCurrentThoughts() : [];
+    if (!thoughts) return;
     const recentConversation: ConversationPipelineMessage[] = messages.slice(-6).map((message) => ({
       role: message.from === "me" ? "user" : "assistant",
       text: message.text,

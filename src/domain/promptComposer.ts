@@ -33,7 +33,7 @@ export function composePromptContext(params: {
   recentConversation: PromptConversationMessage[];
   conversationMode: ConversationModePreference;
   thoughts?: Thought[];
-  safetyMode?: SafetySessionMode;
+  safetyMode: SafetySessionMode;
 }): PromptContext {
   const safety = assessSafetyContext({
     text: params.currentUserMessage,
@@ -45,7 +45,11 @@ export function composePromptContext(params: {
   const blocked = isSafetyBlocked(safety);
   const retrieval = blocked
     ? { memoryContext: [], memoryEvidence: [] }
-    : retrieveMemoryWithEvidence(params.currentUserMessage, params.thoughts ?? []);
+    : retrieveMemoryWithEvidence(
+        params.currentUserMessage,
+        params.thoughts ?? [],
+        params.safetyMode,
+      );
   return {
     safety,
     currentUserMessage: blocked ? "" : params.currentUserMessage,

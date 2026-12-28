@@ -1,4 +1,12 @@
-import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { createThought, isValidThought, type NewThoughtInput, type Thought } from "./thoughts";
 import { openVault, type ThoughtVault } from "./thoughtVault";
 import { useSafety } from "./safetyContext";
@@ -11,6 +19,10 @@ type ThoughtsContextValue = {
   error: string | null;
   unlock: (id: string, password: string, create: boolean) => Promise<boolean>;
   lock: () => void;
+  /** Fresh snapshot for any new cognitive or export action. Null if locked/invalidated. */
+  getCurrentThoughts: () => Thought[] | null;
+  verifyVault: () => boolean;
+  hasCurrentVault: () => boolean;
   addThought: (input: NewThoughtInput) => Promise<Thought | null>;
   reviewThought: (id: string, allowed: boolean) => Promise<boolean>;
   reviewAnalysis: (id: string, allowed: boolean) => Promise<boolean>;
@@ -27,6 +39,46 @@ export function ThoughtsProvider({ children }: { children: ReactNode }) {
   const [vaultId, setVaultId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const invalidate = useCallback(() => {
+    vault.current = null;
+    setVaultId(null);
+    setThoughts([]);
+    setError(
+      "Il vault è cambiato o non è disponibile. Per la tua privacy è stato bloccato: riaprilo.",
+    );
+  }, []);
+  const hasCurrentVault = useCallback(() => vault.current?.isCurrent() === true, []);
+  const verifyVault = useCallback(() => {
+    if (!vault.current) return false;
+    if (vault.current.isCurrent()) return true;
+    invalidate();
+    return false;
+  }, [invalidate]);
+  const getCurrentThoughts = useCallback(() => {
+    if (!verifyVault()) return null;
+    const opened = vault.current!;
+    const snapshot = opened.list();
+    if (!opened.isCurrent()) {
+      invalidate();
+      return null;
+    }
+    return snapshot;
+  }, [verifyVault, invalidate]);
+  useEffect(() => {
+    const recheck = () => {
+      if (vault.current) verifyVault();
+    };
+    // Re-read the exact encrypted revision on cross-tab updates, focus and resume.
+    window.addEventListener("storage", recheck);
+    window.addEventListener("focus", recheck);
+    document.addEventListener("visibilitychange", recheck);
+    return () => {
+      window.removeEventListener("storage", recheck);
+      window.removeEventListener("focus", recheck);
+      document.removeEventListener("visibilitychange", recheck);
+    };
+  }, [verifyVault]);
 
   const perform = useCallback(async (action: () => Promise<void>) => {
     if (inFlight.current) return false;
@@ -52,9 +104,11 @@ export function ThoughtsProvider({ children }: { children: ReactNode }) {
       perform(async () => {
         if (vault.current) throw new Error("Blocca prima il vault attuale");
         const opened = await openVault(window.localStorage, id, password, create);
+        const snapshot = opened.list();
+        if (!opened.isCurrent()) throw new Error("Vault modificato");
         vault.current = opened;
         setVaultId(opened.id);
-        setThoughts(opened.list());
+        setThoughts(snapshot);
       }),
     [perform],
   );
@@ -70,11 +124,23 @@ export function ThoughtsProvider({ children }: { children: ReactNode }) {
   const change = useCallback(
     (transform: (current: Thought[]) => Thought[]) =>
       perform(async () => {
-        if (!vault.current) throw new Error("Vault bloccato");
-        await vault.current.save(transform(vault.current.list()));
-        setThoughts(vault.current.list());
+        const current = getCurrentThoughts();
+        if (!current || !vault.current) throw new Error("Vault bloccato");
+        const opened = vault.current;
+        try {
+          await opened.save(transform(current));
+        } catch (error) {
+          if (!opened.isCurrent()) invalidate();
+          throw error;
+        }
+        // A storage event can lock the vault while an async write is running.
+        if (vault.current !== opened || !opened.isCurrent()) {
+          invalidate();
+          throw new Error("Vault modificato");
+        }
+        setThoughts(opened.list());
       }),
-    [perform],
+    [perform, getCurrentThoughts, invalidate],
   );
 
   const addThought = useCallback(
@@ -96,7 +162,7 @@ export function ThoughtsProvider({ children }: { children: ReactNode }) {
 
   const updateConsent = useCallback(
     (id: string, allowed: boolean, purpose: "chat" | "analysis") => {
-      const note = vault.current?.list().find((t) => t.id === id);
+      const note = getCurrentThoughts()?.find((t) => t.id === id);
       if (!note || !mayChangeSafetyConsent(note, allowed, getMode())) {
         setError(
           "Autorizzazione non disponibile. La revoca e la cancellazione restano disponibili.",
@@ -114,7 +180,7 @@ export function ThoughtsProvider({ children }: { children: ReactNode }) {
         ),
       );
     },
-    [change, getMode],
+    [change, getMode, getCurrentThoughts],
   );
 
   return (
@@ -126,6 +192,9 @@ export function ThoughtsProvider({ children }: { children: ReactNode }) {
         error,
         unlock,
         lock,
+        verifyVault,
+        hasCurrentVault,
+        getCurrentThoughts,
         addThought,
         reviewThought: (id, allowed) => updateConsent(id, allowed, "chat"),
         reviewAnalysis: (id, allowed) => updateConsent(id, allowed, "analysis"),
@@ -141,5 +210,12 @@ export function ThoughtsProvider({ children }: { children: ReactNode }) {
 export function useThoughts() {
   const value = useContext(ThoughtsContext);
   if (!value) throw new Error("useThoughts must be used inside ThoughtsProvider");
-  return value;
+  // Before any new render of note/analysis surfaces, don't expose an obsolete
+  // snapshot even if a cross-tab storage event has not been delivered yet.
+  const stale = value.vaultId !== null && !value.hasCurrentVault();
+  const verify = value.verifyVault;
+  useEffect(() => {
+    if (stale) verify();
+  }, [stale, verify]);
+  return stale ? { ...value, vaultId: null, thoughts: [] } : value;
 }

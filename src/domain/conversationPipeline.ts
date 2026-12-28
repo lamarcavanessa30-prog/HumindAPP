@@ -36,7 +36,7 @@ export type ConversationPipelineInput = {
   conversationMode: ConversationModePreference;
   thoughts: Thought[];
   eventId?: string;
-  safetyMode?: SafetySessionMode;
+  safetyMode: SafetySessionMode;
 };
 
 export type ConversationPipelineResult = {

@@ -168,7 +168,7 @@ export function analyzeConversationDepth(params: {
   recentUserMessages: string[];
   currentDepth: ConversationDepthId;
   acknowledgedAdvanced?: AdvancedDepthAcknowledgements;
-  safetyMode?: SafetySessionMode;
+  safetyMode: SafetySessionMode;
 }): AdaptationResult {
   if (
     isSafetyBlocked(
