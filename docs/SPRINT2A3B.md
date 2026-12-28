@@ -23,3 +23,7 @@ Perimetro: singola nota, svuotamento, eliminazione dell’intero vault, archivio
 
 - npm run check: 88 PASS, 0 FAIL, 3 TODO precedenti, 0 errori lint / 8 warning precedenti, typecheck e build verdi, 12/12 smoke HTTP.
 - Chromium locale non avviabile: l’eseguibile installato manca; attendere il collaudo Edge sul PC con ZIP verificato. Nessun esito browser inventato.
+
+## Collaudo effettivo Edge — 28/12/2026
+
+Build eef668d9bb37dba64cef27d97b3f4c8d3d214126, una scheda, origine locale isolata, solo fixture. [Verbale PR #8](https://github.com/lamarcavanessa30-prog/HumindAPP/pull/8#issuecomment-8150216590). Cancellazione singola e persistenza dopo riapertura, anteprima JSON senza nota rimossa, alias errato bloccato, eliminazione vault e mancata riapertura, isolamento secondo vault, migrazione legacy con reset consensi ed esclusione report, associazione del sogno separata, blocco formato sconosciuto, cancellazione esplicita, H-02 attivo anche dopo eliminazioni con migrazione bloccata. Mobile: larghezza contenuto/documento 375/375, eliminazioni utilizzabili. Nessun errore console catturato. Dati sintetici rimossi. Ricreazione vuota, race, stale, retry e report verificati nella suite automatica; non tutti ripetuti in UI. Nessun test di cancellazione forense o copie esterne. Collaudo funzionale superato; restano rifiniture grammaticali e gate qualificato H-02.
