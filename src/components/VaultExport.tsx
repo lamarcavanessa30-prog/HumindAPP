@@ -6,7 +6,15 @@ type Prepared = ReturnType<typeof buildVaultExport> & { url: string; snapshot: T
 
 // The explicit second click on a real link avoids racing URL revocation against the download.
 // The browser/OS owns the download; we never claim the file was saved.
-export function VaultExport({ thoughts, busy }: { thoughts: Thought[]; busy: boolean }) {
+export function VaultExport({
+  thoughts,
+  busy,
+  verifyVault,
+}: {
+  thoughts: Thought[];
+  busy: boolean;
+  verifyVault: () => boolean;
+}) {
   const [prepared, setPrepared] = useState<Prepared | null>(null);
   const [showJson, setShowJson] = useState(false);
   const [error, setError] = useState(false);
@@ -30,6 +38,7 @@ export function VaultExport({ thoughts, busy }: { thoughts: Thought[]; busy: boo
   };
   const prepare = () => {
     close();
+    if (!verifyVault()) return;
     try {
       const result = buildVaultExport(thoughts);
       const url = URL.createObjectURL(new Blob([result.json], { type: "application/json" }));
@@ -62,6 +71,12 @@ export function VaultExport({ thoughts, busy }: { thoughts: Thought[]; busy: boo
             <a
               href={current.url}
               download={current.fileName}
+              onClick={(event) => {
+                if (!verifyVault()) {
+                  event.preventDefault();
+                  close();
+                }
+              }}
               className="rounded-lg bg-primary text-primary-foreground px-4 py-2 text-sm"
             >
               Scarica JSON
@@ -70,7 +85,10 @@ export function VaultExport({ thoughts, busy }: { thoughts: Thought[]; busy: boo
               type="button"
               className="underline text-sm"
               aria-expanded={showJson}
-              onClick={() => setShowJson((value) => !value)}
+              onClick={() => {
+                if (verifyVault()) setShowJson((value) => !value);
+                else close();
+              }}
             >
               {showJson ? "Nascondi contenuto JSON" : "Mostra contenuto JSON"}
             </button>

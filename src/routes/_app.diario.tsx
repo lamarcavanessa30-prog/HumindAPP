@@ -2,6 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { Calendar, Search, BookOpen } from "lucide-react";
 import { useThoughts } from "@/domain/ThoughtsProvider";
+import { useSafety } from "@/domain/safetyContext";
+import { mayChangeSafetyConsent } from "@/domain/safetyGate";
 import type { Thought } from "@/domain/thoughts";
 
 export const Route = createFileRoute("/_app/diario")({
@@ -12,6 +14,7 @@ function DiarioPage() {
   const [view, setView] = useState<"timeline" | "calendar">("timeline");
   const [query, setQuery] = useState("");
   const { thoughts, vaultId, busy, reviewThought, reviewAnalysis, deleteThought } = useThoughts();
+  const { mode: safetyMode } = useSafety();
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const filteredThoughts = thoughts.filter((thought) =>
     (thought.text + " " + (thought.dreamAssociation ?? ""))
@@ -111,8 +114,10 @@ function DiarioPage() {
                         )}
                         <div className="mt-4 flex flex-wrap gap-3 text-sm">
                           <button
-                            disabled={busy}
-                            className="underline"
+                            disabled={
+                              busy || !mayChangeSafetyConsent(it, !it.memoryAllowed, safetyMode)
+                            }
+                            className="underline disabled:opacity-60"
                             onClick={() => void reviewThought(it.id, !it.memoryAllowed)}
                           >
                             {it.memoryAllowed
@@ -120,8 +125,10 @@ function DiarioPage() {
                               : "Autorizza uso in conversazione"}
                           </button>
                           <button
-                            disabled={busy}
-                            className="underline"
+                            disabled={
+                              busy || !mayChangeSafetyConsent(it, !it.analysisAllowed, safetyMode)
+                            }
+                            className="underline disabled:opacity-60"
                             onClick={() => void reviewAnalysis(it.id, !it.analysisAllowed)}
                           >
                             {it.analysisAllowed

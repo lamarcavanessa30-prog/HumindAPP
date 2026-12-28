@@ -4,6 +4,8 @@ type VaultStorage = Pick<Storage, "getItem" | "setItem">;
 type Envelope = { version: 1; salt: string; iv: string; ciphertext: string };
 export type ThoughtVault = {
   id: string;
+  /** False after external revision, deletion or a read failure. Reopen to recover. */
+  isCurrent(): boolean;
   list(): Thought[];
   save(thoughts: Thought[]): Promise<void>;
 };
@@ -75,11 +77,25 @@ export async function openVault(
     current = decoded;
   }
   let writing = false;
+  let invalidated = false;
+  const isCurrent = () => {
+    if (invalidated) return false;
+    try {
+      if (storage.getItem(storageKey) === previous) return true;
+    } catch {
+      /* fail closed */
+    }
+    invalidated = true;
+    current = [];
+    return false;
+  };
   const vault: ThoughtVault = {
     id,
-    list: () => clone(current),
+    isCurrent,
+    list: () => (isCurrent() ? clone(current) : []),
     async save(thoughts) {
-      if (writing || !validList(thoughts)) throw new Error("Scrittura non valida o in corso");
+      if (!isCurrent() || writing || !validList(thoughts))
+        throw new Error("Scrittura non valida o in corso");
       writing = true;
       try {
         const next = clone(thoughts);
@@ -95,7 +111,7 @@ export async function openVault(
           iv: base64(iv),
           ciphertext: base64(new Uint8Array(cipher)),
         } satisfies Envelope);
-        if (storage.getItem(storageKey) !== previous) throw new Error("Vault modificato: riaprilo");
+        if (!isCurrent()) throw new Error("Vault modificato: riaprilo");
         storage.setItem(storageKey, raw);
         previous = raw;
         current = next;
@@ -105,6 +121,7 @@ export async function openVault(
     },
   };
   if (create) await vault.save([]);
+  if (!isCurrent()) throw new Error("Vault modificato: riaprilo");
   return vault;
 }
 

@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, Check, ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { useThoughts } from "@/domain/ThoughtsProvider";
+import { EmergencyFallback } from "@/components/CrisisSupport";
 
 export const Route = createFileRoute("/_app/")({
   head: () => ({
@@ -164,6 +165,7 @@ function IntroScreen({ leaving, onEnter }: { leaving: boolean; onEnter: () => vo
       </header>
 
       <main className="relative z-10 mx-auto max-w-[1180px] px-6 pb-20 md:px-12">
+        <EmergencyFallback />
         <section className="grid min-h-[76vh] content-center gap-12 py-16 md:grid-cols-[minmax(0,1fr)_16rem] md:gap-20">
           <div>
             <p className="text-xs uppercase tracking-[0.2em] text-intro-accent">

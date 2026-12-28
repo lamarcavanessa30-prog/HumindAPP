@@ -41,6 +41,7 @@ export const promptComposerFixture = composePromptContext({
     },
   ],
   conversationMode: FIXTURE_CONVERSATION_MODE,
+  safetyMode: "normal",
 });
 
 export const cognitiveExtractionFixture = extractCognitiveCandidates(promptComposerFixture);
@@ -109,6 +110,7 @@ export const conversationPipelineFixture = runConversationPipeline({
   currentUserMessage: promptComposerFixture.currentUserMessage,
   recentMessages: promptComposerFixture.recentConversation,
   conversationMode: promptComposerFixture.conversationMode,
+  safetyMode: "normal",
   thoughts: FIXTURE_THOUGHTS,
 });
 

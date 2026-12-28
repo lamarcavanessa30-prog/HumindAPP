@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useThoughts } from "@/domain/ThoughtsProvider";
+import { useSafety } from "@/domain/safetyContext";
 import { buildLongitudinalThemes } from "@/domain/narrativeEngine";
 import { NarrativeThemeCard } from "@/components/NarrativeThemeCard";
 import { Activity, Calendar, BookOpen } from "lucide-react";
@@ -9,7 +10,11 @@ export const Route = createFileRoute("/_app/insight")({ component: InsightPage }
 
 function InsightPage() {
   const { thoughts, vaultId } = useThoughts();
-  const themes = useMemo(() => buildLongitudinalThemes(thoughts), [thoughts]);
+  const { mode: safetyMode } = useSafety();
+  const themes = useMemo(
+    () => buildLongitudinalThemes(thoughts, safetyMode),
+    [thoughts, safetyMode],
+  );
   const [hidden, setHidden] = useState<string[]>([]);
   const approved = thoughts.filter((t) => t.analysisAllowed === true);
   const visible = themes.filter((t) => !hidden.includes(t.concept));

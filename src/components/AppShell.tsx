@@ -18,6 +18,9 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useThoughts } from "@/domain/ThoughtsProvider";
+import { useSafety } from "@/domain/safetyContext";
+import { mayRenderAppRoute } from "@/domain/safetyGate";
+import { CrisisSupport, EmergencyFallback } from "@/components/CrisisSupport";
 import { Button } from "@/components/ui/button";
 
 const primaryNav = [
@@ -39,6 +42,8 @@ const secondaryNav = [
 export function AppShell() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { addThought, vaultId, busy, error } = useThoughts();
+  const { mode: safetyMode } = useSafety();
+  const canRender = mayRenderAppRoute(pathname, safetyMode);
   const [captureOpen, setCaptureOpen] = useState(false);
   const captureTrigger = useRef<HTMLButtonElement>(null);
   const captureInput = useRef<HTMLTextAreaElement>(null);
@@ -52,6 +57,13 @@ export function AppShell() {
     setTag("Riflessione");
     setCaptureOpen(false);
   }, [vaultId]);
+
+  useEffect(() => {
+    if (safetyMode === "support") {
+      setCaptureOpen(false);
+      setThought("");
+    }
+  }, [safetyMode]);
 
   const saveThought = async () => {
     const saved = await addThought({
@@ -140,6 +152,9 @@ export function AppShell() {
           <nav className="space-y-2">{primaryNav.map(navLink)}</nav>
           <div className="my-6 border-t border-border" />
           <nav className="space-y-1">{secondaryNav.map(navLink)}</nav>
+          <div className="mt-6">
+            <EmergencyFallback />
+          </div>
         </div>
       )}
 
@@ -165,10 +180,37 @@ export function AppShell() {
             </p>
           )}
         </div>
-        <Outlet key={vaultId ?? "locked"} />
+        <CrisisSupport />
+        {canRender ? (
+          <Outlet key={vaultId ?? "locked"} />
+        ) : (
+          <section className="px-6 py-10 max-w-3xl space-y-4" aria-label="Spazio di supporto">
+            <h1 className="font-display text-3xl">
+              {secondaryNav.find((item) => item.to === pathname)?.label ??
+                primaryNav.find((item) => item.to === pathname)?.label ??
+                "HuMind"}
+            </h1>
+            <p role="status">
+              {safetyMode === "checking"
+                ? "Verifica delle impostazioni di supporto…"
+                : "Per questa sessione le attività riflessive e le analisi sono sospese. Puoi accedere alle risorse di aiuto, alla conversazione di supporto e alle tue note esistenti."}
+            </p>
+            <div className="flex flex-wrap gap-4 text-sm">
+              <Link to="/chat" className="underline">
+                Conversazione
+              </Link>
+              <Link to="/diario" className="underline">
+                Diario
+              </Link>
+              <Link to="/profilo" className="underline">
+                Profilo e dati
+              </Link>
+            </div>
+          </section>
+        )}
       </main>
 
-      {pathname !== "/" && pathname !== "/chat" && (
+      {safetyMode === "normal" && pathname !== "/" && pathname !== "/chat" && (
         <Button
           ref={captureTrigger}
           onClick={() => setCaptureOpen(true)}
@@ -178,7 +220,7 @@ export function AppShell() {
         </Button>
       )}
 
-      <Dialog open={captureOpen} onOpenChange={setCaptureOpen}>
+      <Dialog open={captureOpen && safetyMode === "normal"} onOpenChange={setCaptureOpen}>
         <DialogContent
           className="z-[60] w-[calc(100%_-_2rem)] max-w-xl max-h-[90dvh] overflow-y-auto rounded-xl bg-card p-6 shadow-float md:p-8"
           onOpenAutoFocus={(event) => {
@@ -232,7 +274,10 @@ export function AppShell() {
             <Button variant="ghost" onClick={() => setCaptureOpen(false)}>
               Annulla
             </Button>
-            <Button onClick={saveThought} disabled={!thought.trim() || !vaultId || busy}>
+            <Button
+              onClick={saveThought}
+              disabled={safetyMode !== "normal" || !thought.trim() || !vaultId || busy}
+            >
               Conserva
             </Button>
           </div>

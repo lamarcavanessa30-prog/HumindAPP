@@ -1,4 +1,4 @@
-import { assessSafety } from "./safetyGate";
+import { assessSafety, isSafetyBlocked } from "./safetyGate";
 import type { PromptContext } from "./promptComposer";
 
 export type CognitiveExtractionConfidence = "medium" | "high";
@@ -75,7 +75,12 @@ const RELATION =
 export function extractCognitiveCandidates(context: PromptContext): CognitiveExtractionResult {
   const currentMessage = context.currentUserMessage;
   const result = createEmptyExtraction();
-  if (!currentMessage.trim() || assessSafety(currentMessage).status === "urgent") return result;
+  if (
+    !currentMessage.trim() ||
+    isSafetyBlocked(context.safety) ||
+    isSafetyBlocked(assessSafety(currentMessage))
+  )
+    return result;
   result.uncertaintyMarkers = findUncertaintyMarkers(currentMessage);
   // Abstain on quoted speech and explicit dream narratives rather than
   // treating a narrated dream as a real-world statement.
