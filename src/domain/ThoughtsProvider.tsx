@@ -9,6 +9,7 @@ import {
 } from "react";
 import { createThought, isValidThought, type NewThoughtInput, type Thought } from "./thoughts";
 import { openVault, type ThoughtVault } from "./thoughtVault";
+import { deleteLegacy, migrateLegacy, type LegacySnapshot } from "./legacyArchive";
 import { useSafety } from "./safetyContext";
 import { isSafetyBlocked, mayChangeSafetyConsent } from "./safetyGate";
 
@@ -17,6 +18,7 @@ type ThoughtsContextValue = {
   vaultId: string | null;
   busy: boolean;
   error: string | null;
+  notice: string | null;
   unlock: (id: string, password: string, create: boolean) => Promise<boolean>;
   lock: () => void;
   /** Fresh snapshot for any new cognitive or export action. Null if locked/invalidated. */
@@ -29,6 +31,9 @@ type ThoughtsContextValue = {
   setReportExcluded: (id: string, excluded: boolean) => Promise<boolean>;
   deleteThought: (id: string) => Promise<boolean>;
   clearThoughts: () => Promise<boolean>;
+  destroyVault: (confirmedId: string) => Promise<boolean>;
+  removeLegacy: (snapshot: LegacySnapshot, confirmation: string) => Promise<boolean>;
+  importLegacy: (snapshot: LegacySnapshot, confirmation: string) => Promise<boolean>;
 };
 const ThoughtsContext = createContext<ThoughtsContextValue | null>(null);
 
@@ -40,6 +45,7 @@ export function ThoughtsProvider({ children }: { children: ReactNode }) {
   const [vaultId, setVaultId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const invalidate = useCallback(() => {
     vault.current = null;
@@ -86,12 +92,13 @@ export function ThoughtsProvider({ children }: { children: ReactNode }) {
     inFlight.current = true;
     setBusy(true);
     setError(null);
+    setNotice(null);
     try {
       await action();
       return true;
     } catch {
       setError(
-        "Operazione non riuscita. Nessun dato confermato come salvato. Controlla il vault e riprova.",
+        "Operazione non confermata. Controlla lo stato del vault e dell’archivio prima di riprovare.",
       );
       return false;
     } finally {
@@ -161,6 +168,63 @@ export function ThoughtsProvider({ children }: { children: ReactNode }) {
     [change, inspect],
   );
 
+  const destroyVault = useCallback(
+    (confirmedId: string) =>
+      perform(async () => {
+        if (!verifyVault() || !vault.current) throw new Error("Vault bloccato");
+        const opened = vault.current;
+        try {
+          await opened.destroy(confirmedId);
+        } catch (error) {
+          if (!opened.isCurrent()) invalidate();
+          throw error;
+        }
+        vault.current = null;
+        setVaultId(null);
+        setThoughts([]);
+        setNotice(
+          "Vault eliminato dalla memoria locale dell’app. I file già scaricati restano fuori da HuMind.",
+        );
+      }),
+    [perform, verifyVault, invalidate],
+  );
+
+  const removeLegacy = useCallback(
+    (snapshot: LegacySnapshot, confirmation: string) =>
+      perform(async () => {
+        await deleteLegacy(window.localStorage, snapshot, confirmation);
+        setNotice("Vecchio archivio locale eliminato. Gli altri vault non sono stati modificati.");
+      }),
+    [perform],
+  );
+
+  const importLegacy = useCallback(
+    (snapshot: LegacySnapshot, confirmation: string) =>
+      perform(async () => {
+        if (getMode() !== "normal" || !verifyVault() || !vault.current)
+          throw new Error("Migrazione non disponibile");
+        const opened = vault.current;
+        const result = await migrateLegacy(
+          window.localStorage,
+          snapshot,
+          opened,
+          confirmation,
+          () => getMode() === "normal" && vault.current === opened && opened.isCurrent(),
+        );
+        if (vault.current !== opened || !opened.isCurrent()) {
+          invalidate();
+          throw new Error("Vault modificato");
+        }
+        setThoughts(opened.list());
+        setNotice(
+          result === "migrated"
+            ? "Migrazione verificata: note nel vault cifrato, vecchio archivio rimosso. Nessun consenso importato."
+            : "Note copiate nel vault cifrato, ma rimozione del vecchio archivio non confermata. Controlla e riprova senza duplicare le note.",
+        );
+      }),
+    [perform, verifyVault, getMode, invalidate],
+  );
+
   const updateConsent = useCallback(
     (id: string, allowed: boolean, purpose: "chat" | "analysis" | "report") => {
       const note = getCurrentThoughts()?.find((t) => t.id === id);
@@ -195,6 +259,10 @@ export function ThoughtsProvider({ children }: { children: ReactNode }) {
         vaultId,
         busy,
         error,
+        notice,
+        destroyVault,
+        removeLegacy,
+        importLegacy,
         unlock,
         lock,
         verifyVault,

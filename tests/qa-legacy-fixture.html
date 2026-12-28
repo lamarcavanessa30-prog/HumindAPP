@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="it">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>HuMind — fixture legacy sintetica</title>
+  <main>
+    <h1>Collaudo archivio precedente</h1>
+    <p>
+      Solo nella preview locale Sprint 2A.3b. I pulsanti creano un archivio fittizio solo se non ne
+      esiste già uno. Nessun dato esistente viene letto, sovrascritto o cancellato.
+    </p>
+    <button id="valid">Crea archivio legacy sintetico valido</button>
+    <button id="invalid">Crea archivio legacy sintetico non riconosciuto</button>
+    <p id="status" role="status"></p>
+    <a href="/profilo">Torna al Profilo</a>
+  </main>
+  <script>
+    const key = "humind.thoughts.v1";
+    const status = document.getElementById("status");
+    const notes = [
+      {
+        id: "qa-legacy-2a3b-01",
+        text: "Nota sintetica: ho letto un libro.",
+        createdAt: "2026-12-01T10:00:00.000Z",
+        source: "capture",
+        tags: ["Test"],
+        memoryAllowed: true,
+        analysisAllowed: true,
+      },
+      {
+        id: "qa-legacy-2a3b-02",
+        text: "Sogno sintetico: una biblioteca.",
+        createdAt: "2026-12-02T10:00:00.000Z",
+        source: "dream",
+        tags: ["Test"],
+        dreamAssociation: "Curiosità per i libri.",
+        memoryAllowed: true,
+        analysisAllowed: true,
+      },
+    ];
+    async function seed(valid) {
+      if (location.origin !== "http://127.0.0.1:43110" || !navigator.locks) {
+        status.textContent = "Origine di collaudo o Web Locks non disponibili.";
+        return;
+      }
+      try {
+        await navigator.locks.request("humind.write." + key, async () => {
+          if (localStorage.getItem(key) !== null) {
+            status.textContent = "Archivio già presente: nessuna modifica effettuata.";
+            return;
+          }
+          localStorage.setItem(key, valid ? JSON.stringify(notes) : '{"fixture_sintetica":');
+          status.textContent = "Fixture sintetica creata. Torna al Profilo.";
+        });
+      } catch {
+        status.textContent = "Creazione non confermata.";
+      }
+    }
+    document.getElementById("valid").onclick = () => seed(true);
+    document.getElementById("invalid").onclick = () => seed(false);
+  </script>
+</html>

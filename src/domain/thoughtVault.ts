@@ -1,13 +1,18 @@
 import { isValidThought, type Thought } from "./thoughts";
+import { withLocalWriteLock } from "./localWriteLock";
 
-type VaultStorage = Pick<Storage, "getItem" | "setItem">;
+type VaultStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 type Envelope = { version: 1; salt: string; iv: string; ciphertext: string };
 export type ThoughtVault = {
   id: string;
   /** False after external revision, deletion or a read failure. Reopen to recover. */
   isCurrent(): boolean;
   list(): Thought[];
-  save(thoughts: Thought[]): Promise<void>;
+  save(
+    thoughts: Thought[],
+    options?: { mayCommit?: () => boolean; afterCommit?: () => void },
+  ): Promise<void>;
+  destroy(confirmedId: string): Promise<void>;
 };
 
 const bytes = (value: string) => Uint8Array.from(atob(value), (char) => char.charCodeAt(0));
@@ -93,7 +98,7 @@ export async function openVault(
     id,
     isCurrent,
     list: () => (isCurrent() ? clone(current) : []),
-    async save(thoughts) {
+    async save(thoughts, options) {
       if (!isCurrent() || writing || !validList(thoughts))
         throw new Error("Scrittura non valida o in corso");
       writing = true;
@@ -111,10 +116,36 @@ export async function openVault(
           iv: base64(iv),
           ciphertext: base64(new Uint8Array(cipher)),
         } satisfies Envelope);
-        if (!isCurrent()) throw new Error("Vault modificato: riaprilo");
-        storage.setItem(storageKey, raw);
-        previous = raw;
-        current = next;
+        await withLocalWriteLock(storageKey, () => {
+          if (!isCurrent() || options?.mayCommit?.() === false)
+            throw new Error("Vault modificato o scrittura non autorizzata");
+          storage.setItem(storageKey, raw);
+          previous = raw;
+          current = next;
+          if (!isCurrent()) throw new Error("Verifica di scrittura non riuscita");
+          options?.afterCommit?.();
+        });
+      } finally {
+        writing = false;
+      }
+    },
+    async destroy(confirmedId) {
+      if (confirmedId !== id || writing || !isCurrent())
+        throw new Error("Cancellazione non confermata");
+      writing = true;
+      try {
+        await withLocalWriteLock(storageKey, () => {
+          if (!isCurrent()) throw new Error("Vault modificato: riaprilo");
+          try {
+            storage.removeItem(storageKey);
+            if (storage.getItem(storageKey) !== null)
+              throw new Error("Cancellazione non verificata");
+          } finally {
+            // A failed removal or read is not a successful deletion; lock anyway.
+            invalidated = true;
+            current = [];
+          }
+        });
       } finally {
         writing = false;
       }
