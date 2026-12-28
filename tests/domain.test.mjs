@@ -49,6 +49,7 @@ function storage() {
   return {
     getItem: (key) => values.get(key) ?? null,
     setItem: (key, value) => values.set(key, value),
+    removeItem: (key) => values.delete(key),
   };
 }
 
@@ -1525,4 +1526,171 @@ test("2A.3a prepared document cannot be downloaded after revocation, deletion, e
   await vault.save([]);
   assert.equal(mayDownloadDocument(document, input, other.list()), false);
   assert.equal(mayDownloadDocument(document, input, null), false);
+});
+
+test("2A.3b vault destruction requires exact confirmation, isolates vaults and invalidates stale handles", async () => {
+  const { openVault } = await import("../src/domain/thoughtVault.ts");
+  const s = storage(),
+    password = "passphrase fittizia 2a3b";
+  const a = await openVault(s, "delete-a", password, true);
+  const b = await openVault(s, "keep-b", password, true);
+  const note = createThought({ text: "Nota sintetica da eliminare", source: "capture" });
+  await a.save([{ ...note, memoryAllowed: true, analysisAllowed: true }]);
+  await b.save([note]);
+  const stale = await openVault(s, "delete-a", password, false);
+  await assert.rejects(a.destroy("keep-b"));
+  assert.equal(a.list().length, 1);
+  await a.destroy("delete-a");
+  assert.equal(s.getItem("humind.vault.v1.delete-a"), null);
+  assert.equal(a.isCurrent(), false);
+  assert.equal(stale.isCurrent(), false);
+  assert.deepEqual(stale.list(), []);
+  await assert.rejects(stale.save([note]));
+  await assert.rejects(openVault(s, "delete-a", password, false));
+  assert.deepEqual(b.list(), [note]);
+  const recreated = await openVault(s, "delete-a", password, true);
+  assert.deepEqual(recreated.list(), []);
+  await assert.rejects(stale.save([note]));
+});
+
+test("2A.3b save racing destruction cannot resurrect deleted notes", async () => {
+  const { openVault } = await import("../src/domain/thoughtVault.ts");
+  const s = storage(),
+    password = "passphrase fittizia 2a3b";
+  const a = await openVault(s, "race", password, true);
+  const b = await openVault(s, "race", password, false);
+  const note = createThought({ text: "Nota sintetica concorrente", source: "capture" });
+  const result = await Promise.allSettled([a.destroy("race"), b.save([note])]);
+  assert.equal(result[0].status, "fulfilled");
+  assert.equal(result[1].status, "rejected");
+  assert.equal(s.getItem("humind.vault.v1.race"), null);
+});
+
+test("2A.3b legacy migration is explicit, encrypted, preserves notes and resets consent", async () => {
+  const { inspectLegacy, migrateLegacy } = await import("../src/domain/legacyArchive.ts");
+  const { openVault } = await import("../src/domain/thoughtVault.ts");
+  const s = storage(),
+    password = "passphrase fittizia 2a3b";
+  const key = "humind.thoughts.v1";
+  const note = {
+    ...createThought({
+      text: "Sogno sintetico",
+      source: "dream",
+      dreamAssociation: "Associazione sintetica",
+    }),
+    memoryAllowed: true,
+    analysisAllowed: true,
+  };
+  s.setItem(key, JSON.stringify([note]));
+  const snapshot = inspectLegacy(s);
+  assert.equal(snapshot.status, "valid");
+  assert.equal(snapshot.count, 1);
+  const vault = await openVault(s, "target", password, true);
+  assert.equal(vault.list().length, 0);
+  assert.equal(s.getItem(key), JSON.stringify([note]));
+  await assert.rejects(migrateLegacy(s, snapshot, vault, "no", () => true));
+  await assert.rejects(migrateLegacy(s, snapshot, vault, "MIGRA LEGACY", () => false));
+  assert.equal(await migrateLegacy(s, snapshot, vault, "MIGRA LEGACY", () => true), "migrated");
+  assert.equal(s.getItem(key), null);
+  const imported = (await openVault(s, "target", password, false)).list();
+  assert.deepEqual(imported, [
+    { ...note, memoryAllowed: false, analysisAllowed: false, reportExcluded: true },
+  ]);
+  assert.ok(!s.getItem("humind.vault.v1.target").includes(note.text));
+});
+
+test("2A.3b invalid, stale or conflicting legacy data is never implicitly removed", async () => {
+  const { inspectLegacy, migrateLegacy, deleteLegacy } =
+    await import("../src/domain/legacyArchive.ts");
+  const { openVault } = await import("../src/domain/thoughtVault.ts");
+  const s = storage(),
+    password = "passphrase fittizia 2a3b";
+  const key = "humind.thoughts.v1";
+  const note = createThought({ text: "Nota legacy sintetica", source: "capture" });
+  s.setItem(key, JSON.stringify([note, { broken: true }]));
+  const bad = inspectLegacy(s);
+  assert.equal(bad.status, "invalid");
+  const a = await openVault(s, "target", password, true);
+  await assert.rejects(migrateLegacy(s, bad, a, "MIGRA LEGACY", () => true));
+  assert.ok(s.getItem(key));
+  await assert.rejects(deleteLegacy(s, bad, "no"));
+  s.setItem(key, JSON.stringify([note]));
+  await assert.rejects(deleteLegacy(s, bad, "ELIMINA LEGACY"));
+  await a.save([{ ...note, text: "Versione differente" }]);
+  await assert.rejects(migrateLegacy(s, inspectLegacy(s), a, "MIGRA LEGACY", () => true));
+  assert.ok(s.getItem(key));
+  const now = inspectLegacy(s);
+  await deleteLegacy(s, now, "ELIMINA LEGACY");
+  assert.equal(s.getItem(key), null);
+  assert.equal(a.list()[0].text, "Versione differente");
+});
+
+test("2A.3b migration preserves legacy if vault save fails and retry never duplicates", async () => {
+  const { inspectLegacy, migrateLegacy } = await import("../src/domain/legacyArchive.ts");
+  const { openVault } = await import("../src/domain/thoughtVault.ts");
+  const s = storage(),
+    password = "passphrase fittizia 2a3b";
+  const key = "humind.thoughts.v1";
+  const note = createThought({ text: "Nota sintetica retry", source: "capture" });
+  s.setItem(key, JSON.stringify([note]));
+  const vault = await openVault(s, "retry", password, true);
+  const originalSet = s.setItem,
+    originalRemove = s.removeItem;
+  s.setItem = () => {
+    throw Error("quota");
+  };
+  await assert.rejects(migrateLegacy(s, inspectLegacy(s), vault, "MIGRA LEGACY", () => true));
+  assert.equal(vault.list().length, 0);
+  assert.ok(s.getItem(key));
+  s.setItem = originalSet;
+  s.removeItem = () => {
+    throw Error("blocked");
+  };
+  assert.equal(
+    await migrateLegacy(s, inspectLegacy(s), vault, "MIGRA LEGACY", () => true),
+    "copied_legacy_retained",
+  );
+  assert.equal(vault.list().length, 1);
+  assert.ok(s.getItem(key));
+  s.removeItem = originalRemove;
+  assert.equal(
+    await migrateLegacy(s, inspectLegacy(s), vault, "MIGRA LEGACY", () => true),
+    "migrated",
+  );
+  assert.equal(vault.list().length, 1);
+  assert.equal(s.getItem(key), null);
+});
+
+test("2A.3b failed deletion cannot claim success or leave an unlocked stale handle", async () => {
+  const { openVault } = await import("../src/domain/thoughtVault.ts");
+  const s = storage(),
+    password = "passphrase fittizia 2a3b";
+  const a = await openVault(s, "failed-delete", password, true);
+  const note = createThought({ text: "Nota sintetica conservata", source: "capture" });
+  await a.save([note]);
+  s.removeItem = () => {}; // Simulate storage refusing to remove the key.
+  await assert.rejects(a.destroy("failed-delete"));
+  assert.equal(a.isCurrent(), false);
+  assert.deepEqual(a.list(), []);
+  assert.deepEqual((await openVault(s, "failed-delete", password, false)).list(), [note]);
+});
+
+test("2A.3b deleting one note persists and removes it from future report/export sources", async () => {
+  const { openVault, buildVaultExport } = await import("../src/domain/thoughtVault.ts");
+  const { buildPersonalDocument, mayDownloadDocument } =
+    await import("../src/domain/personalDocuments.ts");
+  const s = storage(),
+    password = "passphrase fittizia 2a3b";
+  const a = reportFixture("Nota sintetica da cancellare", "2026-12-01");
+  const b = reportFixture("Nota sintetica da mantenere", "2026-12-02");
+  const vault = await openVault(s, "single-delete", password, true);
+  await vault.save([a, b]);
+  const input = reportInput(vault.list(), [a.id, b.id]);
+  const prepared = buildPersonalDocument(input);
+  await vault.save(vault.list().filter((note) => note.id !== a.id));
+  const reopened = await openVault(s, "single-delete", password, false);
+  assert.deepEqual(reopened.list(), [b]);
+  assert.equal(mayDownloadDocument(prepared, input, reopened.list()), false);
+  assert.ok(!buildVaultExport(reopened.list()).json.includes(a.text));
+  assert.equal(buildPersonalDocument(reportInput(reopened.list(), [a.id])), null);
 });

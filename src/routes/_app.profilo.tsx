@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { LegacyArchive } from "@/components/LegacyArchive";
 import { VaultExport } from "@/components/VaultExport";
 import { useThoughts } from "@/domain/ThoughtsProvider";
 
@@ -13,6 +14,8 @@ function ProfiloPage() {
     unlock,
     lock,
     clearThoughts,
+    destroyVault,
+    notice,
     verifyVault,
     reviewThought,
     reviewAnalysis,
@@ -21,6 +24,8 @@ function ProfiloPage() {
   const [id, setId] = useState("");
   const [password, setPassword] = useState("");
   const [clearConfirm, setClearConfirm] = useState(false);
+  const [destroyConfirm, setDestroyConfirm] = useState(false);
+  const [destroyAlias, setDestroyAlias] = useState("");
   const open = async (create: boolean) => {
     const ok = await unlock(id.trim().toLowerCase(), password, create);
     if (ok) setPassword("");
@@ -39,7 +44,7 @@ function ProfiloPage() {
           Solo dati sintetici. Questo vault è cifrato nel browser; non è un account online, non
           sincronizza e non recupera una frase segreta dimenticata. Usa un nome fittizio e una frase
           segreta di prova, non una password reale. Le note della precedente versione non sono
-          migrate, né cancellate.
+          migrate, né cancellate automaticamente.
         </p>
         {vaultId ? (
           <>
@@ -97,6 +102,11 @@ function ProfiloPage() {
           </>
         )}
         {busy && <p role="status">Operazione in corso…</p>}
+        {notice && (
+          <p role="status" className="text-sm">
+            {notice}
+          </p>
+        )}
         {error && (
           <p role="alert" className="text-destructive text-sm">
             {error}
@@ -147,6 +157,11 @@ function ProfiloPage() {
           <section className="rounded-2xl bg-card border border-border p-6 space-y-3">
             <h2 className="font-display text-2xl">Gestione dei dati locali</h2>
             <VaultExport key={vaultId} thoughts={thoughts} busy={busy} verifyVault={verifyVault} />
+            <p className="text-sm text-muted-foreground">
+              Cancellare una nota o un vault non richiama report, export o copie già scaricati. La
+              cancellazione rimuove i dati gestiti da HuMind in questo browser, non copie o backup
+              esterni.
+            </p>
             {!clearConfirm ? (
               <button
                 disabled={busy}
@@ -179,9 +194,60 @@ function ProfiloPage() {
                 </button>
               </div>
             )}
+            <div className="border-t pt-4 space-y-3">
+              {!destroyConfirm ? (
+                <button
+                  disabled={busy}
+                  onClick={() => {
+                    setDestroyConfirm(true);
+                    setClearConfirm(false);
+                  }}
+                  className="text-destructive underline text-sm"
+                >
+                  Elimina definitivamente questo vault
+                </button>
+              ) : (
+                <>
+                  <p className="text-sm">
+                    Elimina il vault {vaultId}, tutte le note, tutti i consensi e le anteprime
+                    gestite dall’app. Non sarà più possibile riaprirlo. Non modifica altri vault, il
+                    vecchio archivio o i file scaricati.
+                  </p>
+                  <label className="block text-sm">
+                    Digita il nome esatto del vault ({vaultId}) per confermare
+                    <input
+                      value={destroyAlias}
+                      onChange={(e) => setDestroyAlias(e.target.value)}
+                      autoComplete="off"
+                      className="block w-full mt-1 border rounded-lg bg-background p-2"
+                    />
+                  </label>
+                  <div className="flex flex-wrap gap-3">
+                    <button
+                      disabled={busy || destroyAlias !== vaultId}
+                      onClick={() => void destroyVault(destroyAlias)}
+                      className="px-4 py-2 rounded-lg bg-destructive text-destructive-foreground disabled:opacity-50"
+                    >
+                      Conferma eliminazione vault
+                    </button>
+                    <button
+                      disabled={busy}
+                      onClick={() => {
+                        setDestroyConfirm(false);
+                        setDestroyAlias("");
+                      }}
+                      className="text-sm underline"
+                    >
+                      Annulla
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
           </section>
         </>
       )}
+      <LegacyArchive />
     </div>
   );
 }

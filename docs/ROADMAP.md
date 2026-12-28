@@ -10,30 +10,48 @@ Chiudere H-02 solo dopo fix, regressioni automatizzate, verifica effettiva nella
 
 ### a. Report per professionista + lettera mensile + Scarica il mio anno
 
-Implementazione locale e suite automatica completate; collaudo browser della build 2A.3a ancora da eseguire. Vedi [SPRINT2A3A.md](SPRINT2A3A.md).
+Implementazione e collaudo funzionale browser completati il 28/12/2026; download HTML/JSON confermati con screenshot dell’utente ([PR #7](https://github.com/lamarcavanessa30-prog/HumindAPP/pull/7#issuecomment-8149728545)). Resta una rifinitura grammaticale dei conteggi. Vedi [SPRINT2A3A.md](SPRINT2A3A.md).
+
 - Report strutturato reale, costruito esclusivamente dai dati dell'utente autorizzati per tale finalità, con date, riferimenti ed evidenze verificabili. Rimuovere i dati demo. L'utente può escludere contenuti, visualizza il risultato e scarica il documento; decide personalmente cosa condividere e con chi. Nessun accesso diretto del clinico, nessun invio automatico.
 - Linguaggio osservativo, ordinato e non diagnostico; nessuna formulazione clinica, inferenza spacciata per fatto, promessa di terapia o validazione clinica. Nel prodotto chiamarlo “Report per il professionista” (non referto clinico).
 - Lettera mensile: prime lettere in omaggio (quantità da decidere, non inventare); “Scarica il mio anno” sugli export già esistenti. Entrambi personali, controllabili, senza contenuto segreto/escluso e senza invio automatico. Implementare sugli strumenti esistenti senza attivare pagamenti o provider: verificare con fixture, non dati reali.
 - Accettazione: generazione con dati del vault consentiti e non con demo, esclusioni rispettate, anteprima/esportazione esatta, data/origine, niente affermazioni diagnostiche, gate H-02 rispettato.
 
 ### b. Cancellazione totale
+
+Implementazione, suite automatica (88 test superati, 0 falliti, 3 TODO precedenti) e collaudo funzionale Edge completati il 28/12/2026 ([PR #8, verbale](https://github.com/lamarcavanessa30-prog/HumindAPP/pull/8#issuecomment-8150216590)). Vedi [SPRINT2A3B.md](SPRINT2A3B.md).
+
 - Cancellazione singola nota; intero vault (contenuto, consensi, archivio locale e dati derivati/app controllati, con conferma); pulizia o migrazione consapevole del legacy `humind.thoughts.v1`. Vietata migrazione/cancellazione implicita. Spiegare che gli export già scaricati non vengono richiamati.
 - Accettazione: dopo riapertura, nessun dato cancellato recuperabile dal prodotto; revoche e invalidazione di copie, report e export preparati; migrazione/cancellazione legacy esplicita, senza perdita accidentale. Cancellazione server, sessioni e richieste/provider diventa vincolante in 2B quando esistono; non promettere cancellazione da backup/provider al di fuori del controllo verificato.
 
 ### c. Tre modalità di conversazione scelte dall'utente
+
 1. Default invariato: chat di sessione, NON salvata automaticamente; solo nota con scelta esplicita diventa memoria.
 2. “Conserva le conversazioni”: opt-in spento di default, conversazioni nel vault cifrato, ritrovabili e cancellabili. Uso in analisi/report solo con consenso distinto; conservare non equivale ad analizzare.
 3. “Chat segreta”: gratuita per tutti; niente salvataggio, recupero dalla memoria, analisi o report; cancellazione del contenuto alla chiusura. Gate crisi attivo nella sessione e risorse di aiuto disponibili, nessuna memorizzazione del testo. Copy conciso: “HuMind non conserva questa chat; non può impedire screenshot, copie o export esterni.” Non promettere segretezza al di fuori di ciò che l'app controlla.
+
 - Accettazione: default invariato; opt-in e revoca; esclusioni a tutti i confini di memoria/report/export/provider; chiusura chat segreta cancella contenuto; H-02 attivo anche in chat segreta, nessun salvataggio automatico.
 
 ### d. Onboarding e accesso leggero
+
 - Non saltabili: avviso che HuMind non è terapeuta né servizio di emergenza; mostrare 112 per pericolo immediato in Italia/UE e Telefono Amico Italia per ascolto (distinti, nessuna chiamata automatica); scelta privacy informata per memoria, rifiuto della memoria non impedisce l'uso senza memoria. Fonti ufficiali da riverificare all'implementazione: https://digital-strategy.ec.europa.eu/it/policies/112 e https://www.telefonoamico.it/cosa-facciamo/come-contattarci/.
 - Massimo tre domande facoltative: come vuoi essere chiamato; se sei già in terapia; cosa vuoi tenere traccia tra una seduta e l'altra. Saltabili, modificabili e completabili dopo; nessun questionario clinico iniziale.
 - Accettazione: accesso possibile saltando le tre domande e senza acconsentire alla memoria; tutele sempre presentate; nessun dato clinico obbligatorio; scelta e revoca effettive.
 
-## Dopo il pacchetto, prima della beta — Sprint 2B e verifica finale
+## Dopo il pacchetto, prima della beta — Sprint 2B
 
-Solo dopo 2A.2 chiuso e 2A.3 a–d, Sprint 2B: accesso/account reale e AI reale con autorizzazione esplicita separata, isolamento e sicurezza server-side, invalidazione/revoca/cancellazione effettiva anche di richieste e dati del provider nei limiti contrattuali verificati. Non implementare adesso. Verifiche privacy, sicurezza e safety indipendenti prima di dati reali. Lo Sprint 2C già ipotizzato (Astra/Lovable) non amplia il perimetro: solo rifinitura visiva/accessibilità delle funzioni approvate, dopo i gate funzionali, nessun modulo aggiuntivo. Se non necessaria al collaudo, rinviabile; niente redesign o implementazione anticipata ora.
+Solo dopo 2A.2 chiuso e 2A.3 a–d, Sprint 2B: accesso/account reale e AI reale con autorizzazione esplicita separata, isolamento e sicurezza server-side, invalidazione/revoca/cancellazione effettiva anche di richieste e dati del provider nei limiti contrattuali verificati. Non implementare adesso. Verifiche privacy, sicurezza e safety indipendenti prima di dati reali.
+
+## Sprint 2C — UX/UI, fiducia e qualità commerciale (obbligatorio prima della beta privata)
+
+Decisione Vanessa 28/12/2026: il prodotto deve essere maturo anche nella forma, facilmente utilizzabile, credibile e desiderabile. Sostituisce il precedente carattere rinviabile dello Sprint 2C. Dopo i gate funzionali 2A.2, 2A.3 a–d e 2B; prima di reclutare/abilitare i 20–30 beta tester. Nessuna riscrittura dell'app, nessun modulo nuovo, nessuna integrazione pagamenti anticipata.
+
+- Astra: direzione creativa e product design, audit dei flussi, linguaggio, identità visiva, sistema di design, prototipi e revisione. Lovable: implementazione controllata sulle funzioni e sul repository esistenti, solo dopo verifica della possibilità di operare senza duplicazione/distruzione di codice; lavorare su branch e revisionare le diff. Non trasmettere note/chat o altri dati personali; solo fixture sintetiche. Nessun consumo di crediti o servizio a pagamento non autorizzato.
+- Direzione proposta: premium sobrio, caldo e autorevole, non mistico e non ospedaliero. Tipografia leggibile, gerarchia e contrasto, palette calma, iconografia riconoscibile, stati coerenti, animazioni non indispensabili e riducibili. Dream Lab e profondità spirituale/filosofica come scelte, senza dominare l'identità generale.
+- Flussi da rifinire: prima visita e promessa di valore, onboarding leggero, prima conversazione e scelta di profondità, Diario e ricerca, Insight/Mappa e fonti, Dream Lab, report e download, Profilo e controlli privacy (memoria, consensi, cancellazione e Chat segreta), aiuto e sicurezza. Home senza finti ricordi o insight personali prima di dati effettivi. Copy chiaro sui limiti, assenza di diagnosi e condivisione sotto controllo dell'utente; nessuna attestazione clinica inventata. Dati demo distinti dai dati utenti.
+- Conversione etica: comunicare il valore prima di proporre l'abbonamento, una prova di 14 giorni senza carta al lancio, prezzi già approvati e condizioni trasparenti. Nessun dark pattern, falsa urgenza, testimonianze o promesse di risultato inventate, nessuna sovrapposizione commerciale in contesto H-02. La beta resta gratuita; nessun pagamento/checkout attivo. La Chat segreta e le risorse di aiuto non diventano premium. Il percorso di acquisto sarà predisposto a livello di UX, non attivato prima della decisione fiscale e dell'autorizzazione.
+- Continuità del concept storico: [CONCEPT_CONTINUITY.md](CONCEPT_CONTINUITY.md) registra idee originali e differenze rispetto allo stato reale; non amplia automaticamente il perimetro. HuMind Pulse (notifiche poche/intelligenti e ritorno su argomenti aperti, connessioni, lettera pronta o sogno) da progettare in 2C; versione minima pre-beta da valutare separatamente sui gate di privacy/safety, nessuna attivazione push o spesa ora. Ricontrollare Domanda Viva, dati demo e fonti nelle viste esistenti, conservando la distinzione tra idee future e funzioni validate.
+- Gate di accettazione: prototipi desktop/mobile e flussi principali revisionati, accessibilità verificata (obiettivo WCAG 2.2 AA, verifica non equivalente a certificazione), tastiera/focus/contrasti/leggibilità, stati vuoti/errore/attesa e responsive, nessun falso contenuto personalizzato, test di usabilità con scenari sintetici e assenza di P0/P1 UX o di regressioni di sicurezza/privacy. Test qualitativo di comprensione del valore, della memoria/Chat segreta, dei limiti e dei prezzi; raccogliere metriche aggregate di attivazione, completamento compiti, fiducia percepita e propensione alla prova senza acquisire testo sensibile. Concordare soglie operative prima del test. Ultima QA end-to-end con H-02 e consensi attivi: nessuna beta prima del superamento dei gate.
 
 ## 3. Fase due — dopo il lancio, non ora
 
