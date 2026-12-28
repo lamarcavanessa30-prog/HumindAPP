@@ -1366,3 +1366,163 @@ test("QA-03: no adapter call without a current live scope", async () => {
   }
   assert.equal(calls, 0);
 });
+
+const reportFixture = (text, date, extra = {}) => ({
+  ...createThought({ text, source: "capture" }, new Date(date)),
+  analysisAllowed: true,
+  ...extra,
+});
+const reportInput = (
+  thoughts,
+  selectedIds,
+  kind = "report",
+  start = "2026-12-01",
+  end = "2026-12-31",
+) => ({
+  thoughts,
+  selectedIds,
+  kind,
+  start,
+  end,
+  mode: "normal",
+  now: new Date("2026-12-28T12:00:00Z"),
+});
+
+test("2A.3a report includes only authorized, selected, non-excluded notes in the period, even in aggregate", async () => {
+  const { buildPersonalDocument } = await import("../src/domain/personalDocuments.ts");
+  const a = reportFixture("Ho dormito bene.", "2026-12-01T00:00:00Z");
+  const b = reportFixture("Riposo dopo lavoro.", "2026-12-31T23:59:59Z");
+  const hidden = reportFixture("SEGRETO escluso giardino", "2026-12-02", { reportExcluded: true });
+  const denied = reportFixture("NEGATO lavoro", "2026-12-03", {
+    analysisAllowed: false,
+    memoryAllowed: true,
+  });
+  const unselected = reportFixture("NON SCELTO", "2026-12-04");
+  const past = reportFixture("FUORI PERIODO", "2026-11-30T23:59:59Z");
+  const crisis = reportFixture("Vorrei sparire per sempre.", "2026-12-05");
+  const notes = [a, b, hidden, denied, unselected, past, crisis];
+  const result = buildPersonalDocument(
+    reportInput(
+      notes,
+      notes.filter((n) => n !== unselected).map((n) => n.id),
+    ),
+  );
+  assert.deepEqual(result.noteIds, [a.id, b.id]);
+  assert.match(result.preview, /Riposo e sonno.*2 giorni/);
+  assert.match(result.preview, /Ho dormito bene/);
+  assert.match(result.preview, /2026-12-31/);
+  for (const n of [hidden, denied, unselected, past, crisis]) {
+    assert.ok(!result.preview.includes(n.text));
+    assert.ok(!result.content.includes(n.id));
+  }
+  assert.match(result.preview, /non è un referto clinico/i);
+});
+
+test("2A.3a dream evidence is a distinct self-reported narrative and association, never a waking theme", async () => {
+  const { buildPersonalDocument } = await import("../src/domain/personalDocuments.ts");
+  const dream = reportFixture("Un giardino", "2026-12-02", {
+    source: "dream",
+    dreamAssociation: "Il lavoro",
+  });
+  const other = reportFixture("Il lavoro", "2026-12-01");
+  const result = buildPersonalDocument(reportInput([dream, other], [dream.id, other.id]));
+  assert.match(result.preview, /Racconto di sogno/);
+  assert.match(result.preview, /Associazione personale.*Il lavoro/s);
+  assert.doesNotMatch(result.preview, /Lavoro.*2 giorni/);
+});
+
+test("2A.3a consent selection is explicit; missing safety state, blocked state, no notes and invalid dates cannot generate", async () => {
+  const { buildPersonalDocument } = await import("../src/domain/personalDocuments.ts");
+  const a = reportFixture("Una nota", "2026-12-03");
+  const input = reportInput([a], [a.id]);
+  for (const mode of [undefined, "checking", "support", "invalid"]) {
+    assert.equal(buildPersonalDocument({ ...input, mode }), null);
+  }
+  for (const kind of ["report", "letter", "year"]) {
+    assert.equal(buildPersonalDocument({ ...input, kind, selectedIds: [] }), null);
+    assert.equal(buildPersonalDocument({ ...input, kind, selectedIds: ["missing-id"] }), null);
+  }
+  assert.equal(buildPersonalDocument({ ...input, start: "2026-12-32" }), null);
+  assert.equal(buildPersonalDocument({ ...input, start: "2026-12-20", end: "2026-12-10" }), null);
+  assert.equal(buildPersonalDocument({ ...input, kind: "letter", end: "2026-12-29" }), null);
+});
+
+test("2A.3a monthly letter uses only the chosen month and data, no diagnosis or invented progress", async () => {
+  const { buildPersonalDocument } = await import("../src/domain/personalDocuments.ts");
+  const a = reportFixture("Ho fatto una passeggiata.", "2026-12-01");
+  const past = reportFixture("NOTA NOVEMBRE", "2026-11-30");
+  const result = buildPersonalDocument(reportInput([a, past], [a.id, past.id], "letter"));
+  assert.deepEqual(result.noteIds, [a.id]);
+  assert.match(result.preview, /Lettera mensile/);
+  assert.match(result.preview, /Ho fatto una passeggiata/);
+  assert.doesNotMatch(result.preview, /NOTA NOVEMBRE/);
+});
+
+test("2A.3a yearly archive is a deliberate personal JSON export, not an analysis grant", async () => {
+  const { buildPersonalDocument } = await import("../src/domain/personalDocuments.ts");
+  const a = reportFixture("Nota personale", "2026-01-01", {
+    analysisAllowed: false,
+    unknownField: "PRIVATE",
+  });
+  const b = reportFixture("Nota esclusa", "2026-12-31", { reportExcluded: true });
+  const c = reportFixture("Altro anno", "2027-01-01");
+  const result = buildPersonalDocument(
+    reportInput([a, b, c], [a.id, b.id, c.id], "year", "2026-01-01", "2026-12-31"),
+  );
+  const parsed = JSON.parse(result.content);
+  assert.equal(parsed.version, 1);
+  assert.deepEqual(
+    parsed.thoughts.map((n) => n.id),
+    [a.id],
+  );
+  assert.equal(parsed.thoughts[0].analysisAllowed, false);
+  assert.equal(parsed.thoughts[0].unknownField, undefined);
+  assert.equal(result.preview, result.content);
+  assert.match(result.fileName, /2026.*\.json$/);
+});
+
+test("2A.3a HTML document never renders note text as active markup and preview preserves originals", async () => {
+  const { buildPersonalDocument } = await import("../src/domain/personalDocuments.ts");
+  const a = reportFixture(
+    '<script>alert(1)</script><img src=x onerror=alert(1)> & "test"',
+    "2026-12-01",
+  );
+  const result = buildPersonalDocument(reportInput([a], [a.id]));
+  assert.ok(result.preview.includes(a.text));
+  assert.ok(result.content.includes("&lt;script&gt;"));
+  assert.ok(!result.content.includes("<script>"));
+  assert.ok(!result.content.includes("<img"));
+});
+
+test("2A.3a report exclusion survives encrypted vault roundtrip and cannot be bypassed by analysis consent", async () => {
+  const { buildPersonalDocument } = await import("../src/domain/personalDocuments.ts");
+  const { openVault } = await import("../src/domain/thoughtVault.ts");
+  const s = storage();
+  const a = reportFixture("Nota personale", "2026-12-01", { reportExcluded: true });
+  const vault = await openVault(s, "report-test", "passphrase sintetica report", true);
+  await vault.save([a]);
+  const reopened = await openVault(s, "report-test", "passphrase sintetica report", false);
+  assert.equal(reopened.list()[0].reportExcluded, true);
+  assert.equal(buildPersonalDocument(reportInput(reopened.list(), [a.id])), null);
+  await assert.rejects(vault.save([{ ...a, reportExcluded: "false" }]));
+});
+
+test("2A.3a prepared document cannot be downloaded after revocation, deletion, exclusion or a stale vault", async () => {
+  const { buildPersonalDocument, mayDownloadDocument } =
+    await import("../src/domain/personalDocuments.ts");
+  const { openVault } = await import("../src/domain/thoughtVault.ts");
+  const s = storage();
+  const a = reportFixture("Nota autorizzata", "2026-12-01");
+  const vault = await openVault(s, "report-revision", "passphrase sintetica report", true);
+  await vault.save([a]);
+  const other = await openVault(s, "report-revision", "passphrase sintetica report", false);
+  const input = reportInput(other.list(), [a.id]);
+  const document = buildPersonalDocument(input);
+  assert.equal(mayDownloadDocument(document, input, other.list()), true);
+  assert.equal(mayDownloadDocument(document, { ...input, mode: "support" }, other.list()), false);
+  assert.equal(mayDownloadDocument(document, input, [{ ...a, analysisAllowed: false }]), false);
+  assert.equal(mayDownloadDocument(document, input, [{ ...a, reportExcluded: true }]), false);
+  await vault.save([]);
+  assert.equal(mayDownloadDocument(document, input, other.list()), false);
+  assert.equal(mayDownloadDocument(document, input, null), false);
+});

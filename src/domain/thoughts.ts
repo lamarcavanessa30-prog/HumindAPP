@@ -8,6 +8,8 @@ export type Thought = {
   tags: string[];
   memoryAllowed?: boolean;
   analysisAllowed?: boolean;
+  /** Explicit persistent exclusion from generated personal documents. */
+  reportExcluded?: boolean;
   originId?: string;
   dreamAssociation?: string;
 };
@@ -55,6 +57,7 @@ export function isValidThought(value: unknown): value is Thought {
     thought.tags.every((tag) => typeof tag === "string" && tag.length <= 100) &&
     (thought.memoryAllowed === undefined || typeof thought.memoryAllowed === "boolean") &&
     (thought.analysisAllowed === undefined || typeof thought.analysisAllowed === "boolean") &&
+    (thought.reportExcluded === undefined || typeof thought.reportExcluded === "boolean") &&
     (thought.originId === undefined ||
       (typeof thought.originId === "string" &&
         !!thought.originId.trim() &&

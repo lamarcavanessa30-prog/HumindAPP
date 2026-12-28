@@ -2,13 +2,15 @@
 
 Decisioni definitive, nell'ordine indicato. Questo documento governa le priorità e sostituisce le precedenti proposte di sequenza in caso di conflitto. Riutilizzare il codice e gli asset esistenti; MIOS fuori perimetro. Solo dati sintetici durante lo sviluppo e il collaudo; nessuna attivazione AI, beta, deploy, pagamento o spesa implicita.
 
-## 1. Sprint 2A.2 — Safety & Crisis: P0, in corso
+## 1. Sprint 2A.2 — Safety & Crisis: collaudo tecnico R2 superato, revisione qualificata da completare
 
 Chiudere H-02 solo dopo fix, regressioni automatizzate, verifica effettiva nella build esatta in browser, e revisione qualificata minima del protocollo di supporto prima di esporre utenti reali o collegare un provider. La CI da sola non è chiusura del gate. Le criticità dell'audit tecnico indipendente 23/12 (QA-01 riconoscimento, QA-02 revoche tra istanze, QA-03 invalidazione di risultati tardivi, QA-04 stato di sicurezza fail-closed) rientrano in questo gate; l'adapter reale non è attivo. Nessuna beta, nessuno Sprint 2B prima della chiusura. Nessuna promessa di triage, terapia o diagnosi; revisione clinica approfondita e potenziamento successivo nel punto 3.
 
 ## 2. Sprint 2A.3 — pacchetto funzionale pre-beta (ordine a → d)
 
 ### a. Report per professionista + lettera mensile + Scarica il mio anno
+
+Implementazione locale e suite automatica completate; collaudo browser della build 2A.3a ancora da eseguire. Vedi [SPRINT2A3A.md](SPRINT2A3A.md).
 - Report strutturato reale, costruito esclusivamente dai dati dell'utente autorizzati per tale finalità, con date, riferimenti ed evidenze verificabili. Rimuovere i dati demo. L'utente può escludere contenuti, visualizza il risultato e scarica il documento; decide personalmente cosa condividere e con chi. Nessun accesso diretto del clinico, nessun invio automatico.
 - Linguaggio osservativo, ordinato e non diagnostico; nessuna formulazione clinica, inferenza spacciata per fatto, promessa di terapia o validazione clinica. Nel prodotto chiamarlo “Report per il professionista” (non referto clinico).
 - Lettera mensile: prime lettere in omaggio (quantità da decidere, non inventare); “Scarica il mio anno” sugli export già esistenti. Entrambi personali, controllabili, senza contenuto segreto/escluso e senza invio automatico. Implementare sugli strumenti esistenti senza attivare pagamenti o provider: verificare con fixture, non dati reali.
