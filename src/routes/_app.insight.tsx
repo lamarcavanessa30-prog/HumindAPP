@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { useThoughts } from "@/domain/ThoughtsProvider";
 import { useSafety } from "@/domain/safetyContext";
 import { buildLongitudinalThemes } from "@/domain/narrativeEngine";
+import { PersonalDocuments } from "@/components/PersonalDocuments";
 import { NarrativeThemeCard } from "@/components/NarrativeThemeCard";
 import { Activity, Calendar, BookOpen } from "lucide-react";
 
@@ -49,6 +50,7 @@ function InsightPage() {
           </div>
         ))}
       </section>
+      {vaultId && <PersonalDocuments />}
       <section className="space-y-4">
         <div className="flex flex-wrap justify-between items-center gap-2">
           <h2 className="font-display text-3xl">Temi ricorrenti</h2>

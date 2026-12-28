@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import {
   BookMarked,
@@ -988,10 +988,14 @@ function FrameworkPage() {
                       <EyeOff className="size-3.5" />
                       {isExcluded ? "Reincludi nell'analisi" : "Rimuovi dall'analisi"}
                     </button>
-                    <button className="inline-flex items-center gap-2 text-xs px-3 py-1.5 rounded-full bg-card border border-border/60 hover:bg-muted transition">
+                    <Link
+                      to="/insight"
+                      hash="documenti"
+                      className="inline-flex items-center gap-2 text-xs px-3 py-1.5 rounded-full bg-card border border-border/60 hover:bg-muted transition"
+                    >
                       <FileX className="size-3.5" />
-                      Escludi dai report futuri
-                    </button>
+                      Scegli le note per i documenti
+                    </Link>
                     <button className="inline-flex items-center gap-2 text-xs px-3 py-1.5 rounded-full bg-card border border-border/60 hover:bg-muted transition">
                       <RefreshCw className="size-3.5" />
                       Ricalcola insight

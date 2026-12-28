@@ -26,6 +26,7 @@ type ThoughtsContextValue = {
   addThought: (input: NewThoughtInput) => Promise<Thought | null>;
   reviewThought: (id: string, allowed: boolean) => Promise<boolean>;
   reviewAnalysis: (id: string, allowed: boolean) => Promise<boolean>;
+  setReportExcluded: (id: string, excluded: boolean) => Promise<boolean>;
   deleteThought: (id: string) => Promise<boolean>;
   clearThoughts: () => Promise<boolean>;
 };
@@ -161,7 +162,7 @@ export function ThoughtsProvider({ children }: { children: ReactNode }) {
   );
 
   const updateConsent = useCallback(
-    (id: string, allowed: boolean, purpose: "chat" | "analysis") => {
+    (id: string, allowed: boolean, purpose: "chat" | "analysis" | "report") => {
       const note = getCurrentThoughts()?.find((t) => t.id === id);
       if (!note || !mayChangeSafetyConsent(note, allowed, getMode())) {
         setError(
@@ -174,7 +175,11 @@ export function ThoughtsProvider({ children }: { children: ReactNode }) {
           t.id === id
             ? {
                 ...t,
-                ...(purpose === "chat" ? { memoryAllowed: allowed } : { analysisAllowed: allowed }),
+                ...(purpose === "chat"
+                  ? { memoryAllowed: allowed }
+                  : purpose === "analysis"
+                    ? { analysisAllowed: allowed }
+                    : { reportExcluded: !allowed }),
               }
             : t,
         ),
@@ -198,6 +203,7 @@ export function ThoughtsProvider({ children }: { children: ReactNode }) {
         addThought,
         reviewThought: (id, allowed) => updateConsent(id, allowed, "chat"),
         reviewAnalysis: (id, allowed) => updateConsent(id, allowed, "analysis"),
+        setReportExcluded: (id, excluded) => updateConsent(id, !excluded, "report"),
         deleteThought: (id) => change((current) => current.filter((t) => t.id !== id)),
         clearThoughts: () => change(() => []),
       }}

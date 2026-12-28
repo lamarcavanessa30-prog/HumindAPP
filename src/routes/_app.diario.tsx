@@ -13,7 +13,15 @@ export const Route = createFileRoute("/_app/diario")({
 function DiarioPage() {
   const [view, setView] = useState<"timeline" | "calendar">("timeline");
   const [query, setQuery] = useState("");
-  const { thoughts, vaultId, busy, reviewThought, reviewAnalysis, deleteThought } = useThoughts();
+  const {
+    thoughts,
+    vaultId,
+    busy,
+    reviewThought,
+    reviewAnalysis,
+    setReportExcluded,
+    deleteThought,
+  } = useThoughts();
   const { mode: safetyMode } = useSafety();
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const filteredThoughts = thoughts.filter((thought) =>
@@ -135,6 +143,25 @@ function DiarioPage() {
                               ? "Revoca analisi e collegamenti"
                               : "Autorizza Insight, Mappa e Dream Lab"}
                           </button>
+                          <button
+                            disabled={
+                              busy ||
+                              !mayChangeSafetyConsent(it, it.reportExcluded === true, safetyMode)
+                            }
+                            className="underline disabled:opacity-60"
+                            onClick={() =>
+                              void setReportExcluded(it.id, it.reportExcluded !== true)
+                            }
+                          >
+                            {it.reportExcluded
+                              ? "Rendi di nuovo selezionabile nei documenti"
+                              : "Escludi da report, lettera e anno"}
+                          </button>
+                          {it.reportExcluded && (
+                            <span className="text-muted-foreground text-xs self-center">
+                              Esclusa dai documenti generati
+                            </span>
+                          )}
                           {pendingDelete === it.id ? (
                             <>
                               <button
@@ -246,6 +273,7 @@ function groupThoughtsByDay(thoughts: Thought[]) {
         links: string[];
         memoryAllowed: boolean;
         analysisAllowed: boolean;
+        reportExcluded: boolean;
         dreamAssociation?: string;
       }>;
     }
@@ -273,6 +301,7 @@ function groupThoughtsByDay(thoughts: Thought[]) {
       links: thought.tags.slice(1),
       memoryAllowed: thought.memoryAllowed === true,
       analysisAllowed: thought.analysisAllowed === true,
+      reportExcluded: thought.reportExcluded === true,
       dreamAssociation: thought.dreamAssociation,
     });
 
