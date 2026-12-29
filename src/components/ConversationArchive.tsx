@@ -38,7 +38,8 @@ export function ConversationArchive() {
       {filtered.map((c) => (
         <article key={c.id} className="rounded-xl border p-4 space-y-4">
           <h3 className="text-sm font-medium">
-            {new Date(c.turns[0].createdAt).toLocaleString("it-IT")} · {c.turns.length} scambi
+            {new Date(c.turns[0].createdAt).toLocaleString("it-IT")} · {c.turns.length}{" "}
+            {c.turns.length === 1 ? "scambio" : "scambi"}
           </h3>
           <div className="space-y-3">
             {c.turns.map((t) => (

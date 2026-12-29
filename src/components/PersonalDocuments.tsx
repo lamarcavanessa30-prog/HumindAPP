@@ -312,7 +312,8 @@ export function PersonalDocuments() {
         <section className="rounded-xl border p-4 space-y-3" aria-label="Anteprima del documento">
           <h3 className="font-display text-xl">{current.document.title}</h3>
           <p role="status" className="text-sm">
-            Documento pronto: {current.document.noteIds.length} fonti selezionate.
+            Documento pronto: {current.document.noteIds.length}{" "}
+            {current.document.noteIds.length === 1 ? "fonte selezionata" : "fonti selezionate"}.
           </p>
           <pre
             className="max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-muted p-3 text-sm font-sans"

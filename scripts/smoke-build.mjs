@@ -22,6 +22,11 @@ for (const path of routes) {
   assert.equal(response.status, 200, `${path}: HTTP ${response.status}`);
   assert.match(response.headers.get("content-type") ?? "", /text\/html/, `${path}: HTML response`);
   assert.match(html, /HuMind|Hu-Mind/i, `${path}: expected app content`);
+  assert.doesNotMatch(
+    html,
+    /fonts\.googleapis\.com|fonts\.gstatic\.com/,
+    `${path}: no third-party font request`,
+  );
   assert.match(html, /Aiuto e sicurezza/, `${path}: accessible support entry point`);
   if (path === "/") homeHtml = html;
   // SSR has no verified browser preference; protect every deep link until hydration.

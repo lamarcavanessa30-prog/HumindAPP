@@ -46,7 +46,7 @@ function KnowledgePage() {
   });
 
   return (
-    <div className="p-6 md:p-12 max-w-6xl mx-auto pb-32">
+    <div className="workspace-page">
       <header className="mb-10">
         <div className="flex items-center gap-2 text-[11px] uppercase tracking-widest text-muted-foreground mb-2">
           <BookMarked className="size-3.5 text-primary" /> knowledge architecture
@@ -76,7 +76,7 @@ function KnowledgePage() {
       {/* Reasoning path */}
       <section className="mb-12">
         <div className="text-[11px] uppercase tracking-widest text-muted-foreground mb-3">
-          come pensa hu-mind
+          Percorso previsto per la futura AI
         </div>
         <div className="rounded-2xl bg-card border border-border/60 p-5">
           <div className="flex flex-wrap items-center gap-2 text-sm">

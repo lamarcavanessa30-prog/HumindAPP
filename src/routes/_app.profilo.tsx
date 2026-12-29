@@ -37,7 +37,7 @@ function ProfiloPage() {
     if (ok) setPassword("");
   };
   return (
-    <div className="px-6 md:px-12 py-10 max-w-4xl mx-auto pb-32 space-y-8">
+    <div className="workspace-page space-y-8">
       <header>
         <h1 className="font-display text-4xl">Profilo e memoria</h1>
         <p className="text-muted-foreground mt-2">
@@ -61,8 +61,9 @@ function ProfiloPage() {
         {vaultId ? (
           <>
             <p>
-              Vault aperto: <strong>{vaultId}</strong> · {thoughts.length} note ·{" "}
-              {conversations.length} conversazioni
+              Vault aperto: <strong>{vaultId}</strong> · {thoughts.length}{" "}
+              {thoughts.length === 1 ? "nota" : "note"} · {conversations.length}{" "}
+              {conversations.length === 1 ? "conversazione" : "conversazioni"}
             </p>
             <button
               disabled={busy}

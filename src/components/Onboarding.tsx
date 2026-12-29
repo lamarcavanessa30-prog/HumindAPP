@@ -110,9 +110,9 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
   if (ready && choice && (!optional || mode !== "normal")) return children;
   return (
     <main className="min-h-dvh bg-background px-4 py-8 md:py-14">
-      <div className="mx-auto max-w-xl space-y-5">
-        <p className="font-display text-3xl">HuMind</p>
-        <div className="rounded-2xl border bg-card p-5 md:p-8 space-y-5">
+      <div className="mx-auto max-w-2xl space-y-5">
+        <p className="wordmark">HuMind</p>
+        <div className="rounded-3xl border bg-card shadow-soft p-5 md:p-9 space-y-5">
           {!ready || mode === "checking" ? (
             <div className="space-y-4">
               <p role="status">Verifica delle impostazioni…</p>
@@ -162,7 +162,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
                   distinte. Nessun account o AI esterna in questa anteprima. La scelta privacy resta
                   nel browser. Cambia la scelta nel Profilo; puoi esportare o cancellare i dati.
                 </p>
-                <label className="flex items-start gap-3 rounded-xl border p-3 text-sm">
+                <label className="onboarding-choice flex items-start gap-3 rounded-xl border p-4 text-sm">
                   <input
                     type="radio"
                     name="memory"
@@ -178,7 +178,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
                     Solo salvataggi espliciti e consensi separati.
                   </span>
                 </label>
-                <label className="flex items-start gap-3 rounded-xl border p-3 text-sm">
+                <label className="onboarding-choice flex items-start gap-3 rounded-xl border p-4 text-sm">
                   <input
                     type="radio"
                     name="memory"
@@ -202,7 +202,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
               )}
               <Button
                 type="submit"
-                className="w-full"
+                className="w-full min-h-12 rounded-lg"
                 disabled={!accepted || !selected || (selected === "allow" && mode !== "normal")}
               >
                 Continua

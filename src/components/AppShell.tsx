@@ -11,7 +11,7 @@ import {
   MoonStar,
   Network,
   Plus,
-  Sparkles,
+  ShieldCheck,
   User,
   Wind,
   X,
@@ -37,7 +37,7 @@ const secondaryNav = [
   { to: "/mappa", label: "Mappa", icon: Network },
   { to: "/framework", label: "Framework", icon: BookMarked },
   { to: "/knowledge", label: "Knowledge", icon: Library },
-  { to: "/dream-lab", label: "Dream Lab", icon: MoonStar, badge: "WIP" },
+  { to: "/dream-lab", label: "Dream Lab", icon: MoonStar, badge: "Anteprima" },
 ] as const;
 
 export function AppShell() {
@@ -101,37 +101,38 @@ export function AppShell() {
       >
         <Icon className="size-4" strokeWidth={1.5} />
         <span>{label}</span>
-        {badge && (
-          <span className="ml-auto text-[9px] uppercase tracking-[0.12em] text-primary/70">
-            {badge}
-          </span>
-        )}
+        {badge && <span className="ml-auto text-[10px] text-primary">{badge}</span>}
       </Link>
     );
   };
 
   return (
     <div className={isChat ? "h-dvh overflow-hidden md:flex" : "min-h-screen md:flex"}>
-      <aside className="app-sidebar hidden h-screen w-56 shrink-0 flex-col border-r border-border/60 px-5 py-7 md:sticky md:top-0 md:flex">
+      <aside className="app-sidebar hidden h-screen w-60 shrink-0 flex-col border-r border-border/60 overflow-y-auto px-4 py-6 md:sticky md:top-0 md:flex">
         <Link to="/" className="flex items-center gap-3 px-2">
-          <span className="grid size-8 place-items-center rounded-full bg-primary text-primary-foreground">
-            <Sparkles className="size-3.5" />
+          <span className="grid size-8 place-items-center wordmark-icon bg-primary text-primary-foreground">
+            <Network className="size-4" strokeWidth={1.7} />
           </span>
-          <span className="font-display text-2xl">HuMind</span>
+          <span className="wordmark">HuMind</span>
         </Link>
-        <nav className="mt-14 space-y-1">{primaryNav.map(navLink)}</nav>
-        <div className="my-7 border-t border-border/60" />
-        <p className="px-3 text-[9px] font-medium uppercase tracking-[0.16em] text-muted-foreground/70">
-          Altri spazi
-        </p>
-        <nav className="mt-3 space-y-0.5">{secondaryNav.map(navLink)}</nav>
-        <p className="mt-auto px-3 font-display text-base leading-snug text-foreground/50">
-          Le connessioni della tua storia.
-        </p>
+        <nav aria-label="Navigazione principale" className="mt-8 space-y-1">
+          {primaryNav.map(navLink)}
+        </nav>
+        <div className="my-5 border-t border-border/60" />
+        <p className="px-3 text-xs font-medium text-muted-foreground">Esplora</p>
+        <nav aria-label="Altri spazi" className="mt-2 space-y-0.5">
+          {secondaryNav.map(navLink)}
+        </nav>
+        <Link
+          to="/profilo"
+          className="mt-auto pt-6 px-3 flex items-center gap-2 text-sm text-muted-foreground"
+        >
+          <ShieldCheck className="size-4 shrink-0" /> Privacy e dati
+        </Link>
       </aside>
 
-      <header className="app-mobile-header fixed inset-x-0 top-0 z-50 flex items-center justify-between border-b border-border/60 px-5 py-4 md:hidden">
-        <Link to="/" className="font-display text-2xl">
+      <header className="app-mobile-header fixed inset-x-0 top-0 z-50 flex items-center justify-between border-b border-border/60 px-5 h-16 md:hidden">
+        <Link to="/" className="wordmark">
           HuMind
         </Link>
         <Button
@@ -167,7 +168,7 @@ export function AppShell() {
             : "min-w-0 flex-1 pt-16 md:pt-0"
         }
       >
-        <div className="shrink-0 px-5 py-2 text-xs bg-secondary border-b border-border/60">
+        <div className="shrink-0 px-5 py-2 text-xs bg-card text-muted-foreground border-b border-border">
           Anteprima tecnica · solo dati sintetici.{" "}
           {!memoryAllowed ? (
             <Link to="/profilo" className="underline">
