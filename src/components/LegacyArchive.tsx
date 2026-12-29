@@ -1,3 +1,4 @@
+import { useOnboarding } from "@/domain/onboardingContext";
 import { useCallback, useEffect, useState } from "react";
 import { useThoughts } from "@/domain/ThoughtsProvider";
 import { useSafety } from "@/domain/safetyContext";
@@ -13,6 +14,7 @@ function readLegacy(): LegacySnapshot {
 
 export function LegacyArchive() {
   const { vaultId, busy, removeLegacy, importLegacy } = useThoughts();
+  const { memoryAllowed } = useOnboarding();
   const { mode } = useSafety();
   const [snapshot, setSnapshot] = useState<LegacySnapshot>({
     status: "unavailable",
@@ -35,7 +37,7 @@ export function LegacyArchive() {
       window.removeEventListener("focus", refresh);
     };
   }, [refresh]);
-  const canMigrate = snapshot.status === "valid" && !!vaultId && mode === "normal";
+  const canMigrate = snapshot.status === "valid" && !!vaultId && memoryAllowed && mode === "normal";
   const expected = action === "migrate" ? "MIGRA LEGACY" : "ELIMINA LEGACY";
   const present = snapshot.status === "valid" || snapshot.status === "invalid";
   return (

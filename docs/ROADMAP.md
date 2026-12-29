@@ -30,7 +30,7 @@ Implementazione, suite automatica (88 test superati, 0 falliti, 3 TODO precedent
 
 ### c. Tre modalità di conversazione scelte dall'utente
 
-Implementazione locale pronta in branch; collaudo browser da effettuare. Vedi [SPRINT2A3C.md](SPRINT2A3C.md).
+Implementazione e collaudo funzionale Edge completati il 29/12/2026 ([PR #9, verbale](https://github.com/lamarcavanessa30-prog/HumindAPP/pull/9#issuecomment-8181129613)); anteprima export verificata, download fisico non ripetuto. Vedi [SPRINT2A3C.md](SPRINT2A3C.md).
 
 1. Default invariato: chat di sessione, NON salvata automaticamente; solo nota con scelta esplicita diventa memoria.
 2. “Conserva le conversazioni”: opt-in spento di default, conversazioni nel vault cifrato, ritrovabili e cancellabili. Uso in analisi/report solo con consenso distinto; conservare non equivale ad analizzare.
@@ -39,6 +39,8 @@ Implementazione locale pronta in branch; collaudo browser da effettuare. Vedi [S
 - Accettazione: default invariato; opt-in e revoca; esclusioni a tutti i confini di memoria/report/export/provider; chiusura chat segreta cancella contenuto; H-02 attivo anche in chat segreta, nessun salvataggio automatico.
 
 ### d. Onboarding e accesso leggero
+
+Implementazione in branch dedicato; la chiusura richiede il collaudo browser previsto in [SPRINT2A3D.md](SPRINT2A3D.md).
 
 - Non saltabili: avviso che HuMind non è terapeuta né servizio di emergenza; mostrare 112 per pericolo immediato in Italia/UE e Telefono Amico Italia per ascolto (distinti, nessuna chiamata automatica); scelta privacy informata per memoria, rifiuto della memoria non impedisce l'uso senza memoria. Fonti ufficiali da riverificare all'implementazione: https://digital-strategy.ec.europa.eu/it/policies/112 e https://www.telefonoamico.it/cosa-facciamo/come-contattarci/.
 - Massimo tre domande facoltative: come vuoi essere chiamato; se sei già in terapia; cosa vuoi tenere traccia tra una seduta e l'altra. Saltabili, modificabili e completabili dopo; nessun questionario clinico iniziale.

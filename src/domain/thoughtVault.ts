@@ -51,6 +51,7 @@ export async function openVault(
   id: string,
   password: string,
   create: boolean,
+  mayCreate: () => boolean = () => true,
 ): Promise<ThoughtVault> {
   if (!/^[a-z0-9_-]{1,40}$/.test(id) || password.length < 12 || !globalThis.crypto?.subtle) {
     throw new Error("Vault non disponibile o credenziali non valide");
@@ -181,7 +182,7 @@ export async function openVault(
       }
     },
   };
-  if (create) await vault.save([]);
+  if (create) await vault.save([], { mayCommit: mayCreate });
   if (!isCurrent()) throw new Error("Vault modificato: riaprilo");
   return vault;
 }

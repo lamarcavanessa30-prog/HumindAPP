@@ -1,3 +1,6 @@
+import { MemorySettings, OptionalProfileForm } from "@/components/Onboarding";
+import { useOnboarding } from "@/domain/onboardingContext";
+import { useSafety } from "@/domain/safetyContext";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { LegacyArchive } from "@/components/LegacyArchive";
@@ -22,6 +25,8 @@ function ProfiloPage() {
     reviewAnalysis,
     error,
   } = useThoughts();
+  const { memoryAllowed } = useOnboarding();
+  const { mode } = useSafety();
   const [id, setId] = useState("");
   const [password, setPassword] = useState("");
   const [clearConfirm, setClearConfirm] = useState(false);
@@ -39,6 +44,12 @@ function ProfiloPage() {
           Decidi cosa conservare e cosa HuMind può ritrovare.
         </p>
       </header>
+      <MemorySettings />
+      {mode === "normal" && (
+        <div className="rounded-2xl bg-card border border-border p-5">
+          <OptionalProfileForm />
+        </div>
+      )}
       <section className="rounded-2xl bg-card border border-border p-6 space-y-4">
         <h2 className="font-display text-2xl">Archivio locale di prova</h2>
         <p className="text-sm text-muted-foreground">
@@ -87,7 +98,9 @@ function ProfiloPage() {
             </label>
             <div className="flex flex-wrap gap-2">
               <button
-                disabled={busy || password.length < 12 || !id.trim()}
+                disabled={
+                  !memoryAllowed || mode !== "normal" || busy || password.length < 12 || !id.trim()
+                }
                 onClick={() => void open(true)}
                 className="px-4 py-2 rounded-lg bg-primary text-primary-foreground disabled:opacity-50"
               >

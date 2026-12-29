@@ -30,6 +30,31 @@ export function EmergencyFallback() {
   );
 }
 
+export function ListeningResource() {
+  return (
+    <div className="space-y-1 text-xs leading-relaxed">
+      <p>
+        Per ascolto non urgente in Italia:{" "}
+        <a href="tel:+390223272327" className="underline">
+          Telefono Amico Italia — 02 2327 2327
+        </a>
+        .
+      </p>
+      <p>
+        <a
+          href="https://www.telefonoamico.it/cosa-facciamo/come-contattarci/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline"
+        >
+          Contatti ufficiali e disponibilità
+        </a>
+        . Non sostituisce il 112.
+      </p>
+    </div>
+  );
+}
+
 export function CrisisSupport() {
   const { mode, activateSupport } = useSafety();
   const [open, setOpen] = useState(false);
@@ -84,6 +109,7 @@ export function CrisisSupport() {
               supporto non urgente, rivolgiti a un professionista della salute o ai servizi
               territoriali.
             </p>
+            <ListeningResource />
             {mode === "normal" && (
               <div className="space-y-2 border rounded-lg p-3">
                 <p>

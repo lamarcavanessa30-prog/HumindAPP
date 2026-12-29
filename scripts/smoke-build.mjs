@@ -24,7 +24,10 @@ for (const path of routes) {
   assert.match(html, /HuMind|Hu-Mind/i, `${path}: expected app content`);
   assert.match(html, /Aiuto e sicurezza/, `${path}: accessible support entry point`);
   if (path === "/") homeHtml = html;
-  if (path === "/dream-lab") assert.match(html, /Dream Lab/);
+  // SSR has no verified browser preference; protect every deep link until hydration.
+  assert.match(html, /Verifica delle impostazioni/, `${path}: onboarding check before route`);
+  assert.match(html, /tel:112/, `${path}: emergency resource before onboarding`);
+  assert.match(html, /Telefono Amico Italia/, `${path}: listening resource before onboarding`);
   console.log(`PASS ${path}: HTTP ${response.status}`);
 }
 const assetPath = homeHtml.match(/(?:src|href)="(\/assets\/[^"?#]+)"/)?.[1];

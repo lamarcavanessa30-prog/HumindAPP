@@ -19,6 +19,7 @@ import {
 } from "./conversationArchive";
 import { matchesVaultSnapshot, openVault, type ThoughtVault } from "./thoughtVault";
 import { deleteLegacy, migrateLegacy, type LegacySnapshot } from "./legacyArchive";
+import { useOnboarding } from "./onboardingContext";
 import { useSafety } from "./safetyContext";
 import { isSafetyBlocked, mayChangeSafetyConsent } from "./safetyGate";
 
@@ -43,6 +44,7 @@ type ThoughtsContextValue = {
   lock: () => void;
   /** Fresh snapshot for any new cognitive or export action. Null if locked/invalidated. */
   getCurrentThoughts: () => Thought[] | null;
+  getMemoryThoughts: () => Thought[] | null;
   verifyVault: () => boolean;
   verifyExportSnapshot: (notes: Thought[], archive: ArchivedConversation[]) => boolean;
   hasCurrentVault: () => boolean;
@@ -60,17 +62,18 @@ const ThoughtsContext = createContext<ThoughtsContextValue | null>(null);
 
 export function ThoughtsProvider({ children }: { children: ReactNode }) {
   const { getMode, inspect } = useSafety();
+  const { memoryAllowed, getMemoryAllowed, clearProfile } = useOnboarding();
   const vault = useRef<ThoughtVault | null>(null);
   const inFlight = useRef(false);
   const [thoughts, setThoughts] = useState<Thought[]>([]);
   const [conversations, setConversations] = useState<ArchivedConversation[]>([]);
   const analysisThoughts = useMemo(
-    () => [...thoughts, ...conversationEvidence(conversations, "analysis")],
-    [thoughts, conversations],
+    () => (memoryAllowed ? [...thoughts, ...conversationEvidence(conversations, "analysis")] : []),
+    [thoughts, conversations, memoryAllowed],
   );
   const documentThoughts = useMemo(
-    () => [...thoughts, ...conversationEvidence(conversations, "document")],
-    [thoughts, conversations],
+    () => (memoryAllowed ? [...thoughts, ...conversationEvidence(conversations, "document")] : []),
+    [thoughts, conversations, memoryAllowed],
   );
   const [vaultId, setVaultId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -79,13 +82,14 @@ export function ThoughtsProvider({ children }: { children: ReactNode }) {
 
   const invalidate = useCallback(() => {
     vault.current = null;
+    clearProfile();
     setVaultId(null);
     setThoughts([]);
     setConversations([]);
     setError(
       "Il vault è cambiato o non è disponibile. Per la tua privacy è stato bloccato: riaprilo.",
     );
-  }, []);
+  }, [clearProfile]);
   const hasCurrentVault = useCallback(() => vault.current?.isCurrent() === true, []);
   const verifyVault = useCallback(() => {
     if (!vault.current) return false;
@@ -103,7 +107,11 @@ export function ThoughtsProvider({ children }: { children: ReactNode }) {
     }
     return snapshot;
   }, [verifyVault, invalidate]);
+  const getMemoryThoughts = useCallback(() => {
+    return getMemoryAllowed() ? getCurrentThoughts() : [];
+  }, [getCurrentThoughts, getMemoryAllowed]);
   const getDocumentThoughts = useCallback(() => {
+    if (!getMemoryAllowed()) return null;
     const current = getCurrentThoughts();
     if (!current || !vault.current) return null;
     const opened = vault.current;
@@ -113,7 +121,7 @@ export function ThoughtsProvider({ children }: { children: ReactNode }) {
       return null;
     }
     return [...current, ...conversationEvidence(archive, "document")];
-  }, [getCurrentThoughts, invalidate]);
+  }, [getCurrentThoughts, invalidate, getMemoryAllowed]);
   useEffect(() => {
     const recheck = () => {
       if (vault.current) verifyVault();
@@ -153,25 +161,29 @@ export function ThoughtsProvider({ children }: { children: ReactNode }) {
     (id: string, password: string, create: boolean) =>
       perform(async () => {
         if (vault.current) throw new Error("Blocca prima il vault attuale");
-        const opened = await openVault(window.localStorage, id, password, create);
+        const mayCreate = () => getMemoryAllowed() && getMode() === "normal";
+        if (create && !mayCreate()) throw new Error("Memoria non autorizzata");
+        const opened = await openVault(window.localStorage, id, password, create, mayCreate);
         const snapshot = opened.list();
         if (!opened.isCurrent()) throw new Error("Vault modificato");
+        clearProfile();
         vault.current = opened;
         setVaultId(opened.id);
         setThoughts(snapshot);
         setConversations(opened.listConversations());
       }),
-    [perform],
+    [perform, getMemoryAllowed, getMode, clearProfile],
   );
 
   const lock = useCallback(() => {
     if (inFlight.current) return;
     vault.current = null;
+    clearProfile();
     setVaultId(null);
     setThoughts([]);
     setConversations([]);
     setError(null);
-  }, []);
+  }, [clearProfile]);
 
   const change = useCallback(
     (transform: (current: Thought[]) => Thought[], mayCommit: () => boolean = () => true) =>
@@ -230,9 +242,9 @@ export function ThoughtsProvider({ children }: { children: ReactNode }) {
           const next = appendConversationTurn(previous ?? createConversation(id), turn);
           return [next, ...current.filter((c) => c.id !== id)];
         },
-        () => stillAllowed() && getMode() === "normal",
+        () => stillAllowed() && getMemoryAllowed() && getMode() === "normal",
       ),
-    [changeConversation, getMode],
+    [changeConversation, getMode, getMemoryAllowed],
   );
 
   const reviewConversation = useCallback(
@@ -257,15 +269,19 @@ export function ThoughtsProvider({ children }: { children: ReactNode }) {
                 : { ...item, reportAllowed: allowed },
           );
         },
-        () => !allowed || getMode() === "normal",
+        () => !allowed || (getMemoryAllowed() && getMode() === "normal"),
       ),
-    [changeConversation, getMode],
+    [changeConversation, getMode, getMemoryAllowed],
   );
 
   const addThought = useCallback(
     async (input: NewThoughtInput) => {
       if (isSafetyBlocked(inspect(input.text + "\n" + (input.dreamAssociation ?? "")))) {
         setError("Nuova memorizzazione sospesa. Le note esistenti non sono state modificate.");
+        return null;
+      }
+      if (!getMemoryAllowed()) {
+        setError("Memoria locale disattivata. Puoi utilizzare la chat senza memoria.");
         return null;
       }
       const thought = createThought(input);
@@ -275,11 +291,11 @@ export function ThoughtsProvider({ children }: { children: ReactNode }) {
       }
       const saved = await change(
         (current) => [thought, ...current],
-        () => getMode() === "normal",
+        () => getMemoryAllowed() && getMode() === "normal",
       );
       return saved ? thought : null;
     },
-    [change, inspect, getMode],
+    [change, inspect, getMode, getMemoryAllowed],
   );
 
   const destroyVault = useCallback(
@@ -294,6 +310,7 @@ export function ThoughtsProvider({ children }: { children: ReactNode }) {
           throw error;
         }
         vault.current = null;
+        clearProfile();
         setVaultId(null);
         setThoughts([]);
         setConversations([]);
@@ -301,7 +318,7 @@ export function ThoughtsProvider({ children }: { children: ReactNode }) {
           "Vault eliminato dalla memoria locale dell’app. I file già scaricati restano fuori da HuMind.",
         );
       }),
-    [perform, verifyVault, invalidate],
+    [perform, verifyVault, invalidate, clearProfile],
   );
 
   const removeLegacy = useCallback(
@@ -316,7 +333,7 @@ export function ThoughtsProvider({ children }: { children: ReactNode }) {
   const importLegacy = useCallback(
     (snapshot: LegacySnapshot, confirmation: string) =>
       perform(async () => {
-        if (getMode() !== "normal" || !verifyVault() || !vault.current)
+        if (!getMemoryAllowed() || getMode() !== "normal" || !verifyVault() || !vault.current)
           throw new Error("Migrazione non disponibile");
         const opened = vault.current;
         const result = await migrateLegacy(
@@ -324,7 +341,11 @@ export function ThoughtsProvider({ children }: { children: ReactNode }) {
           snapshot,
           opened,
           confirmation,
-          () => getMode() === "normal" && vault.current === opened && opened.isCurrent(),
+          () =>
+            getMemoryAllowed() &&
+            getMode() === "normal" &&
+            vault.current === opened &&
+            opened.isCurrent(),
         );
         if (vault.current !== opened || !opened.isCurrent()) {
           invalidate();
@@ -337,13 +358,17 @@ export function ThoughtsProvider({ children }: { children: ReactNode }) {
             : "Note copiate nel vault cifrato, ma rimozione del vecchio archivio non confermata. Controlla e riprova senza duplicare le note.",
         );
       }),
-    [perform, verifyVault, getMode, invalidate],
+    [perform, verifyVault, getMode, invalidate, getMemoryAllowed],
   );
 
   const updateConsent = useCallback(
     (id: string, allowed: boolean, purpose: "chat" | "analysis" | "report") => {
       const note = getCurrentThoughts()?.find((t) => t.id === id);
-      if (!note || !mayChangeSafetyConsent(note, allowed, getMode())) {
+      if (
+        !note ||
+        (allowed && !getMemoryAllowed()) ||
+        !mayChangeSafetyConsent(note, allowed, getMode())
+      ) {
         setError(
           "Autorizzazione non disponibile. La revoca e la cancellazione restano disponibili.",
         );
@@ -363,10 +388,10 @@ export function ThoughtsProvider({ children }: { children: ReactNode }) {
                 }
               : t,
           ),
-        () => !allowed || getMode() === "normal",
+        () => !allowed || (getMemoryAllowed() && getMode() === "normal"),
       );
     },
-    [change, getMode, getCurrentThoughts],
+    [change, getMode, getCurrentThoughts, getMemoryAllowed],
   );
 
   return (
@@ -395,6 +420,7 @@ export function ThoughtsProvider({ children }: { children: ReactNode }) {
           verifyVault() && !inFlight.current && matchesVaultSnapshot(vault.current, notes, archive),
         hasCurrentVault,
         getCurrentThoughts,
+        getMemoryThoughts,
         addThought,
         reviewThought: (id, allowed) => updateConsent(id, allowed, "chat"),
         reviewAnalysis: (id, allowed) => updateConsent(id, allowed, "analysis"),

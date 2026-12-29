@@ -1,3 +1,4 @@
+import { useOnboarding } from "@/domain/onboardingContext";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, Check, ChevronDown } from "lucide-react";
 import { useState } from "react";
@@ -39,10 +40,11 @@ const frameworks = [
 const modes = ["Ascolto", "Riflessione", "Esplorazione", "Autoanalisi", "Specchio"];
 
 function HomePage() {
-  const [showIntro, setShowIntro] = useState(true);
+  const [showIntro, setShowIntro] = useState(false);
   const [leavingIntro, setLeavingIntro] = useState(false);
   const { thoughts } = useThoughts();
-  const latestThought = thoughts[0];
+  const { memoryAllowed, profile } = useOnboarding();
+  const latestThought = memoryAllowed ? thoughts[0] : undefined;
   const today = new Intl.DateTimeFormat("it-IT", {
     weekday: "long",
     day: "numeric",
@@ -61,10 +63,22 @@ function HomePage() {
       <div className="home-place min-h-screen overflow-hidden pb-36 md:pb-24">
         <section className="mx-auto grid min-h-[88vh] max-w-[1120px] grid-cols-1 px-6 pb-16 pt-12 md:grid-cols-[minmax(0,1fr)_15rem] md:gap-16 md:px-14 md:pb-24 md:pt-20 lg:px-20">
           <div className="flex flex-col justify-center">
+            <button
+              type="button"
+              className="self-start mb-4 text-sm underline text-muted-foreground"
+              onClick={() => {
+                setLeavingIntro(false);
+                setShowIntro(true);
+              }}
+            >
+              Scopri HuMind
+            </button>
             <p className="home-reveal text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground capitalize">
               {today}
             </p>
-            <p className="home-reveal home-delay-1 mt-10 text-sm text-primary">Bentornata.</p>
+            <p className="home-reveal home-delay-1 mt-10 text-sm text-primary">
+              {profile.name ? `Ciao, ${profile.name}.` : "Benvenuto nel tuo spazio."}
+            </p>
             <h1 className="home-reveal home-delay-2 mt-5 max-w-[760px] font-display text-[clamp(3.4rem,7vw,7rem)] leading-[0.94] text-foreground">
               Qui non devi arrivare con le parole giuste.
             </h1>
@@ -99,28 +113,29 @@ function HomePage() {
         <section className="memory-field mx-auto max-w-[1120px] px-6 py-20 md:px-14 md:py-28 lg:px-20">
           <div className="grid gap-16 md:grid-cols-[minmax(0,1.35fr)_minmax(14rem,.65fr)] md:gap-24">
             <article>
-              <p className="editorial-kicker">Una domanda è rimasta aperta</p>
+              <p className="editorial-kicker">Una domanda per iniziare</p>
               <h2 className="mt-6 max-w-2xl font-display text-4xl leading-[1.06] text-foreground md:text-6xl">
                 Cosa ti restituisce energia quando il riposo non basta?
               </h2>
               <p className="mt-7 max-w-xl text-sm leading-7 text-muted-foreground">
-                È comparsa più di una volta, tra il desiderio di rallentare e la fatica di sentirti
-                davvero ferma.
+                Una proposta di riflessione generale, non ricavata dai tuoi dati.
               </p>
               <Link
                 to="/chat"
                 className="mt-8 inline-flex items-center gap-3 text-sm font-medium text-primary hover:opacity-70"
               >
-                Riprendila da qui <ArrowRight className="size-4" />
+                Esplorala in conversazione <ArrowRight className="size-4" />
               </Link>
             </article>
 
             <div className="space-y-16 md:pt-2">
               <article className="editorial-note">
-                <p className="editorial-kicker">L’ultimo ritorno</p>
+                <p className="editorial-kicker">Ultima nota conservata</p>
                 <p className="mt-4 font-display text-2xl leading-snug text-foreground/85">
                   {latestThought?.text ??
-                    "Hai lasciato spazio a una domanda senza cercare subito una risposta."}
+                    (memoryAllowed
+                      ? "Nessuna nota disponibile nel vault aperto."
+                      : "La memoria è disattivata.")}
                 </p>
                 <Link
                   to="/diario"
@@ -131,16 +146,16 @@ function HomePage() {
               </article>
 
               <article className="editorial-note">
-                <p className="editorial-kicker">Qualcosa torna</p>
+                <p className="editorial-kicker">Osserva i collegamenti</p>
                 <p className="mt-4 text-base leading-7 text-foreground/80">
-                  Il bisogno di proteggere il tuo tempo, prima che diventi soltanto tempo da
-                  recuperare.
+                  Con la memoria attiva e i tuoi consensi separati, Insight mostra ricorrenze
+                  osservabili nelle note.
                 </p>
                 <Link
                   to="/insight"
                   className="mt-5 inline-flex text-xs font-medium text-muted-foreground hover:text-primary"
                 >
-                  Guarda cosa sta prendendo forma
+                  Apri Insight
                 </Link>
               </article>
             </div>

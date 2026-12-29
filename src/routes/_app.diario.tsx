@@ -1,3 +1,4 @@
+import { useOnboarding } from "@/domain/onboardingContext";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { Calendar, Search, BookOpen } from "lucide-react";
@@ -23,6 +24,7 @@ function DiarioPage() {
     setReportExcluded,
     deleteThought,
   } = useThoughts();
+  const { memoryAllowed } = useOnboarding();
   const { mode: safetyMode } = useSafety();
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const filteredThoughts = thoughts.filter((thought) =>
@@ -125,7 +127,9 @@ function DiarioPage() {
                         <div className="mt-4 flex flex-wrap gap-3 text-sm">
                           <button
                             disabled={
-                              busy || !mayChangeSafetyConsent(it, !it.memoryAllowed, safetyMode)
+                              busy ||
+                              (!memoryAllowed && !it.memoryAllowed) ||
+                              !mayChangeSafetyConsent(it, !it.memoryAllowed, safetyMode)
                             }
                             className="underline disabled:opacity-60"
                             onClick={() => void reviewThought(it.id, !it.memoryAllowed)}
@@ -136,7 +140,9 @@ function DiarioPage() {
                           </button>
                           <button
                             disabled={
-                              busy || !mayChangeSafetyConsent(it, !it.analysisAllowed, safetyMode)
+                              busy ||
+                              (!memoryAllowed && !it.analysisAllowed) ||
+                              !mayChangeSafetyConsent(it, !it.analysisAllowed, safetyMode)
                             }
                             className="underline disabled:opacity-60"
                             onClick={() => void reviewAnalysis(it.id, !it.analysisAllowed)}
@@ -148,6 +154,7 @@ function DiarioPage() {
                           <button
                             disabled={
                               busy ||
+                              (!memoryAllowed && it.reportExcluded === true) ||
                               !mayChangeSafetyConsent(it, it.reportExcluded === true, safetyMode)
                             }
                             className="underline disabled:opacity-60"
