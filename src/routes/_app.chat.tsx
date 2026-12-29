@@ -1,5 +1,6 @@
 import { useOnboarding } from "@/domain/onboardingContext";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { promptFromHash } from "@/domain/reflectionPrompts";
+import { createFileRoute, Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Sparkles, Send, BookMarked } from "lucide-react";
@@ -110,7 +111,7 @@ const DEPTHS: Depth[] = [
 
 const AUTO_MODE = {
   id: DEFAULT_CONVERSATION_MODE,
-  label: "Automatica ⭐ (Consigliata)",
+  label: "Automatica",
   description: "Hu-Mind adatta profondità, ritmo e stile in base alla scrittura.",
 };
 
@@ -124,6 +125,8 @@ function formatThoughtRef(createdAt: string) {
 }
 
 function ChatPage() {
+  const openingPrompt = useRouterState({ select: (s) => promptFromHash(s.location.hash) });
+  const [promptVisible, setPromptVisible] = useState(true);
   const { addThought, getMemoryThoughts, hasCurrentVault, vaultId, busy, archiveTurn } =
     useThoughts();
   const { memoryAllowed, getMemoryAllowed } = useOnboarding();
@@ -197,6 +200,7 @@ function ChatPage() {
     archiveId.current = next === "retain" ? crypto.randomUUID() : "";
     privacyRef.current = next;
     setPrivacy(next);
+    setPromptVisible(false);
     setMessages([initialMessage(next)]);
     setInput("");
     setSavedIds([]);
@@ -544,7 +548,7 @@ function ChatPage() {
   return (
     <div className="flex flex-1 min-h-0 min-w-0 flex-col overflow-hidden">
       {/* Header */}
-      <div className="chat-header shrink-0 px-4 md:px-12 py-3 border-b border-border">
+      <div className="chat-header max-h-[34dvh] overflow-y-auto shrink-0 px-4 md:px-12 py-3 border-b border-border">
         <div className="max-w-3xl mx-auto space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -630,21 +634,14 @@ function ChatPage() {
             <>
               <button
                 type="button"
-                className="md:hidden text-sm min-h-11 underline"
+                className="text-sm min-h-11 underline"
                 aria-expanded={depthPanelOpen}
                 aria-controls="depth-controls"
                 onClick={() => setDepthPanelOpen((open) => !open)}
               >
                 {depthPanelOpen ? "Nascondi modalità" : "Scegli profondità"}
               </button>
-              <div
-                id="depth-controls"
-                className={
-                  depthPanelOpen
-                    ? "block max-h-[34dvh] overflow-y-auto md:max-h-none md:overflow-visible"
-                    : "hidden md:block"
-                }
-              >
+              <div id="depth-controls" className={depthPanelOpen ? "block" : "hidden"}>
                 <div className="flex items-center justify-between mb-2">
                   <div className="text-[11px] uppercase tracking-widest text-muted-foreground">
                     Profondità della conversazione
@@ -707,9 +704,8 @@ function ChatPage() {
             </>
           )}
 
-          <p className="hidden md:block text-xs text-muted-foreground">
-            Motore locale a regole e concetti. Collegamenti da verificare, non interpretazioni o
-            risposte generative.
+          <p className="text-xs text-muted-foreground">
+            Anteprima con risposte locali a regole, senza AI generativa.
           </p>
           {safetyMode === "support" && (
             <p role="status" className="text-sm">
@@ -781,7 +777,13 @@ function ChatPage() {
                       </div>
                     )}
                     <p className="text-[15px] md:text-base leading-relaxed text-foreground whitespace-pre-wrap break-words">
-                      {m.text}
+                      {m.id === "intro" &&
+                      openingPrompt &&
+                      promptVisible &&
+                      privacy === "session" &&
+                      !safetyHold
+                        ? openingPrompt
+                        : m.text}
                     </p>
                     {!safetyHold && m.frameworkId && (
                       <Link

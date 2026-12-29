@@ -2263,3 +2263,10 @@ test("2C.2 the report is a personal summary with no clinical screening or treatm
   assert.match(report.preview, /non raccomanda trattamenti/i);
   assert.deepEqual(report.noteIds, [a.id]);
 });
+
+test("2C.3 only catalogue prompts can appear in the opening chat", async () => {
+  const { prompts, promptFromHash } = await import("../src/domain/reflectionPrompts.ts");
+  prompts.forEach((prompt, i) => assert.equal(promptFromHash("spunto-" + i), prompt));
+  for (const hash of ["", "spunto-91", "spunto-0-extra", "nota privata"])
+    assert.equal(promptFromHash(hash), undefined);
+});
