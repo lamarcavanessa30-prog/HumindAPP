@@ -22,10 +22,9 @@ function InsightPage() {
   const approved = thoughts.filter((t) => t.analysisAllowed === true);
   const visible = themes.filter((t) => !hidden.includes(t.concept));
   return (
-    <div className="px-6 md:px-12 py-10 max-w-5xl mx-auto pb-32 space-y-8">
+    <div className="workspace-page space-y-8">
       <header>
-        <p className="text-[11px] uppercase tracking-widest text-muted-foreground">Insight</p>
-        <h1 className="font-display text-4xl md:text-5xl mt-2">I fili nel tempo</h1>
+        <h1 className="font-display text-4xl md:text-5xl">Insight e report</h1>
         <p className="mt-3 text-muted-foreground">
           Ricorrenze osservabili nei testi autorizzati, con le parole originali e le date. Non sono
           valutazioni psicologiche.
@@ -72,7 +71,7 @@ function InsightPage() {
             <p>
               {themes.length
                 ? "Hai nascosto tutte le proposte."
-                : "Non ci sono ancora ricorrenze sufficienti fra le testi autorizzati."}
+                : "Non ci sono ancora ricorrenze sufficienti tra i testi autorizzati."}
             </p>
             <Link to="/diario" className="mt-3 inline-block underline text-sm">
               Vai al Diario

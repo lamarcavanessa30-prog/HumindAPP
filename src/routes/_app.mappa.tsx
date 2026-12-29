@@ -20,7 +20,7 @@ function MapPage() {
   const filtered = themes.filter((t) => t.label.toLowerCase().includes(query.trim().toLowerCase()));
   const active = filtered.find((t) => t.concept === selected) ?? filtered[0];
   return (
-    <div className="px-6 md:px-12 py-10 max-w-5xl mx-auto pb-32 space-y-7">
+    <div className="workspace-page space-y-7">
       <header>
         <h1 className="font-display text-4xl md:text-5xl">Mappa delle connessioni</h1>
         <p className="text-muted-foreground mt-3">

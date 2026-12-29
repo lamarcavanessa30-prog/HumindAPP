@@ -544,17 +544,14 @@ function ChatPage() {
   return (
     <div className="flex flex-1 min-h-0 min-w-0 flex-col overflow-hidden">
       {/* Header */}
-      <div className="shrink-0 px-4 md:px-12 py-3 md:py-5 border-b border-border/60 glass">
-        <div className="max-w-3xl mx-auto space-y-2 md:space-y-4">
+      <div className="chat-header shrink-0 px-4 md:px-12 py-3 border-b border-border">
+        <div className="max-w-3xl mx-auto space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div className="text-[11px] uppercase tracking-widest text-muted-foreground">
-                Conversazione
-              </div>
-              <h1 className="font-display text-xl md:text-2xl mt-1">Conversazione riflessiva</h1>
+              <h1 className="font-display text-xl md:text-2xl">Conversazione riflessiva</h1>
             </div>
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <span className={`size-2 rounded-full ${depth.dot} animate-pulse-soft`} />
+              <span className={`size-2 rounded-full ${depth.dot}`} />
               <span>
                 {modeId === DEFAULT_CONVERSATION_MODE
                   ? `automatica · ${depth.label.toLowerCase()}`
@@ -571,7 +568,7 @@ function ChatPage() {
                 value={privacy}
                 disabled={busy || archiving || thinking || safetyHold}
                 onChange={(e) => switchPrivacy(e.target.value as ConversationPrivacy)}
-                className="max-w-full rounded-lg border bg-background p-2 text-sm"
+                className="max-w-full rounded-lg border bg-background min-h-11 px-2 text-sm"
               >
                 <option value="session">Chat di sessione</option>
                 <option value="retain" disabled={!vaultId || !memoryAllowed}>
@@ -582,7 +579,7 @@ function ChatPage() {
             </label>
             <button
               type="button"
-              className="underline"
+              className="min-h-11 px-2 underline underline-offset-4"
               disabled={busy || archiving || thinking}
               onClick={() => switchPrivacy("session", true)}
             >
@@ -633,7 +630,7 @@ function ChatPage() {
             <>
               <button
                 type="button"
-                className="md:hidden text-xs underline"
+                className="md:hidden text-sm min-h-11 underline"
                 aria-expanded={depthPanelOpen}
                 aria-controls="depth-controls"
                 onClick={() => setDepthPanelOpen((open) => !open)}
@@ -663,7 +660,7 @@ function ChatPage() {
                     aria-pressed={modeId === DEFAULT_CONVERSATION_MODE}
                     disabled={safetyHold}
                     className={[
-                      "inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-sm border transition disabled:opacity-50 disabled:cursor-not-allowed",
+                      "chat-depth-button inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm border transition disabled:opacity-50 disabled:cursor-not-allowed",
                       modeId === DEFAULT_CONVERSATION_MODE
                         ? "bg-secondary border-border ring-2 ring-primary/30"
                         : "border-border/60 text-muted-foreground hover:text-foreground hover:bg-muted/60",
@@ -688,7 +685,7 @@ function ChatPage() {
                         aria-pressed={active}
                         disabled={safetyHold}
                         className={[
-                          "inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-sm border transition disabled:opacity-50 disabled:cursor-not-allowed",
+                          "chat-depth-button inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm border transition disabled:opacity-50 disabled:cursor-not-allowed",
                           active
                             ? `bg-secondary border-border ring-2 ${d.ring}`
                             : "border-border/60 text-muted-foreground hover:text-foreground hover:bg-muted/60",
@@ -703,8 +700,7 @@ function ChatPage() {
                   })}
                 </div>
                 <p className="mt-2 text-xs text-muted-foreground italic">
-                  Hu-Mind osserva il modo in cui scrivi e adatta naturalmente profondità, ritmo e
-                  stile della conversazione. Puoi sempre scegliere manualmente una modalità.
+                  Il motore locale propone la profondità in base al testo. Puoi sempre cambiarla.
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">{depth.guide}</p>
               </div>
@@ -732,11 +728,14 @@ function ChatPage() {
         aria-live="polite"
         className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 md:px-12 py-4 md:py-10"
       >
-        <div className="max-w-3xl mx-auto space-y-5 md:space-y-8">
+        <div className="max-w-3xl mx-auto space-y-4 md:space-y-6">
           {messages.map((m) => {
             const msgDepth = m.level ? DEPTHS.find((d) => d.id === m.level) : null;
             return (
-              <div key={m.id} className={m.from === "me" ? "flex justify-end" : "flex gap-4"}>
+              <div
+                key={m.id}
+                className={m.from === "me" ? "flex justify-end" : "flex gap-2 md:gap-3"}
+              >
                 {m.from === "ai" && (
                   <div className="size-9 shrink-0 rounded-full bg-primary/10 grid place-items-center mt-1 relative">
                     <Sparkles className="size-4 text-primary" />
@@ -775,13 +774,13 @@ function ChatPage() {
                       )}
                   </div>
                 ) : (
-                  <div className="min-w-0 max-w-[85%] md:max-w-[78%]">
+                  <div className="chat-message min-w-0 max-w-[85%] md:max-w-[85%]">
                     {msgDepth && (
                       <div className="mb-1 text-[10px] uppercase tracking-widest text-muted-foreground">
                         {msgDepth.label}
                       </div>
                     )}
-                    <p className="font-display text-lg leading-relaxed text-foreground whitespace-pre-wrap break-words">
+                    <p className="text-[15px] md:text-base leading-relaxed text-foreground whitespace-pre-wrap break-words">
                       {m.text}
                     </p>
                     {!safetyHold && m.frameworkId && (
@@ -842,7 +841,7 @@ function ChatPage() {
 
       {/* Composer */}
       <div className="shrink-0 px-4 md:px-12 pb-3 md:pb-8 pt-2 md:pt-4">
-        <div className="max-w-3xl mx-auto glass rounded-2xl shadow-soft p-3 flex items-end gap-2">
+        <div className="max-w-3xl mx-auto chat-composer rounded-2xl shadow-soft p-3 flex items-end gap-2">
           <textarea
             ref={composerRef}
             aria-label="Scrivi un messaggio"
@@ -859,7 +858,7 @@ function ChatPage() {
             rows={1}
             placeholder={
               modeId === DEFAULT_CONVERSATION_MODE
-                ? "Scrivi liberamente: Hu-Mind adatta la conversazione…"
+                ? "Scrivi quello che vuoi condividere…"
                 : `Scrivi in modalità ${depth.label.toLowerCase()}…`
             }
             className="min-w-0 flex-1 resize-none bg-transparent rounded outline-none focus-visible:ring-2 focus-visible:ring-ring py-2.5 px-2 leading-relaxed max-h-40"
@@ -868,7 +867,7 @@ function ChatPage() {
             aria-label="Invia messaggio"
             onClick={() => void send()}
             disabled={!input.trim() || safetyMode === "checking" || archiving || thinking || busy}
-            className="size-10 shrink-0 disabled:opacity-50 grid place-items-center rounded-xl bg-primary text-primary-foreground hover:opacity-90 transition shadow-soft"
+            className="size-11 shrink-0 disabled:opacity-50 grid place-items-center rounded-xl bg-primary text-primary-foreground hover:opacity-90 transition shadow-soft"
           >
             <Send className="size-4" />
           </button>

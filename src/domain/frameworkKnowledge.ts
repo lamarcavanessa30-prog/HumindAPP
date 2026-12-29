@@ -28,7 +28,7 @@ export const FRAMEWORK_KNOWLEDGE: FrameworkKnowledge[] = [
       "Esperimenti comportamentali",
     ],
     usage:
-      "Hu-Mind può usare questa cornice come lente descrittiva per nominare pattern di pensiero ricorrenti emersi nei testi.",
+      "Impiego ipotizzato: usare questa cornice come lente descrittiva per nominare pattern di pensiero ricorrenti emersi nei testi.",
     limits:
       "Privilegia un livello cognitivo-comportamentale. Può risultare meno adatto quando emergono temi profondi di trauma, attaccamento o sofferenza relazionale prolungata.",
     sources: [
@@ -50,7 +50,7 @@ export const FRAMEWORK_KNOWLEDGE: FrameworkKnowledge[] = [
       "Efficacia interpersonale",
     ],
     usage:
-      "Hu-Mind richiama questa cornice quando il materiale parla di intensità emotiva, pause e scelte relazionali.",
+      "Impiego ipotizzato: richiamare questa cornice quando il materiale parla di intensità emotiva, pause e scelte relazionali.",
     limits:
       "Questa pagina è informativa: Hu-Mind non propone percorsi strutturati né sostituisce supporti professionali.",
     sources: [
@@ -73,7 +73,7 @@ export const FRAMEWORK_KNOWLEDGE: FrameworkKnowledge[] = [
       "Sé come contesto",
     ],
     usage:
-      "Hu-Mind utilizza ACT per leggere il rapporto tra valori dichiarati e scelte quotidiane, e per riconoscere strategie di evitamento esperienziale.",
+      "Impiego ipotizzato: richiamare ACT per leggere il rapporto tra valori dichiarati e scelte quotidiane, e per riconoscere strategie di evitamento esperienziale.",
     limits:
       "Lavora su processi e non su contenuti. Le osservazioni in chiave ACT richiedono materiale narrativo sufficiente sul piano dei valori e dell'azione.",
     sources: [
@@ -95,7 +95,7 @@ export const FRAMEWORK_KNOWLEDGE: FrameworkKnowledge[] = [
       "Disregolazione emotiva",
     ],
     usage:
-      "Hu-Mind utilizza questa cornice come lente educativa per descrivere pattern di avvio del compito, energia variabile e percezione del tempo.",
+      "Impiego ipotizzato: richiamare questa cornice come lente educativa per descrivere pattern di avvio del compito, energia variabile e percezione del tempo.",
     limits:
       "È una lente descrittiva, non una classificazione della persona. Le osservazioni restano materiale per riflettere.",
     sources: [
@@ -117,7 +117,7 @@ export const FRAMEWORK_KNOWLEDGE: FrameworkKnowledge[] = [
       "Teoria polivagale",
     ],
     usage:
-      "Hu-Mind utilizza la cornice trauma-informata per riconoscere segnali di iper- o ipo-attivazione e per modulare il tono delle proprie domande.",
+      "Impiego ipotizzato: richiamare la cornice trauma-informata per riconoscere segnali di iper- o ipo-attivazione e per modulare il tono delle proprie domande.",
     limits:
       "Le osservazioni vengono presentate come ipotesi narrative, mai come spiegazioni definitive dell'esperienza.",
     sources: [
@@ -138,7 +138,7 @@ export const FRAMEWORK_KNOWLEDGE: FrameworkKnowledge[] = [
       "Riparazione relazionale",
     ],
     usage:
-      "Hu-Mind utilizza concetti di attaccamento per osservare dinamiche di ricerca di prossimità, gestione della distanza e regolazione nelle relazioni significative.",
+      "Impiego ipotizzato: richiamare concetti di attaccamento per osservare dinamiche di ricerca di prossimità, gestione della distanza e regolazione nelle relazioni significative.",
     limits: "Gli stili sono tendenze descrittive, non categorie rigide né etichette personali.",
     sources: [
       "Bowlby, J. (1988). A Secure Base.",
@@ -158,7 +158,7 @@ export const FRAMEWORK_KNOWLEDGE: FrameworkKnowledge[] = [
       "Soppressione espressiva",
     ],
     usage:
-      "Hu-Mind osserva la varietà del lessico emotivo, la presenza di rivalutazioni e i momenti in cui sembra prevalere la soppressione.",
+      "Impiego ipotizzato: osservare la varietà del lessico emotivo, la presenza di rivalutazioni e i momenti in cui sembra prevalere la soppressione.",
     limits:
       "Le strategie non sono né buone né cattive in assoluto: il loro valore dipende dal contesto. Hu-Mind non valuta, descrive.",
     sources: [
@@ -179,7 +179,7 @@ export const FRAMEWORK_KNOWLEDGE: FrameworkKnowledge[] = [
       "Errore di predizione",
     ],
     usage:
-      "Hu-Mind utilizza concetti di neuroscienze cognitive come metafore esplicative dei propri ragionamenti, mai come letture cliniche del cervello dell'utente.",
+      "Impiego ipotizzato: richiamare concetti di neuroscienze cognitive come metafore esplicative dei propri ragionamenti, mai come letture cliniche del cervello dell'utente.",
     limits:
       "Le inferenze neuroscientifiche su singole persone sulla base di comportamento sono sempre indirette e approssimative.",
     sources: ["Damasio, A. (2010). Self Comes to Mind.", "LeDoux, J. (2002). Synaptic Self."],
@@ -196,7 +196,7 @@ export const FRAMEWORK_KNOWLEDGE: FrameworkKnowledge[] = [
       "Stabilità e cambiamento",
     ],
     usage:
-      "Hu-Mind richiama dimensioni di personalità per descrivere tendenze ricorrenti, evitando di ridurre la persona a un punteggio.",
+      "Impiego ipotizzato: richiamare dimensioni di personalità per descrivere tendenze ricorrenti, evitando di ridurre la persona a un punteggio.",
     limits:
       "I tratti descrivono tendenze medie, non determinano il comportamento. Hu-Mind non somministra test di personalità.",
     sources: [
@@ -217,7 +217,7 @@ export const FRAMEWORK_KNOWLEDGE: FrameworkKnowledge[] = [
       "Significato e scopo",
     ],
     usage:
-      "Hu-Mind utilizza la psicologia positiva per nominare le risorse osservate e bilanciare la lettura, evitando una narrazione centrata solo sulle difficoltà.",
+      "Impiego ipotizzato: richiamare la psicologia positiva per nominare le risorse osservate e bilanciare la lettura, evitando una narrazione centrata solo sulle difficoltà.",
     limits:
       "Il rischio è la 'positività tossica': Hu-Mind cerca di nominare le risorse senza minimizzare la sofferenza.",
     sources: [
@@ -238,7 +238,7 @@ export const FRAMEWORK_KNOWLEDGE: FrameworkKnowledge[] = [
       "Decentramento",
     ],
     usage:
-      "Hu-Mind si ispira a questa tradizione nelle Pause Guidate e nel proporre momenti di osservazione descrittiva, mai prescrittiva.",
+      "Impiego possibile: ispirarsi a questa tradizione nelle Pause Guidate e nel proporre momenti di osservazione descrittiva, mai prescrittiva.",
     limits:
       "Le pratiche non sono adatte in modo indifferenziato a tutte le situazioni. Hu-Mind le presenta solo come riferimenti descrittivi.",
     sources: [

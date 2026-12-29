@@ -2225,3 +2225,14 @@ test("2B knowledge: a mention elsewhere after a generic reflection request is no
   const r = await reflective("Vorrei una riflessione sul lavoro. Oggi ho letto CBT.");
   assert.equal(r.frameworkId, undefined);
 });
+
+test("2C.1 document copy uses singular and plural for selected sources", async () => {
+  const { buildPersonalDocument } = await import("../src/domain/personalDocuments.ts");
+  const a = reportFixture("Nota sintetica alfa.", "2026-12-01T10:00:00Z");
+  const b = reportFixture("Nota sintetica beta.", "2026-12-02T10:00:00Z");
+  const single = buildPersonalDocument(reportInput([a, b], [a.id]));
+  const multiple = buildPersonalDocument(reportInput([a, b], [a.id, b.id]));
+  assert.match(single.preview, /1 fonte ·/);
+  assert.match(multiple.preview, /2 fonti ·/);
+  assert.match(single.preview, /testi selezionati e autorizzati/);
+});

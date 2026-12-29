@@ -12,7 +12,7 @@ export const Route = createFileRoute("/_app/dream-lab")({
       { title: "Dream Lab — HuMind" },
       {
         name: "description",
-        content: "Una preview dell’esplorazione futura del materiale onirico in HuMind.",
+        content: "Racconti di sogno e associazioni personali, distinte dagli eventi da svegli.",
       },
       { property: "og:title", content: "Dream Lab — HuMind" },
       {
@@ -64,7 +64,7 @@ function DreamLabPage() {
     }
   };
   return (
-    <div className="dream-preview min-h-screen px-6 pb-28 pt-10 md:px-14 md:py-16 lg:px-20">
+    <div className="workspace-page">
       <div className="mx-auto max-w-[1040px]">
         <Link
           to="/"
@@ -73,16 +73,17 @@ function DreamLabPage() {
           <ArrowLeft className="size-4" /> Torna alla Home
         </Link>
 
-        <header className="mt-16 grid gap-12 md:grid-cols-[minmax(0,1fr)_15rem] md:items-end">
+        <header className="mt-6 grid gap-4 rounded-2xl border border-border bg-card p-6 md:p-8 md:grid-cols-[minmax(0,1fr)_15rem] md:items-end">
           <div>
-            <div className="flex items-center gap-3 text-xs uppercase tracking-[0.16em] text-primary">
-              <MoonStar className="size-4" /> Work in progress
+            <div className="flex items-center gap-3 text-sm text-primary">
+              <MoonStar className="size-4" /> Anteprima
             </div>
-            <h1 className="mt-7 max-w-3xl font-display text-[clamp(4rem,9vw,8rem)] leading-[0.88]">
+            <h1 className="mt-3 max-w-3xl font-display text-4xl md:text-5xl leading-tight">
               Dream Lab
             </h1>
-            <p className="mt-9 max-w-2xl font-display text-3xl leading-tight text-foreground/75 md:text-5xl">
-              Conserviamo anche ciò che la mente racconta mentre dormi.
+            <p className="mt-3 max-w-2xl text-base leading-relaxed text-muted-foreground">
+              Registra ciò che ricordi e distingui il racconto dalle tue associazioni. Decidi tu
+              cosa salvare.
             </p>
           </div>
           <p className="border-l border-border pl-6 text-sm leading-7 text-muted-foreground">
@@ -90,7 +91,7 @@ function DreamLabPage() {
           </p>
         </header>
 
-        <section className="mt-12 rounded-2xl bg-card border border-border p-6 space-y-4">
+        <section className="mt-6 rounded-2xl bg-card border border-border p-6 space-y-4">
           <h2 className="font-display text-3xl">Registra un sogno</h2>
           <p className="text-sm text-muted-foreground">
             Solo dati sintetici per questa anteprima. Le associazioni sono tue; nessuna
@@ -139,7 +140,7 @@ function DreamLabPage() {
             </p>
           )}
         </section>
-        <section className="mt-10 rounded-2xl bg-card border border-border p-6 space-y-4">
+        <section className="mt-6 rounded-2xl bg-card border border-border p-6 space-y-4">
           <h2 className="font-display text-3xl">Possibili collegamenti</h2>
           <p className="text-sm text-muted-foreground">
             Il confronto usa solo associazioni scritte da te e note con consenso per le analisi.
@@ -239,14 +240,14 @@ function DreamLabPage() {
             </>
           )}
         </section>
-        <div className="threshold-mark my-20" aria-hidden="true">
+        <div className="threshold-mark my-8" aria-hidden="true">
           <span />
         </div>
 
-        <section className="grid gap-14 md:grid-cols-[1fr_1.1fr]">
+        <section className="grid gap-6 md:grid-cols-[1fr_1.1fr]">
           <div>
             <p className="editorial-kicker">Il principio</p>
-            <h2 className="mt-5 font-display text-4xl leading-tight md:text-5xl">
+            <h2 className="mt-3 font-display text-3xl leading-tight">
               Esplorare senza decidere al posto tuo.
             </h2>
           </div>
@@ -265,18 +266,21 @@ function DreamLabPage() {
           </div>
         </section>
 
-        <section className="mt-28 grid gap-12 border-t border-border pt-14 md:grid-cols-[14rem_1fr]">
-          <p className="editorial-kicker">Possibili lenti</p>
+        <section className="mt-10 grid gap-4 border-t border-border pt-6">
+          <h2 className="section-title">Approcci in studio (non attivi)</h2>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {lenses.map((lens) => (
-              <div key={lens} className="py-4 font-display text-2xl text-foreground/80">
+              <div
+                key={lens}
+                className="rounded-lg border border-border bg-card px-4 py-3 text-sm text-muted-foreground"
+              >
                 {lens}
               </div>
             ))}
           </div>
         </section>
 
-        <section className="mt-24 bg-secondary/45 px-6 py-10 md:px-10">
+        <section className="mt-8 rounded-2xl bg-secondary/45 px-6 py-6 md:px-8">
           <p className="editorial-kicker">Confini chiari</p>
           <div className="mt-7 grid gap-5 md:grid-cols-2">
             {[

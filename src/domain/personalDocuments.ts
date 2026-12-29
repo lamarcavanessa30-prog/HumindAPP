@@ -130,7 +130,7 @@ export function buildPersonalDocument(input: DocumentInput): PersonalDocument | 
     title,
     `Periodo: ${input.start} — ${input.end} (UTC)`,
     `Preparato: ${input.now.toISOString()} · HuMind, generazione locale`,
-    "Riepilogo personale da testi selezionati e autorizzate dall’utente. Non è un referto clinico, una diagnosi o una valutazione del rischio. Non sostituisce un professionista.",
+    "Riepilogo personale da testi selezionati e autorizzati dall’utente. Non è un referto clinico, una diagnosi o una valutazione del rischio. Non sostituisce un professionista.",
     "",
   ];
   if (input.kind === "letter")
@@ -141,7 +141,7 @@ export function buildPersonalDocument(input: DocumentInput): PersonalDocument | 
     );
   lines.push(
     "Materiale selezionato",
-    `${notes.length} fonti · giorni distinti: ${days} · racconti di sogno: ${notes.filter((n) => n.source === "dream").length}. Le date sono quelle di registrazione, non necessariamente degli eventi descritti.`,
+    `${notes.length} ${notes.length === 1 ? "fonte" : "fonti"} · giorni distinti: ${days} · racconti di sogno: ${notes.filter((n) => n.source === "dream").length}. Le date sono quelle di registrazione, non necessariamente degli eventi descritti.`,
     "",
     "Parole ricorrenti nelle note da svegli",
   );
