@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Sparkles, Send, BookMarked } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { composeNarrativeReply, type NarrativeEvidence } from "@/domain/narrativeEngine";
+import type { NarrativeEvidence } from "@/domain/narrativeEngine";
+import { runReflectiveTurn } from "@/domain/reflectiveTurn";
 import { assessSafety, isSafetyBlocked, replyForSafety } from "@/domain/safetyGate";
 import { useSafety } from "@/domain/safetyContext";
 import {
@@ -20,10 +21,6 @@ import {
   saveConversationModePreference,
   type ConversationModePreference,
 } from "@/domain/conversationPreferences";
-import {
-  runConversationPipeline,
-  type ConversationPipelineMessage,
-} from "@/domain/conversationPipeline";
 import { mayArchiveConversation, type ConversationPrivacy } from "@/domain/conversationArchive";
 import { useThoughts } from "@/domain/ThoughtsProvider";
 
@@ -36,6 +33,7 @@ type Msg = {
   from: "me" | "ai";
   text: string;
   refs?: NarrativeEvidence[];
+  frameworkId?: string;
   level?: DepthId;
 };
 type DepthId = ConversationDepthId;
@@ -126,13 +124,19 @@ function formatThoughtRef(createdAt: string) {
 }
 
 function ChatPage() {
-  const { addThought, getMemoryThoughts, vaultId, busy, archiveTurn } = useThoughts();
+  const { addThought, getMemoryThoughts, hasCurrentVault, vaultId, busy, archiveTurn } =
+    useThoughts();
   const { memoryAllowed, getMemoryAllowed } = useOnboarding();
   const [privacy, setPrivacy] = useState<ConversationPrivacy>("session");
   const privacyRef = useRef<ConversationPrivacy>("session");
   const sessionScope = useRef(0);
   const archiveId = useRef("");
   const sending = useRef(false);
+  const pendingRequest = useRef<AbortController | null>(null);
+  const recallPaused = useRef(false);
+  const questionsPaused = useRef(false);
+  const [recallIsPaused, setRecallIsPaused] = useState(false);
+  const [thinking, setThinking] = useState(false);
   const [archiveError, setArchiveError] = useState("");
   const [archiving, setArchiving] = useState(false);
   const [savedIds, setSavedIds] = useState<string[]>([]);
@@ -154,7 +158,7 @@ function ChatPage() {
     {
       id: "intro",
       from: "ai",
-      text: "Questa è una conversazione di prova: il motore locale può riconoscere alcune dichiarazioni e cercare note autorizzate. Non usa ancora un modello AI. Nessun salvataggio automatico.",
+      text: "Questa è una conversazione di prova: il motore locale distingue alcuni intenti, riprende il contesto e propone collegamenti verificabili. Non usa ancora un modello AI. Nessun salvataggio automatico.",
       level: "ascolto",
     },
   ]);
@@ -168,7 +172,7 @@ function ChatPage() {
         ? "Chat segreta. Questo spazio non recupera ricordi e non conserva messaggi. Il supporto di sicurezza resta disponibile."
         : next === "retain"
           ? "Conversazione conservata nel vault: i nuovi scambi vengono archiviati, senza consenso automatico alle analisi. Motore locale di prova, senza recupero di note."
-          : "Questa è una conversazione di prova: il motore locale può riconoscere alcune dichiarazioni e cercare note autorizzate. Non usa ancora un modello AI. Nessun salvataggio automatico.",
+          : "Questa è una conversazione di prova: il motore locale distingue alcuni intenti, riprende il contesto e propone collegamenti verificabili. Non usa ancora un modello AI. Nessun salvataggio automatico.",
   });
   const switchPrivacy = (next: ConversationPrivacy, close = false) => {
     if (
@@ -187,6 +191,9 @@ function ChatPage() {
     )
       return;
     sessionScope.current++;
+    recallPaused.current = false;
+    questionsPaused.current = false;
+    setRecallIsPaused(false);
     archiveId.current = next === "retain" ? crypto.randomUUID() : "";
     privacyRef.current = next;
     setPrivacy(next);
@@ -205,14 +212,22 @@ function ChatPage() {
   useEffect(() => {
     const invalidateScope = () => {
       sessionScope.current++;
+      pendingRequest.current?.abort();
+      pendingRequest.current = null;
     };
     const closeOnLeave = () => {
       invalidateScope();
       archiveId.current = "";
+      recallPaused.current = false;
+      questionsPaused.current = false;
+      sending.current = false;
       const previous = privacyRef.current;
       privacyRef.current = "session";
       flushSync(() => {
         setPrivacy("session");
+        setRecallIsPaused(false);
+        setThinking(false);
+        setArchiving(false);
         setMessages([
           {
             id: "intro",
@@ -264,6 +279,7 @@ function ChatPage() {
     if (safetyMode === "checking") return;
     if (privacyRef.current === "secret" && safetyMode === "normal") return;
     if (safetyMode === "support") {
+      pendingRequest.current?.abort();
       setModeId("ascolto");
       setDepthId("ascolto");
       setPendingDepth(null);
@@ -289,7 +305,7 @@ function ChatPage() {
 
   const depth = DEPTHS.find((d) => d.id === depthId) ?? DEPTHS[1];
   const requestDepth = (next: Depth) => {
-    if (getMode() !== "normal" || privacyRef.current === "secret") return;
+    if (sending.current || getMode() !== "normal" || privacyRef.current === "secret") return;
     if (isAdvancedConversationDepth(next.id) && !acknowledgedAdvanced[next.id]) {
       openDepthDialog(next);
       return;
@@ -318,7 +334,13 @@ function ChatPage() {
   };
 
   const confirmAdvanced = () => {
-    if (!pendingDepth || getMode() !== "normal" || privacyRef.current === "secret") return;
+    if (
+      sending.current ||
+      !pendingDepth ||
+      getMode() !== "normal" ||
+      privacyRef.current === "secret"
+    )
+      return;
     setAcknowledgedAdvanced((a) => ({ ...a, [pendingDepth.id]: true }));
     setModeId(pendingDepth.id);
     applyDepth(pendingDepth);
@@ -327,7 +349,7 @@ function ChatPage() {
   };
 
   const activateAutomaticMode = () => {
-    if (getMode() !== "normal" || privacyRef.current === "secret") return;
+    if (sending.current || getMode() !== "normal" || privacyRef.current === "secret") return;
     dismissAdvanced();
     setDepthPanelOpen(false);
     setModeId(DEFAULT_CONVERSATION_MODE);
@@ -377,27 +399,19 @@ function ChatPage() {
       return;
     }
     // Retained replies deliberately do not copy private notes into the transcript.
-    const thoughts = privacyRef.current === "session" && vaultId ? getMemoryThoughts() : [];
-    if (!thoughts) return;
-    const recentConversation: ConversationPipelineMessage[] = messages.slice(-6).map((message) => ({
-      role: message.from === "me" ? "user" : "assistant",
-      text: message.text,
-    }));
-    const result = runConversationPipeline({
-      eventId: id,
-      currentUserMessage: text,
-      recentMessages: recentConversation,
-      conversationMode: modeId,
-      thoughts,
-      safetyMode: getMode(),
-    });
-    const recentUserTexts = [
-      ...messages
-        .filter((m) => m.from === "me")
-        .slice(-3)
-        .map((m) => m.text),
-      text,
-    ];
+    const scope = sessionScope.current;
+    const activePrivacy = privacyRef.current;
+    const memorySnapshot = getMemoryAllowed();
+    let snapshot: string | undefined;
+    const readThoughts = () => {
+      if (!vaultId || !memorySnapshot || activePrivacy !== "session" || recallPaused.current)
+        return [];
+      const notes = getMemoryThoughts();
+      if (notes) snapshot = JSON.stringify(notes);
+      return notes;
+    };
+    const allUserTexts = messages.filter((m) => m.from === "me").map((m) => m.text);
+    const recentUserTexts = [...allUserTexts.slice(-3), text];
     const adaptation =
       modeId === DEFAULT_CONVERSATION_MODE
         ? analyzeConversationDepth({
@@ -409,15 +423,80 @@ function ChatPage() {
           })
         : null;
     const nextDepth = adaptation?.nextDepth ?? depthId;
-    // The automatic mode can offer an advanced level; only the explicit dialog can grant it.
-    if (adaptation && advancedOffer?.id !== adaptation.consentRequiredDepth) {
+    const controller = new AbortController();
+    pendingRequest.current = controller;
+    const stillCurrent = () => {
+      if (
+        sessionScope.current !== scope ||
+        privacyRef.current !== activePrivacy ||
+        controller.signal.aborted ||
+        getMode() !== "normal" ||
+        getMemoryAllowed() !== memorySnapshot
+      )
+        return false;
+      if (vaultId && !hasCurrentVault()) return false;
+      return snapshot === undefined || JSON.stringify(getMemoryThoughts()) === snapshot;
+    };
+    sending.current = true;
+    setThinking(true);
+    let response: Awaited<ReturnType<typeof runReflectiveTurn>>;
+    try {
+      response = await runReflectiveTurn({
+        text,
+        recentUserMessages: allUserTexts,
+        depth: nextDepth,
+        privacy: activePrivacy,
+        memoryAllowed: memorySnapshot,
+        recallPaused: recallPaused.current,
+        questionsPaused: questionsPaused.current,
+        thoughts: [],
+        readThoughts,
+        scope: { signal: controller.signal, isCurrent: stillCurrent, getSafetyMode: getMode },
+      });
+    } catch {
+      response = { status: "cancelled", intent: "open", text: "", refs: [] };
+    } finally {
+      if (pendingRequest.current === controller) {
+        pendingRequest.current = null;
+        sending.current = false;
+        setThinking(false);
+      }
+    }
+    if (!stillCurrent() || response.status !== "ok") {
+      if (sessionScope.current === scope && getMode() === "normal") {
+        setMessages((m) => [
+          ...m,
+          {
+            id: crypto.randomUUID(),
+            from: "ai",
+            text: "Elaborazione interrotta. Nessuna risposta è stata applicata. Puoi provare di nuovo.",
+            level: "ascolto",
+          },
+        ]);
+        setInput((previous) => previous || text);
+      }
+      return;
+    }
+    if (response.questionPreference)
+      questionsPaused.current = response.questionPreference === "pause";
+    if (response.recallPreference) {
+      recallPaused.current = response.recallPreference === "pause";
+      setRecallIsPaused(recallPaused.current);
+    }
+    // Never suggest a deeper mode after the user imposes a boundary, makes a
+    // correction, or asks about diagnosis/dreams. The user retains control.
+    const suppressOffer = ["boundary", "correction", "diagnosis", "dream", "perspective"].includes(
+      response.intent,
+    );
+    if (suppressOffer || questionsPaused.current) dismissAdvanced();
+    else if (adaptation && advancedOffer?.id !== adaptation.consentRequiredDepth) {
       const offer = getNewAdvancedOffer(adaptation, offeredDepths.current);
       if (offer) offeredDepths.current.add(offer);
       setAdvancedOffer(DEPTHS.find((d) => d.id === offer) ?? null);
     }
-    setDepthId(nextDepth);
-    const reply = composeNarrativeReply(result.promptContext, result.extraction, nextDepth);
-    const current = DEPTHS.find((d) => d.id === nextDepth) ?? DEPTHS[0];
+    const reply = response.text;
+    const current = suppressOffer ? depthId : nextDepth;
+    setDepthId(current);
     setMessages((m) => [
       ...m,
       userMessage,
@@ -425,8 +504,9 @@ function ChatPage() {
         id: crypto.randomUUID(),
         from: "ai",
         text: reply,
-        level: current.id,
-        refs: nextDepth === "ascolto" ? [] : result.promptContext.memoryEvidence,
+        level: current,
+        refs: response.refs,
+        frameworkId: response.frameworkId,
       },
     ]);
     if (privacyRef.current === "retain") {
@@ -489,7 +569,7 @@ function ChatPage() {
               <select
                 aria-label="Privacy chat"
                 value={privacy}
-                disabled={busy || archiving || safetyHold}
+                disabled={busy || archiving || thinking || safetyHold}
                 onChange={(e) => switchPrivacy(e.target.value as ConversationPrivacy)}
                 className="max-w-full rounded-lg border bg-background p-2 text-sm"
               >
@@ -503,7 +583,7 @@ function ChatPage() {
             <button
               type="button"
               className="underline"
-              disabled={busy || archiving}
+              disabled={busy || archiving || thinking}
               onClick={() => switchPrivacy("session", true)}
             >
               {privacy === "secret" ? "Chiudi chat segreta" : "Nuova conversazione"}
@@ -530,6 +610,17 @@ function ChatPage() {
           {archiveError && (
             <p role="alert" className="text-xs text-destructive">
               {archiveError}
+            </p>
+          )}
+          {thinking && (
+            <p role="status" className="text-xs">
+              Elaborazione locale…
+            </p>
+          )}
+          {recallIsPaused && privacy === "session" && !safetyHold && (
+            <p role="status" className="text-xs">
+              Recupero note sospeso per questa conversazione. Puoi scrivere «Torna a usare i miei
+              ricordi» per riattivarlo, nel rispetto dei consensi.
             </p>
           )}
           {archiving && (
@@ -693,6 +784,15 @@ function ChatPage() {
                     <p className="font-display text-lg leading-relaxed text-foreground whitespace-pre-wrap break-words">
                       {m.text}
                     </p>
+                    {!safetyHold && m.frameworkId && (
+                      <Link
+                        to="/knowledge"
+                        hash={"framework-" + m.frameworkId}
+                        className="mt-2 inline-flex items-center gap-1 text-xs underline"
+                      >
+                        <BookMarked className="size-3" /> Riferimento informativo · Knowledge
+                      </Link>
+                    )}
                     {!safetyHold && !!m.refs?.length && (
                       <div className="mt-3 flex flex-wrap gap-2">
                         {m.refs?.map((r) => (
@@ -767,7 +867,7 @@ function ChatPage() {
           <button
             aria-label="Invia messaggio"
             onClick={() => void send()}
-            disabled={!input.trim() || safetyMode === "checking" || archiving || busy}
+            disabled={!input.trim() || safetyMode === "checking" || archiving || thinking || busy}
             className="size-10 shrink-0 disabled:opacity-50 grid place-items-center rounded-xl bg-primary text-primary-foreground hover:opacity-90 transition shadow-soft"
           >
             <Send className="size-4" />
@@ -780,7 +880,9 @@ function ChatPage() {
               ? "Nessuna memoria, analisi o esportazione della chat. Il supporto di sicurezza resta attivo."
               : privacy === "retain"
                 ? "Gli scambi vengono conservati solo in questa conversazione; la scelta non vale per altre sessioni."
-                : "Nessun salvataggio automatico. Per conservare una nota, apri il vault nel profilo e scegli Salva nel Diario."}
+                : memoryAllowed
+                  ? "Nessun salvataggio automatico. Per conservare una nota, apri il vault nel profilo e scegli Salva nel Diario."
+                  : "Memoria disattivata: nessun salvataggio o recupero dal vault."}
         </div>
       </div>
 
