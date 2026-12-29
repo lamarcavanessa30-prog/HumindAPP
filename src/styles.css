@@ -795,292 +795,6 @@ body {
   color: #52311d;
   border-top: 1px solid #eacbac;
 }
-.home-dashboard {
-  max-width: 1380px;
-  padding-top: clamp(1.3rem, 3.2vw, 2.6rem);
-}
-.home-greeting {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  margin-bottom: 1.4rem;
-}
-.trust-link {
-  background: #fffdf9;
-  font-weight: 550;
-  box-shadow: 0 2px 6px #14263505;
-}
-.horizon-hero {
-  isolation: isolate;
-  position: relative;
-  min-height: 352px;
-  overflow: hidden;
-  border-radius: 1.8rem;
-  background: #172a3a;
-  color: #fff8ef;
-  box-shadow: 0 22px 55px -32px #18293890;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-}
-.horizon-hero-image {
-  position: absolute;
-  inset: 0;
-  background: url("/visuals/humind-horizon.webp") 70% 54% / cover no-repeat;
-  z-index: -2;
-}
-.horizon-hero::before {
-  content: "";
-  z-index: -1;
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    90deg,
-    #142635 0%,
-    #142635fa 29%,
-    #142635ed 42%,
-    #14263580 60%,
-    #14263505 85%
-  );
-}
-.horizon-hero-content {
-  padding: clamp(1.9rem, 4vw, 3.7rem);
-  max-width: 700px;
-  width: 100%;
-  align-self: center;
-}
-.horizon-hero h1 {
-  font-family: var(--font-display);
-  color: #fff8ef;
-  font-weight: 400;
-  font-size: clamp(2.6rem, 4.3vw, 4.35rem);
-  line-height: 1.05;
-  letter-spacing: -0.048em;
-  text-wrap: balance;
-}
-.horizon-hero-content > p:not(.horizon-trust) {
-  max-width: 34ch;
-  color: #e5e6e2;
-  line-height: 1.65;
-  font-size: 1.03rem;
-  margin-top: 1.25rem;
-}
-.horizon-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.65rem;
-  margin-top: 1.55rem;
-}
-.horizon-primary,
-.horizon-secondary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.65rem;
-  min-height: 49px;
-  padding: 0.75rem 1rem;
-  border-radius: 0.75rem;
-  font-size: 0.875rem;
-  font-weight: 650;
-  transition:
-    background-color 0.18s,
-    transform 0.18s;
-}
-.horizon-primary {
-  background: #e8b58c;
-  color: #142635;
-  border: 1px solid #e8b58c;
-}
-.horizon-primary:hover {
-  background: #f4cba9;
-  transform: translateY(-1px);
-}
-.horizon-secondary {
-  border: 1px solid #fef5e66b;
-  color: #fff8ed;
-  background: #142635bf;
-}
-.horizon-secondary:hover {
-  background: #304758;
-}
-.horizon-hero :focus-visible {
-  outline-color: #f4cba9;
-}
-.horizon-trust {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-  flex-wrap: wrap;
-  margin-top: 1.15rem;
-  color: #e2e7e5;
-  font-size: 0.75rem;
-  line-height: 1.5;
-}
-.horizon-trust a {
-  color: #ffe0be;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.home-section {
-  margin-top: 1.85rem;
-}
-.home-section-heading {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
-  flex-wrap: wrap;
-}
-.home-dashboard .section-title {
-  font-size: 1.28rem;
-  font-weight: 680;
-  letter-spacing: -0.045em;
-}
-.home-section-link {
-  display: inline-flex;
-  gap: 0.35rem;
-  align-items: center;
-  min-height: 36px;
-  font-size: 0.82rem;
-  font-weight: 650;
-  color: #26465a;
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-.home-focus-grid {
-  display: grid;
-  grid-template-columns: 1.15fr 1fr 1fr;
-  gap: 1rem;
-}
-.home-feature {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  gap: 0.72rem;
-  border: 1px solid #d6d9d5;
-  border-radius: 1.2rem;
-  padding: 1.35rem;
-  box-shadow: var(--shadow-soft);
-}
-.prompt-feature {
-  background: #f3e4d7;
-  border-color: #e4cbb6;
-  color: #493327;
-}
-.diary-feature {
-  background: #fffdf9;
-  color: #203140;
-}
-.insight-feature {
-  background: #e1eaec;
-  border-color: #ccdadd;
-  color: #203d4e;
-}
-.home-feature-top {
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-  font-size: 0.8rem;
-  font-weight: 650;
-}
-.home-feature-icon {
-  display: grid;
-  place-items: center;
-  width: 2.6rem;
-  height: 2.6rem;
-  border-radius: 0.8rem;
-  background: #ffffff85;
-  color: inherit;
-  flex-shrink: 0;
-}
-.diary-feature .home-feature-icon {
-  background: #e9e9de;
-  color: #526357;
-}
-.home-feature h3 {
-  font-family: var(--font-display);
-  font-size: clamp(1.35rem, 2.15vw, 1.75rem);
-  line-height: 1.15;
-  letter-spacing: -0.032em;
-}
-.home-feature > p {
-  line-height: 1.58;
-  font-size: 0.86rem;
-  color: #465861;
-}
-.prompt-feature > p {
-  color: #684e3b;
-}
-.home-feature-action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.7rem;
-  min-height: 44px;
-  border-top: 1px solid #20314020;
-  padding-top: 0.5rem;
-  margin-top: auto;
-  font-size: 0.84rem;
-  font-weight: 650;
-}
-.home-feature-action:hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-.horizon-tile {
-  display: flex;
-  gap: 1rem;
-  align-items: center;
-  padding: 1.35rem;
-  min-height: 110px;
-  border-radius: 1.15rem;
-  border: 1px solid transparent;
-  transition:
-    box-shadow 0.18s,
-    transform 0.18s;
-}
-.horizon-tile:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-soft);
-}
-.dream-horizon {
-  background: linear-gradient(120deg, #25344d, #3e4a6b);
-  color: #fff7ec;
-}
-.pause-horizon {
-  background: #e8e3d6;
-  border-color: #d8d1c1;
-  color: #3b4b40;
-}
-.horizon-tile-icon {
-  flex-shrink: 0;
-  display: grid;
-  place-items: center;
-  width: 3.2rem;
-  height: 3.2rem;
-  border-radius: 1rem;
-  background: #ffffff20;
-}
-.pause-horizon .horizon-tile-icon {
-  background: #fffaf1b5;
-}
-.dream-horizon:focus-visible {
-  outline-color: #263d55;
-  outline-offset: 4px;
-}
-.home-footer {
-  display: flex;
-  gap: 0.7rem;
-  align-items: flex-start;
-  margin-top: 1.7rem;
-  border-top: 1px solid var(--border);
-  padding-top: 1.15rem;
-  font-size: 0.82rem;
-  line-height: 1.65;
-  color: var(--muted-foreground);
-}
 .mobile-bottom-nav {
   position: fixed;
   bottom: 0;
@@ -1399,19 +1113,403 @@ body {
   }
 }
 
-/* Keep all hero text on the dark portion of the photograph at medium desktop widths. */
-@media (min-width: 1101px) {
-  .horizon-hero-content {
-    width: min(64%, 700px);
+/* Filo */
+:root {
+  --background: #fbfaf6;
+  --foreground: #192f34;
+  --primary: #13484a;
+  --secondary: #e0eee9;
+  --muted-foreground: #526467;
+  --border: #dadfd9;
+}
+body {
+  background: var(--background);
+}
+.app-sidebar {
+  background: #f1f1ea;
+  border-color: #e4e6df;
+  color: #193e41;
+}
+.app-sidebar .wordmark,
+.app-mobile-header .wordmark,
+.onboarding-mobile-brand {
+  font-family: Georgia, serif;
+  font-weight: normal;
+  font-size: 1.75rem;
+  color: #153b3e;
+  letter-spacing: -0.06em;
+}
+.brand-dot,
+.filo em {
+  color: #bd4d2e;
+}
+.filo-mark {
+  display: flex;
+  width: 34px;
+  height: 34px;
+  position: relative;
+  align-items: center;
+  justify-content: center;
+  transform: rotate(-26deg);
+}
+.filo-mark:before,
+.filo-mark:after,
+.filo-mark i {
+  content: "";
+  position: absolute;
+  width: 18px;
+  height: 32px;
+  border: 2px solid #13484a;
+  border-radius: 50%;
+}
+.filo-mark:before {
+  transform: translateX(-6px);
+}
+.filo-mark:after {
+  transform: translateX(6px);
+  border-color: #bb522e;
+}
+.app-sidebar .app-nav-link,
+.app-sidebar .sidebar-privacy,
+.app-sidebar .sidebar-section-label {
+  color: #47595b;
+}
+.app-sidebar .app-nav-link:hover {
+  background: #e2e7df;
+  color: #103c3d;
+}
+.app-sidebar .app-nav-active,
+.app-sidebar .app-nav-active:hover {
+  background: #164549;
+  color: white;
+  box-shadow: none;
+  border-radius: 14px;
+}
+.app-sidebar .app-nav-active svg {
+  color: #f5d7ac;
+}
+.app-sidebar .sidebar-section-label,
+.rubrica {
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  font-size: 11px;
+  font-weight: 700;
+}
+.app-sidebar > div.border-t {
+  border-color: #d6dcd5;
+}
+.app-sidebar :focus-visible {
+  outline-color: #a84625;
+}
+.app-utility-bar {
+  background: transparent;
+  border: 0;
+  padding: 6px 1vw;
+}
+.filo {
+  max-width: 1260px;
+  padding: 12px clamp(22px, 4vw, 70px) 110px;
+  margin: auto;
+}
+.filo header,
+.filo-direct,
+.tavola-actions,
+.filo-row,
+.filo a,
+.filo button,
+.filo-direct span,
+.rubrica {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.filo header {
+  justify-content: space-between;
+  margin-bottom: 22px;
+  flex-wrap: wrap;
+}
+.filo header h1,
+.filo-grid h2 {
+  font:
+    normal 2.3rem/1.1 Georgia,
+    serif;
+  letter-spacing: -0.045em;
+  overflow-wrap: anywhere;
+}
+.filo header p,
+.filo-direct span,
+.filo-grid p {
+  color: #506165;
+  font-size: 14px;
+}
+.filo header p:first-letter {
+  text-transform: uppercase;
+}
+.tavola {
+  border-radius: 26px;
+  overflow: hidden;
+  background: #ffe4c7 url("/visuals/filo.webp") center / 100% 100% no-repeat;
+  min-height: clamp(355px, 30vw, 425px);
+  container-type: inline-size;
+}
+.tavola-copy {
+  padding: clamp(30px, 4cqw, 54px) 4.5% 10%;
+  width: 61%;
+  background: linear-gradient(90deg, #ffe6c9eb 0%, #ffe6c9d9 61%, transparent 100%);
+  mask-image: linear-gradient(black 80%, transparent);
+}
+.rubrica {
+  color: #853819;
+}
+.rubrica:before {
+  content: "";
+  height: 1px;
+  width: 28px;
+  background: currentColor;
+}
+.tavola h2 {
+  font:
+    normal clamp(40px, 5.6cqw, 66px)/1.04 Georgia,
+    serif;
+  letter-spacing: -0.052em;
+  max-width: 16ch;
+  margin: 18px 0 24px;
+  text-wrap: balance;
+  color: #142f34;
+}
+.tavola-actions {
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.tavola-actions a,
+.tavola-actions button {
+  min-height: 46px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0 18px;
+  border-radius: 30px;
+}
+.tavola-actions a {
+  background: #133e41;
+  color: white;
+}
+.tavola-actions button {
+  background: #fff8eebf;
+  color: #163637;
+}
+.tavola-actions button:hover,
+.tavola-actions a:hover {
+  background: #28585a;
+  color: white;
+}
+.filo-direct {
+  padding: 20px 4px;
+  flex-wrap: wrap;
+  font-size: 15px;
+  border-bottom: 1px solid var(--border);
+}
+.filo-direct a {
+  display: inline;
+  line-height: 1.6;
+}
+.filo-direct strong {
+  color: #15494b;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  margin-left: 4px;
+}
+.filo-direct span {
+  margin-left: auto;
+  font-size: 13px;
+  gap: 6px;
+}
+.filo-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6%;
+  margin-top: 30px;
+}
+.filo-grid h2 {
+  font-size: 30px;
+  margin-bottom: 18px;
+}
+.foglio {
+  background: repeating-linear-gradient(transparent 0px, transparent 30px, #93aaa52b 31px), #e8efea;
+  border-radius: 4px 20px 20px 4px;
+  border-left: 5px solid #598884;
+  padding: 24px 28px;
+  position: relative;
+}
+.foglio h3 {
+  font-size: 23px;
+  margin: 12px 0 6px;
+  letter-spacing: -0.02em;
+}
+.foglio p {
+  max-width: 43ch;
+  line-height: 1.65;
+}
+.foglio a {
+  margin-top: 16px;
+  min-height: 32px;
+  font-size: 14px;
+  font-weight: 650;
+  color: #11494a;
+}
+.filo-row {
+  border-top: 1px solid var(--border);
+  min-height: 76px;
+  padding: 12px 0;
+}
+.filo-row i {
+  width: 46px;
+  height: 46px;
+  background: #e6e3f0;
+  color: #50477b;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  flex: none;
+}
+.filo-row:nth-of-type(2) i {
+  background: #f6e4d7;
+  color: #9e4827;
+}
+.filo-row:last-child i {
+  background: #e2ece9;
+  color: #216462;
+}
+.filo-row > svg {
+  margin-left: auto;
+  flex: none;
+}
+.filo-row strong {
+  font-weight: 600;
+}
+.filo-row:hover strong,
+.foglio a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.onboarding-visual {
+  background:
+    linear-gradient(180deg, #ffe6c97a, transparent 50%, #142635ec 93%),
+    url("/visuals/filo.webp") 83% center/cover;
+}
+.onboarding-wordmark {
+  color: #14393d;
+  font:
+    normal 2rem Georgia,
+    serif;
+}
+.onboarding-wordmark span {
+  color: #ae4125;
+}
+.onboarding-visual-copy {
+  background: #142d34e6;
+  border-radius: 18px;
+  padding: 20px;
+}
+.focus-option:first-child:not(:has(input:checked)) {
+  background: #fffdf9;
+  border-color: var(--border);
+}
+@container (max-width:850px) {
+  .tavola-copy {
+    width: 68%;
+    padding-bottom: 80px;
   }
-  .horizon-hero::before {
-    background: linear-gradient(
-      90deg,
-      #142635 0%,
-      #142635fa 31%,
-      #142635f4 47%,
-      #142635a6 62%,
-      #14263505 87%
-    );
+  .tavola h2 {
+    font-size: 42px;
+  }
+  .tavola-actions {
+    gap: 7px;
+  }
+  .tavola-actions button,
+  .tavola-actions a {
+    font-size: 13px;
+    padding: 0 12px;
+  }
+}
+@container (max-width:670px) {
+  .tavola-copy {
+    width: 100%;
+    padding: 25px 21px 175px;
+    background: linear-gradient(#ffe5c7 0%, #ffe5c7 54%, transparent 73%);
+    mask-image: none;
+  }
+  .tavola h2 {
+    font-size: clamp(33px, 8cqw, 44px);
+    margin: 14px 0 16px;
+  }
+  .tavola-actions button {
+    background: #fff6e9;
+  }
+}
+@media (max-width: 1020px) {
+  .filo-grid {
+    grid-template-columns: 1fr;
+    gap: 26px;
+  }
+  .filo-direct span {
+    margin: 0;
+  }
+  .filo-direct > svg {
+    display: none;
+  }
+}
+@media (max-width: 970px) and (min-width: 768px), (max-width: 740px) {
+  .tavola {
+    background-size: auto 206px;
+    background-position: 92% bottom;
+  }
+  .filo {
+    padding: 14px 16px 110px;
+  }
+  .filo header {
+    margin-bottom: 16px;
+  }
+  .filo header h1 {
+    font-size: 30px;
+  }
+  .filo-grid {
+    margin-top: 22px;
+  }
+  .filo-direct {
+    gap: 6px;
+    padding: 14px 0;
+  }
+  .filo-grid h2 {
+    font-size: 26px;
+  }
+}
+@media (max-width: 767px) {
+  .onboarding-mobile-brand {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .onboarding-mobile-brand:after {
+    content: "";
+    width: 48%;
+    height: 68px;
+    border-radius: 35px;
+    background: url("/visuals/filo.webp") 94% center/cover;
+  }
+  .onboarding-mobile-brand .brand-dot {
+    margin-right: auto;
+  }
+  .app-utility-bar {
+    padding: 0;
+  }
+  .app-utility-bar .app-preview-status {
+    font-size: 11px;
+  }
+  .app-utility-bar > section {
+    padding-bottom: 2px;
+  }
+  .filo header p {
+    font-size: 13px;
   }
 }

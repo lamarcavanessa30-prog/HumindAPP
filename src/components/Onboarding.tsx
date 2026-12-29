@@ -43,7 +43,7 @@ export function OptionalProfileForm({ onDone }: { onDone?: () => void }) {
         }}
       >
         <label className="block text-sm">
-          Come vuoi essere chiamato?
+          Come vuoi che ti chiami?
           <input
             value={draft.name}
             onChange={(e) => update("name", e.target.value)}
@@ -67,7 +67,7 @@ export function OptionalProfileForm({ onDone }: { onDone?: () => void }) {
         </label>
         <fieldset className="space-y-3">
           <legend className="font-semibold text-sm">
-            {draft.therapy === "no"
+            {draft.therapy !== "yes"
               ? "Di cosa vuoi tenere traccia?"
               : "Di cosa vuoi tenere traccia tra una seduta e l’altra?"}
           </legend>
@@ -96,7 +96,7 @@ export function OptionalProfileForm({ onDone }: { onDone?: () => void }) {
         </fieldset>
         <div className="flex flex-wrap gap-3">
           <Button type="submit">
-            {onDone ? "Salva per questa sessione e continua" : "Salva per questa sessione"}
+            {onDone ? "Continua con queste risposte" : "Salva per questa sessione"}
           </Button>
           {onDone ? (
             <Button type="button" variant="outline" onClick={onDone}>
@@ -168,13 +168,13 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
                 }}
               >
                 <div>
-                  <h1 className="font-display text-3xl">Il tuo spazio, le tue scelte.</h1>
+                  <h1 className="font-display text-3xl">Prima di entrare</h1>
                   <p className="mt-2 text-sm text-muted-foreground">
                     Anteprima tecnica. Usa esclusivamente dati sintetici.
                   </p>
                 </div>
                 <section className="space-y-3 rounded-xl border p-4">
-                  <h2 className="font-medium">Prima di iniziare</h2>
+                  <h2 className="font-medium">Aiuto e sicurezza</h2>
                   <p className="text-sm">
                     HuMind è uno spazio di riflessione, non un terapeuta né un servizio di
                     emergenza. Non formula diagnosi, non sostituisce cure e non invia soccorsi.

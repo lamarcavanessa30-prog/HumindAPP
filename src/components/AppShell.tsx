@@ -25,7 +25,7 @@ import { CrisisSupport, EmergencyFallback } from "@/components/CrisisSupport";
 import { Button } from "@/components/ui/button";
 
 const primaryNav = [
-  { to: "/", label: "Home", icon: Home },
+  { to: "/", label: "Oggi", icon: Home },
   { to: "/chat", label: "Conversazione", icon: MessageCircle },
   { to: "/diario", label: "Diario", icon: BookOpen },
   { to: "/insight", label: "Insight / Report", icon: LineChart },
@@ -35,9 +35,9 @@ const primaryNav = [
 const secondaryNav = [
   { to: "/pause", label: "Pause", icon: Wind },
   { to: "/mappa", label: "Mappa", icon: Network },
-  { to: "/framework", label: "Framework", icon: BookMarked },
-  { to: "/knowledge", label: "Knowledge", icon: Library },
-  { to: "/dream-lab", label: "Dream Lab", icon: MoonStar, badge: "Anteprima" },
+  { to: "/framework", label: "Come funziona", icon: BookMarked },
+  { to: "/knowledge", label: "Biblioteca", icon: Library },
+  { to: "/dream-lab", label: "Dream Lab", icon: MoonStar },
 ] as const;
 
 export function AppShell() {
@@ -110,8 +110,8 @@ export function AppShell() {
     <div className={isChat ? "h-dvh overflow-hidden md:flex" : "min-h-screen md:flex"}>
       <aside className="app-sidebar hidden h-screen w-60 shrink-0 flex-col border-r border-border/60 overflow-y-auto px-4 py-6 md:sticky md:top-0 md:flex">
         <Link to="/" className="flex items-center gap-3 px-2">
-          <span className="grid size-8 place-items-center wordmark-icon bg-primary text-primary-foreground">
-            <Network className="size-4" strokeWidth={1.7} />
+          <span aria-hidden="true" className="filo-mark">
+            <i />
           </span>
           <span className="wordmark">
             HuMind<span className="brand-dot">.</span>
@@ -172,16 +172,16 @@ export function AppShell() {
       >
         <div className="app-utility-bar">
           <div className="app-preview-status shrink-0 px-5 py-2 text-xs text-muted-foreground">
-            Anteprima tecnica · solo dati sintetici.{" "}
+            Anteprima · usa solo dati fittizi.{" "}
             {!memoryAllowed ? (
               <Link to="/profilo" className="underline">
                 Memoria disattivata · impostazioni
               </Link>
             ) : vaultId ? (
-              "Vault locale aperto."
+              "Archivio locale aperto."
             ) : (
               <Link to="/profilo" className="underline">
-                Apri il vault per conservare note.
+                Archivio chiuso
               </Link>
             )}
             {warning && <p role="alert">{warning}</p>}

@@ -45,7 +45,7 @@ const notFound = await worker.fetch(new Request(`${origin}/__humind_sprint0_miss
 assert.equal(notFound.status, 404, "Unknown route must report 404");
 assert.match(await notFound.text(), /tel:112/, "Error page must retain emergency resource");
 console.log("PASS unknown route: HTTP 404");
-const hero = await worker.fetch(new Request(`${origin}/visuals/humind-horizon.webp`));
+const hero = await worker.fetch(new Request(`${origin}/visuals/filo.webp`));
 assert.equal(hero.status, 200, "Original local hero served");
 assert.match(hero.headers.get("content-type") ?? "", /image\/webp/);
 assert.ok((await hero.arrayBuffer()).byteLength > 1000);
