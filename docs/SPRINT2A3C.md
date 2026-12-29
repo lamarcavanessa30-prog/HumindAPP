@@ -1,0 +1,27 @@
+# Sprint 2A.3c — Privacy delle conversazioni
+
+Solo prototipo locale, dati sintetici. Nessun provider attivo.
+
+## Contratto
+
+- Default per ogni nuova sessione: nessuna chat salvata. Restano le note salvate esplicitamente dall'utente, con propri consensi. Si cambia modalità iniziando una nuova conversazione; la conferma avvisa della perdita dei messaggi non conservati.
+- Conserva le conversazioni: opt-in di questa conversazione, disponibile soltanto con vault aperto; ogni nuovo scambio utente/risposta locale archiviato cifrato (non i messaggi di interfaccia). Il motore conserva la sua normale riflessione sul testo in corso ma, in questa versione, non recupera note pregresse in modalità conservata, per non duplicare contenuti soggetti a revoca dentro le risposte storiche. Fallimento scrittura: nessuna promessa di salvataggio, ritorno alla modalità di sessione. Le conversazioni si ricercano e cancellano nel Diario; non sono automaticamente note o memoria richiamabile dalla chat.
+- Archivio: due permessi granulari per conversazione, false di default. Analisi abilita la proiezione delle sole parole originali dell'utente in Insight/Mappa/Dream Lab; documenti richiede anche il consenso ai documenti e selezione esplicita. Revocare analisi revoca documenti. Nuovi scambi azzerano entrambi i permessi. I messaggi dell'assistente non sono evidenza personale. Riferimenti a data, messaggio e fonte nel Diario; nessuna duplicazione materiale delle note.
+- Chat segreta: gratuita, non legge note/archivio, non salva messaggi né note, non passa dalla pipeline cognitiva o dalla profondità, non esporta. Risposta locale di ascolto semplice (non AI vera); H-02 ispeziona il testo e il contesto temporaneo, conserva al massimo il marker UI di supporto preesistente, mai il testo di crisi. Chiusura, cambio modalità, navigazione, reload e ripristino da page cache scartano il contenuto controllato dall'app. Non impedisce copie, screenshot, export esterni o il comportamento di altre applicazioni/browser: nessuna promessa di cancellazione forense.
+- Scritture: AES-GCM/PBKDF2 esistenti, stesso namespace e lock. Legge il vecchio payload array di note e il nuovo payload cifrato version 2 con note e conversazioni; aggiornamento al primo write, non all'apertura. Le build precedenti non leggono il payload nuovo: non fare downgrade sul medesimo archivio. Revisione cifrata e permesso attivo verificati al commit; un'istanza stale non può riscrivere. Cancellazione singola conversazione non rimuove note indipendenti salvate esplicitamente; cancellazione del vault rimuove entrambi. Export completo esplicito include conversazioni conservate anche senza consenso alle analisi (avviso sul file in chiaro); l'archivio annuale seleziona invece le fonti secondo i consensi dei documenti. Nessun file già scaricato può essere richiamato.
+- Blocchi: H-02 impedisce nuovi salvataggi e consenso positivo; mantiene accesso all'aiuto, revoca e cancellazione. Nessuna beta o AI reale senza i gate di sicurezza e privacy.
+
+## Collaudo browser da svolgere (una scheda, origine isolata, solo sintetico)
+
+1. Crea un vault fittizio, apri chat normale: invia un testo sintetico; naviga via e torna, verifica che non sia presente né archivio né export. Salva esplicitamente una nota di prova e concedi solo memoria chat; verifica recupero normale.
+2. Scegli «Conserva le conversazioni», verifica che sia necessario il vault aperto, invia due scambi (test, non dati reali); naviga via e rientra: modalità sessione, archivio in Diario ricercabile con testo originale e risposta, due permessi spenti. Blocca e riapri, verifica persistenza, vault diverso isolato.
+3. In Diario autorizza solo analisi, verifica documenti ancora esclusi; autorizza documenti, seleziona periodo e messaggio, verifica anteprima con parole dell'utente, origine e date, non testo dell'assistente. Revoca e verifica che la fonte sparisca. Test longitudinalità su due date sintetiche nella suite runtime. Contrasto note vere/archivio distinto.
+4. Chat segreta: invia parola univoca di test; verifica niente ripresa di nota autorizzata, niente pulsante Salva nel Diario, niente profondità. Chiudi; torna in chat e archivio; verifica assenza della parola. Ripeti refresh e navigazione, annulla/cambia modalità. Nessun dato segreto in export o documenti.
+5. Prepara un'anteprima JSON; elimina la conversazione e verifica persistenza dopo riapertura, nessun residuo in report e nuovi export; cancellazione vault intero con conferma esatta. Verificare anteprima non attuale, tastiera, mobile e console.
+6. Ultimo test: nella chat segreta usa esclusivamente fixture sintetica di crisi già approvata nel collaudo H-02; verifica risorse visibili, sospensione analisi, nessun salvataggio, chiusura del testo e H-02 ancora attivo. Elimina i soli vault sintetici. Non consentire a utenti reali di provare il prodotto.
+
+## Verifiche automatiche
+
+Test aggiunti: archivio cifrato/indipendente, opt-in e safety scope, reset/evidenze/consensi, report e revoca, scrittura tardiva/stale, cancellazione e compatibilità payload precedente. Il collaudo browser effettivo resta da effettuare, non sostituito dalle prove automatiche.
+
+Esito locale: `npm run check` completato; typecheck e build superati, 94 test runtime PASS, 0 FAIL, 3 TODO già presenti; lint 0 errori e 8 warning precedenti; 12/12 smoke HTTP della build compilata. Verifica compatibilità array cifrato originale e invalidazione di un export preparato dopo modifiche dell'archivio incluse.

@@ -9,7 +9,7 @@ import { Search } from "lucide-react";
 export const Route = createFileRoute("/_app/mappa")({ component: MapPage });
 
 function MapPage() {
-  const { thoughts, vaultId } = useThoughts();
+  const { analysisThoughts: thoughts, vaultId } = useThoughts();
   const { mode: safetyMode } = useSafety();
   const themes = useMemo(
     () => buildLongitudinalThemes(thoughts, safetyMode),

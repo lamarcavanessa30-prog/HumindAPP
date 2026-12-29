@@ -2,9 +2,13 @@
 
 Decisioni definitive, nell'ordine indicato. Questo documento governa le priorità e sostituisce le precedenti proposte di sequenza in caso di conflitto. Riutilizzare il codice e gli asset esistenti; MIOS fuori perimetro. Solo dati sintetici durante lo sviluppo e il collaudo; nessuna attivazione AI, beta, deploy, pagamento o spesa implicita.
 
+## Vincolo economico e sequenza aggiornati — decisione Vanessa 28/12/2026
+
+Zero spese e nessun incarico esterno adesso. Sviluppare e rifinire il prototipo con dati sintetici, quindi verificare l'interesse commerciale mediante dimostrazioni senza raccolta di testi personali. La revisione professionale approfondita a pagamento è rinviata a quando il prodotto avrà dimostrato interesse reale e Vanessa potrà autorizzare il costo. Resta distinto il gate di sicurezza: prima dell'attivazione di AI con dati reali o beta con utenti reali occorre revisione qualificata minima di H-02 (anche collaborazione gratuita se disponibile), oltre alle verifiche tecniche e privacy. Se non è disponibile, il prodotto resta una demo/prototipo sintetico. Nessun impegno finanziario, provider o deploy implicito. È possibile preparare e collaudare codice con adapter simulato senza una revisione a pagamento.
+
 ## 1. Sprint 2A.2 — Safety & Crisis: collaudo tecnico R2 superato, revisione qualificata da completare
 
-Chiudere H-02 solo dopo fix, regressioni automatizzate, verifica effettiva nella build esatta in browser, e revisione qualificata minima del protocollo di supporto prima di esporre utenti reali o collegare un provider. La CI da sola non è chiusura del gate. Le criticità dell'audit tecnico indipendente 23/12 (QA-01 riconoscimento, QA-02 revoche tra istanze, QA-03 invalidazione di risultati tardivi, QA-04 stato di sicurezza fail-closed) rientrano in questo gate; l'adapter reale non è attivo. Nessuna beta, nessuno Sprint 2B prima della chiusura. Nessuna promessa di triage, terapia o diagnosi; revisione clinica approfondita e potenziamento successivo nel punto 3.
+Chiudere H-02 solo dopo fix, regressioni automatizzate, verifica effettiva nella build esatta in browser, e revisione qualificata minima del protocollo di supporto prima di esporre utenti reali o collegare un provider. La CI da sola non è chiusura del gate. Le criticità dell'audit tecnico indipendente 23/12 (QA-01 riconoscimento, QA-02 revoche tra istanze, QA-03 invalidazione di risultati tardivi, QA-04 stato di sicurezza fail-closed) rientrano in questo gate; l'adapter reale non è attivo. Nessuna beta e nessuna attivazione di AI reale prima della chiusura; lo sviluppo e la verifica sintetica del prototipo non richiedono un incarico a pagamento. Nessuna promessa di triage, terapia o diagnosi; revisione clinica approfondita e potenziamento successivo nel punto 3.
 
 ## 2. Sprint 2A.3 — pacchetto funzionale pre-beta (ordine a → d)
 
@@ -26,6 +30,8 @@ Implementazione, suite automatica (88 test superati, 0 falliti, 3 TODO precedent
 
 ### c. Tre modalità di conversazione scelte dall'utente
 
+Implementazione locale pronta in branch; collaudo browser da effettuare. Vedi [SPRINT2A3C.md](SPRINT2A3C.md).
+
 1. Default invariato: chat di sessione, NON salvata automaticamente; solo nota con scelta esplicita diventa memoria.
 2. “Conserva le conversazioni”: opt-in spento di default, conversazioni nel vault cifrato, ritrovabili e cancellabili. Uso in analisi/report solo con consenso distinto; conservare non equivale ad analizzare.
 3. “Chat segreta”: gratuita per tutti; niente salvataggio, recupero dalla memoria, analisi o report; cancellazione del contenuto alla chiusura. Gate crisi attivo nella sessione e risorse di aiuto disponibili, nessuna memorizzazione del testo. Copy conciso: “HuMind non conserva questa chat; non può impedire screenshot, copie o export esterni.” Non promettere segretezza al di fuori di ciò che l'app controlla.
@@ -40,11 +46,11 @@ Implementazione, suite automatica (88 test superati, 0 falliti, 3 TODO precedent
 
 ## Dopo il pacchetto, prima della beta — Sprint 2B
 
-Solo dopo 2A.2 chiuso e 2A.3 a–d, Sprint 2B: accesso/account reale e AI reale con autorizzazione esplicita separata, isolamento e sicurezza server-side, invalidazione/revoca/cancellazione effettiva anche di richieste e dati del provider nei limiti contrattuali verificati. Non implementare adesso. Verifiche privacy, sicurezza e safety indipendenti prima di dati reali.
+Dopo 2A.3 a–d, preparazione sintetica di Sprint 2B (adapter simulato, senza collegare servizi né spendere); solo dopo 2A.2 chiuso e con autorizzazione esplicita separata, accesso/account reale e AI reale, isolamento e sicurezza server-side, invalidazione/revoca/cancellazione effettiva anche di richieste e dati del provider nei limiti contrattuali verificati. Non implementare adesso. Verifiche privacy, sicurezza e safety indipendenti prima di dati reali.
 
 ## Sprint 2C — UX/UI, fiducia e qualità commerciale (obbligatorio prima della beta privata)
 
-Decisione Vanessa 28/12/2026: il prodotto deve essere maturo anche nella forma, facilmente utilizzabile, credibile e desiderabile. Sostituisce il precedente carattere rinviabile dello Sprint 2C. Dopo i gate funzionali 2A.2, 2A.3 a–d e 2B; prima di reclutare/abilitare i 20–30 beta tester. Nessuna riscrittura dell'app, nessun modulo nuovo, nessuna integrazione pagamenti anticipata.
+Decisione Vanessa 28/12/2026: il prodotto deve essere maturo anche nella forma, facilmente utilizzabile, credibile e desiderabile. Sostituisce il precedente carattere rinviabile dello Sprint 2C. Dopo il pacchetto funzionale del prototipo; il gate qualificato H-02 resta necessario prima di abilitare i 20–30 beta tester. Nessuna riscrittura dell'app, nessun modulo nuovo, nessuna integrazione pagamenti anticipata.
 
 - Astra: direzione creativa e product design, audit dei flussi, linguaggio, identità visiva, sistema di design, prototipi e revisione. Lovable: implementazione controllata sulle funzioni e sul repository esistenti, solo dopo verifica della possibilità di operare senza duplicazione/distruzione di codice; lavorare su branch e revisionare le diff. Non trasmettere note/chat o altri dati personali; solo fixture sintetiche. Nessun consumo di crediti o servizio a pagamento non autorizzato.
 - Direzione proposta: premium sobrio, caldo e autorevole, non mistico e non ospedaliero. Tipografia leggibile, gerarchia e contrasto, palette calma, iconografia riconoscibile, stati coerenti, animazioni non indispensabili e riducibili. Dream Lab e profondità spirituale/filosofica come scelte, senza dominare l'identità generale.

@@ -34,7 +34,13 @@ function monthPeriod(month: string): DocumentPeriod {
 }
 
 export function PersonalDocuments() {
-  const { thoughts, busy, vaultId, getCurrentThoughts, hasCurrentVault } = useThoughts();
+  const {
+    documentThoughts: thoughts,
+    busy,
+    vaultId,
+    getDocumentThoughts: getCurrentThoughts,
+    hasCurrentVault,
+  } = useThoughts();
   const { mode, getMode } = useSafety();
   const thisMonth = new Date().toISOString().slice(0, 7);
   const [kind, setKind] = useState<DocumentKind>("report");
@@ -124,7 +130,7 @@ export function PersonalDocuments() {
       <header className="space-y-2">
         <h2 className="font-display text-3xl">I tuoi documenti</h2>
         <p className="text-sm text-muted-foreground">
-          Preparati nel browser dalle note che scegli. Nessun invio automatico: decidi tu cosa
+          Preparati nel browser dai testi che scegli. Nessun invio automatico: decidi tu cosa
           condividere.
         </p>
       </header>
@@ -218,11 +224,12 @@ export function PersonalDocuments() {
         </p>
       )}
       <fieldset disabled={busy} className="min-w-0 space-y-3">
-        <legend className="font-medium">Scegli le note da includere</legend>
+        <legend className="font-medium">Scegli i testi da includere</legend>
         <p className="text-sm text-muted-foreground">
-          Nessuna nota è selezionata automaticamente. Le esclusioni impostate nel Diario si
+          Nessun testo è selezionato automaticamente. Le esclusioni impostate nel Diario si
           applicano a tutti e tre i documenti.{" "}
-          {kind !== "year" && "Report e lettera richiedono anche l’autorizzazione alle analisi."}{" "}
+          {kind !== "year" &&
+            "Report e lettera richiedono anche l’autorizzazione alle analisi. Per le conversazioni conservate serve inoltre il consenso ai documenti."}{" "}
           <Link to="/diario" className="underline">
             Gestisci nel Diario
           </Link>
@@ -271,8 +278,8 @@ export function PersonalDocuments() {
                     />
                     <span className="min-w-0">
                       <span className="block text-xs text-muted-foreground">
-                        Nota {index + 1} · {note.createdAt.slice(0, 10)} ·{" "}
-                        {documentSourceLabel(note.source)}
+                        Fonte {index + 1} · {note.createdAt.slice(0, 10)} ·{" "}
+                        {documentSourceLabel(note.source, note.tags)}
                       </span>
                       <span className="block whitespace-pre-wrap break-words text-sm">
                         {note.text}
@@ -285,7 +292,7 @@ export function PersonalDocuments() {
                     </span>
                   </label>
                   <Link to="/diario" hash={"note-" + note.id} className="ml-7 text-xs underline">
-                    Nota originale
+                    Testo originale
                   </Link>
                 </div>
               ))}
@@ -305,7 +312,7 @@ export function PersonalDocuments() {
         <section className="rounded-xl border p-4 space-y-3" aria-label="Anteprima del documento">
           <h3 className="font-display text-xl">{current.document.title}</h3>
           <p role="status" className="text-sm">
-            Documento pronto: {current.document.noteIds.length} note selezionate.
+            Documento pronto: {current.document.noteIds.length} fonti selezionate.
           </p>
           <pre
             className="max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-muted p-3 text-sm font-sans"

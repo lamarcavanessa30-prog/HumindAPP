@@ -4,17 +4,37 @@ import {
   useContext,
   useEffect,
   useRef,
+  useMemo,
   useState,
   type ReactNode,
 } from "react";
 import { createThought, isValidThought, type NewThoughtInput, type Thought } from "./thoughts";
-import { openVault, type ThoughtVault } from "./thoughtVault";
+import {
+  appendConversationTurn,
+  conversationEvidence,
+  createConversation,
+  mayUseConversation,
+  type ArchivedConversation,
+  type ArchivedTurn,
+} from "./conversationArchive";
+import { matchesVaultSnapshot, openVault, type ThoughtVault } from "./thoughtVault";
 import { deleteLegacy, migrateLegacy, type LegacySnapshot } from "./legacyArchive";
 import { useSafety } from "./safetyContext";
 import { isSafetyBlocked, mayChangeSafetyConsent } from "./safetyGate";
 
 type ThoughtsContextValue = {
   thoughts: Thought[];
+  conversations: ArchivedConversation[];
+  analysisThoughts: Thought[];
+  documentThoughts: Thought[];
+  getDocumentThoughts: () => Thought[] | null;
+  archiveTurn: (id: string, turn: ArchivedTurn, stillAllowed: () => boolean) => Promise<boolean>;
+  reviewConversation: (
+    id: string,
+    purpose: "analysis" | "report",
+    allowed: boolean,
+  ) => Promise<boolean>;
+  deleteConversation: (id: string) => Promise<boolean>;
   vaultId: string | null;
   busy: boolean;
   error: string | null;
@@ -24,6 +44,7 @@ type ThoughtsContextValue = {
   /** Fresh snapshot for any new cognitive or export action. Null if locked/invalidated. */
   getCurrentThoughts: () => Thought[] | null;
   verifyVault: () => boolean;
+  verifyExportSnapshot: (notes: Thought[], archive: ArchivedConversation[]) => boolean;
   hasCurrentVault: () => boolean;
   addThought: (input: NewThoughtInput) => Promise<Thought | null>;
   reviewThought: (id: string, allowed: boolean) => Promise<boolean>;
@@ -42,6 +63,15 @@ export function ThoughtsProvider({ children }: { children: ReactNode }) {
   const vault = useRef<ThoughtVault | null>(null);
   const inFlight = useRef(false);
   const [thoughts, setThoughts] = useState<Thought[]>([]);
+  const [conversations, setConversations] = useState<ArchivedConversation[]>([]);
+  const analysisThoughts = useMemo(
+    () => [...thoughts, ...conversationEvidence(conversations, "analysis")],
+    [thoughts, conversations],
+  );
+  const documentThoughts = useMemo(
+    () => [...thoughts, ...conversationEvidence(conversations, "document")],
+    [thoughts, conversations],
+  );
   const [vaultId, setVaultId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -51,6 +81,7 @@ export function ThoughtsProvider({ children }: { children: ReactNode }) {
     vault.current = null;
     setVaultId(null);
     setThoughts([]);
+    setConversations([]);
     setError(
       "Il vault è cambiato o non è disponibile. Per la tua privacy è stato bloccato: riaprilo.",
     );
@@ -72,6 +103,17 @@ export function ThoughtsProvider({ children }: { children: ReactNode }) {
     }
     return snapshot;
   }, [verifyVault, invalidate]);
+  const getDocumentThoughts = useCallback(() => {
+    const current = getCurrentThoughts();
+    if (!current || !vault.current) return null;
+    const opened = vault.current;
+    const archive = opened.listConversations();
+    if (!opened.isCurrent()) {
+      invalidate();
+      return null;
+    }
+    return [...current, ...conversationEvidence(archive, "document")];
+  }, [getCurrentThoughts, invalidate]);
   useEffect(() => {
     const recheck = () => {
       if (vault.current) verifyVault();
@@ -117,6 +159,7 @@ export function ThoughtsProvider({ children }: { children: ReactNode }) {
         vault.current = opened;
         setVaultId(opened.id);
         setThoughts(snapshot);
+        setConversations(opened.listConversations());
       }),
     [perform],
   );
@@ -126,17 +169,20 @@ export function ThoughtsProvider({ children }: { children: ReactNode }) {
     vault.current = null;
     setVaultId(null);
     setThoughts([]);
+    setConversations([]);
     setError(null);
   }, []);
 
   const change = useCallback(
-    (transform: (current: Thought[]) => Thought[]) =>
+    (transform: (current: Thought[]) => Thought[], mayCommit: () => boolean = () => true) =>
       perform(async () => {
         const current = getCurrentThoughts();
         if (!current || !vault.current) throw new Error("Vault bloccato");
         const opened = vault.current;
         try {
-          await opened.save(transform(current));
+          await opened.save(transform(current), {
+            mayCommit: () => vault.current === opened && mayCommit(),
+          });
         } catch (error) {
           if (!opened.isCurrent()) invalidate();
           throw error;
@@ -151,6 +197,71 @@ export function ThoughtsProvider({ children }: { children: ReactNode }) {
     [perform, getCurrentThoughts, invalidate],
   );
 
+  const changeConversation = useCallback(
+    (
+      transform: (current: ArchivedConversation[]) => ArchivedConversation[],
+      mayCommit: () => boolean = () => true,
+    ) =>
+      perform(async () => {
+        if (!verifyVault() || !vault.current || !mayCommit())
+          throw new Error("Vault o consenso non disponibili");
+        const opened = vault.current;
+        try {
+          await opened.saveConversations(transform(opened.listConversations()), {
+            mayCommit: () => vault.current === opened && mayCommit(),
+          });
+        } catch (error) {
+          if (!opened.isCurrent()) invalidate();
+          throw error;
+        }
+        if (vault.current !== opened || !opened.isCurrent()) {
+          invalidate();
+          throw new Error("Vault modificato");
+        }
+        setConversations(opened.listConversations());
+      }),
+    [perform, verifyVault, invalidate],
+  );
+  const archiveTurn = useCallback(
+    (id: string, turn: ArchivedTurn, stillAllowed: () => boolean) =>
+      changeConversation(
+        (current) => {
+          const previous = current.find((c) => c.id === id);
+          const next = appendConversationTurn(previous ?? createConversation(id), turn);
+          return [next, ...current.filter((c) => c.id !== id)];
+        },
+        () => stillAllowed() && getMode() === "normal",
+      ),
+    [changeConversation, getMode],
+  );
+
+  const reviewConversation = useCallback(
+    (id: string, purpose: "analysis" | "report", allowed: boolean) =>
+      changeConversation(
+        (current) => {
+          const c = current.find((c) => c.id === id);
+          if (
+            !c ||
+            (allowed && (!mayUseConversation(c) || (purpose === "report" && !c.analysisAllowed)))
+          )
+            throw new Error("Consenso non disponibile");
+          return current.map((item) =>
+            item.id !== id
+              ? item
+              : purpose === "analysis"
+                ? {
+                    ...item,
+                    analysisAllowed: allowed,
+                    reportAllowed: allowed ? item.reportAllowed : false,
+                  }
+                : { ...item, reportAllowed: allowed },
+          );
+        },
+        () => !allowed || getMode() === "normal",
+      ),
+    [changeConversation, getMode],
+  );
+
   const addThought = useCallback(
     async (input: NewThoughtInput) => {
       if (isSafetyBlocked(inspect(input.text + "\n" + (input.dreamAssociation ?? "")))) {
@@ -162,10 +273,13 @@ export function ThoughtsProvider({ children }: { children: ReactNode }) {
         setError("Nota non valida: inserisci un testo da 1 a 20.000 caratteri.");
         return null;
       }
-      const saved = await change((current) => [thought, ...current]);
+      const saved = await change(
+        (current) => [thought, ...current],
+        () => getMode() === "normal",
+      );
       return saved ? thought : null;
     },
-    [change, inspect],
+    [change, inspect, getMode],
   );
 
   const destroyVault = useCallback(
@@ -182,6 +296,7 @@ export function ThoughtsProvider({ children }: { children: ReactNode }) {
         vault.current = null;
         setVaultId(null);
         setThoughts([]);
+        setConversations([]);
         setNotice(
           "Vault eliminato dalla memoria locale dell’app. I file già scaricati restano fuori da HuMind.",
         );
@@ -234,19 +349,21 @@ export function ThoughtsProvider({ children }: { children: ReactNode }) {
         );
         return Promise.resolve(false);
       }
-      return change((current) =>
-        current.map((t) =>
-          t.id === id
-            ? {
-                ...t,
-                ...(purpose === "chat"
-                  ? { memoryAllowed: allowed }
-                  : purpose === "analysis"
-                    ? { analysisAllowed: allowed }
-                    : { reportExcluded: !allowed }),
-              }
-            : t,
-        ),
+      return change(
+        (current) =>
+          current.map((t) =>
+            t.id === id
+              ? {
+                  ...t,
+                  ...(purpose === "chat"
+                    ? { memoryAllowed: allowed }
+                    : purpose === "analysis"
+                      ? { analysisAllowed: allowed }
+                      : { reportExcluded: !allowed }),
+                }
+              : t,
+          ),
+        () => !allowed || getMode() === "normal",
       );
     },
     [change, getMode, getCurrentThoughts],
@@ -256,6 +373,14 @@ export function ThoughtsProvider({ children }: { children: ReactNode }) {
     <ThoughtsContext.Provider
       value={{
         thoughts,
+        conversations,
+        analysisThoughts,
+        documentThoughts,
+        getDocumentThoughts,
+        archiveTurn,
+        reviewConversation,
+        deleteConversation: (id) =>
+          changeConversation((current) => current.filter((c) => c.id !== id)),
         vaultId,
         busy,
         error,
@@ -266,6 +391,8 @@ export function ThoughtsProvider({ children }: { children: ReactNode }) {
         unlock,
         lock,
         verifyVault,
+        verifyExportSnapshot: (notes, archive) =>
+          verifyVault() && !inFlight.current && matchesVaultSnapshot(vault.current, notes, archive),
         hasCurrentVault,
         getCurrentThoughts,
         addThought,
@@ -291,5 +418,14 @@ export function useThoughts() {
   useEffect(() => {
     if (stale) verify();
   }, [stale, verify]);
-  return stale ? { ...value, vaultId: null, thoughts: [] } : value;
+  return stale
+    ? {
+        ...value,
+        vaultId: null,
+        thoughts: [],
+        conversations: [],
+        analysisThoughts: [],
+        documentThoughts: [],
+      }
+    : value;
 }

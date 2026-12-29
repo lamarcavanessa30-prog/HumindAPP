@@ -1,4 +1,5 @@
 import { isValidThought, type Thought } from "./thoughts";
+import { validConversations, type ArchivedConversation } from "./conversationArchive";
 import { withLocalWriteLock } from "./localWriteLock";
 
 type VaultStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -8,6 +9,11 @@ export type ThoughtVault = {
   /** False after external revision, deletion or a read failure. Reopen to recover. */
   isCurrent(): boolean;
   list(): Thought[];
+  listConversations(): ArchivedConversation[];
+  saveConversations(
+    conversations: ArchivedConversation[],
+    options?: { mayCommit?: () => boolean; afterCommit?: () => void },
+  ): Promise<void>;
   save(
     thoughts: Thought[],
     options?: { mayCommit?: () => boolean; afterCommit?: () => void },
@@ -71,6 +77,7 @@ export async function openVault(
   const key = await deriveKey(password, salt);
   const additionalData = encoder.encode(storageKey);
   let current: Thought[] = [];
+  let conversations: ArchivedConversation[] = [];
   if (envelope) {
     const plaintext = await crypto.subtle.decrypt(
       { name: "AES-GCM", iv: bytes(envelope.iv), additionalData },
@@ -78,8 +85,20 @@ export async function openVault(
       bytes(envelope.ciphertext),
     );
     const decoded: unknown = JSON.parse(new TextDecoder().decode(plaintext));
-    if (!validList(decoded)) throw new Error("Contenuto non valido");
-    current = decoded;
+    if (validList(decoded)) current = decoded;
+    else if (
+      decoded &&
+      typeof decoded === "object" &&
+      "version" in decoded &&
+      decoded.version === 2 &&
+      "thoughts" in decoded &&
+      validList(decoded.thoughts) &&
+      "conversations" in decoded &&
+      validConversations(decoded.conversations)
+    ) {
+      current = decoded.thoughts;
+      conversations = decoded.conversations;
+    } else throw new Error("Contenuto non valido");
   }
   let writing = false;
   let invalidated = false;
@@ -92,43 +111,53 @@ export async function openVault(
     }
     invalidated = true;
     current = [];
+    conversations = [];
     return false;
   };
+  async function commit(
+    thoughts: Thought[],
+    archive: ArchivedConversation[],
+    options?: { mayCommit?: () => boolean; afterCommit?: () => void },
+  ) {
+    if (!isCurrent() || writing || !validList(thoughts) || !validConversations(archive))
+      throw new Error("Scrittura non valida o in corso");
+    writing = true;
+    try {
+      const next = clone(thoughts);
+      const nextArchive = structuredClone(archive);
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const cipher = await crypto.subtle.encrypt(
+        { name: "AES-GCM", iv, additionalData },
+        key,
+        encoder.encode(JSON.stringify({ version: 2, thoughts: next, conversations: nextArchive })),
+      );
+      const raw = JSON.stringify({
+        version: 1,
+        salt: base64(salt),
+        iv: base64(iv),
+        ciphertext: base64(new Uint8Array(cipher)),
+      } satisfies Envelope);
+      await withLocalWriteLock(storageKey, () => {
+        if (!isCurrent() || options?.mayCommit?.() === false)
+          throw new Error("Vault modificato o scrittura non autorizzata");
+        storage.setItem(storageKey, raw);
+        previous = raw;
+        current = next;
+        conversations = nextArchive;
+        if (!isCurrent()) throw new Error("Verifica di scrittura non riuscita");
+        options?.afterCommit?.();
+      });
+    } finally {
+      writing = false;
+    }
+  }
   const vault: ThoughtVault = {
     id,
     isCurrent,
     list: () => (isCurrent() ? clone(current) : []),
-    async save(thoughts, options) {
-      if (!isCurrent() || writing || !validList(thoughts))
-        throw new Error("Scrittura non valida o in corso");
-      writing = true;
-      try {
-        const next = clone(thoughts);
-        const iv = crypto.getRandomValues(new Uint8Array(12));
-        const cipher = await crypto.subtle.encrypt(
-          { name: "AES-GCM", iv, additionalData },
-          key,
-          encoder.encode(JSON.stringify(next)),
-        );
-        const raw = JSON.stringify({
-          version: 1,
-          salt: base64(salt),
-          iv: base64(iv),
-          ciphertext: base64(new Uint8Array(cipher)),
-        } satisfies Envelope);
-        await withLocalWriteLock(storageKey, () => {
-          if (!isCurrent() || options?.mayCommit?.() === false)
-            throw new Error("Vault modificato o scrittura non autorizzata");
-          storage.setItem(storageKey, raw);
-          previous = raw;
-          current = next;
-          if (!isCurrent()) throw new Error("Verifica di scrittura non riuscita");
-          options?.afterCommit?.();
-        });
-      } finally {
-        writing = false;
-      }
-    },
+    listConversations: () => (isCurrent() ? structuredClone(conversations) : []),
+    save: (thoughts, options) => commit(thoughts, conversations, options),
+    saveConversations: (archive, options) => commit(current, archive, options),
     async destroy(confirmedId) {
       if (confirmedId !== id || writing || !isCurrent())
         throw new Error("Cancellazione non confermata");
@@ -144,6 +173,7 @@ export async function openVault(
             // A failed removal or read is not a successful deletion; lock anyway.
             invalidated = true;
             current = [];
+            conversations = [];
           }
         });
       } finally {
@@ -163,10 +193,30 @@ export function exportThoughts(thoughts: Thought[]): string {
 }
 
 // Prepare an explicit export of the supplied active-vault snapshot only.
-export function buildVaultExport(thoughts: Thought[]) {
+export function buildVaultExport(thoughts: Thought[], archive?: ArchivedConversation[]) {
+  if (archive !== undefined && !validConversations(archive)) throw new Error("Export non valido");
+  if (!validList(thoughts)) throw new Error("Export non valido");
   return {
     fileName: "humind-note.json",
     noteCount: thoughts.length,
-    json: exportThoughts(thoughts),
+    conversationCount: archive?.length ?? 0,
+    json: archive?.length
+      ? JSON.stringify({ version: 2, thoughts, conversations: archive }, null, 2)
+      : exportThoughts(thoughts),
   };
+}
+
+// A prepared full backup must match both live datasets, not simply an open key.
+export function matchesVaultSnapshot(
+  vault: ThoughtVault | null,
+  thoughts: Thought[],
+  archive: ArchivedConversation[],
+) {
+  return (
+    !!vault &&
+    vault.isCurrent() &&
+    JSON.stringify(vault.list()) === JSON.stringify(thoughts) &&
+    JSON.stringify(vault.listConversations()) === JSON.stringify(archive) &&
+    vault.isCurrent()
+  );
 }

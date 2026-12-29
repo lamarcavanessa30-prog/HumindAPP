@@ -4,6 +4,7 @@ import { Calendar, Search, BookOpen } from "lucide-react";
 import { useThoughts } from "@/domain/ThoughtsProvider";
 import { useSafety } from "@/domain/safetyContext";
 import { mayChangeSafetyConsent } from "@/domain/safetyGate";
+import { ConversationArchive } from "@/components/ConversationArchive";
 import type { Thought } from "@/domain/thoughts";
 
 export const Route = createFileRoute("/_app/diario")({
@@ -83,6 +84,7 @@ function DiarioPage() {
         </div>
       </header>
 
+      <ConversationArchive />
       {view === "timeline" ? (
         <div className="relative">
           <div className="absolute left-[14px] md:left-[28px] top-2 bottom-2 w-px bg-border" />

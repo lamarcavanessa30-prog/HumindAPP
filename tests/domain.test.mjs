@@ -1694,3 +1694,204 @@ test("2A.3b deleting one note persists and removes it from future report/export 
   assert.ok(!buildVaultExport(reopened.list()).json.includes(a.text));
   assert.equal(buildPersonalDocument(reportInput(reopened.list(), [a.id])), null);
 });
+
+test("2A.3c: archived conversation is encrypted, independent of notes and defaults to no analysis", async () => {
+  const { openVault } = await import("../src/domain/thoughtVault.ts");
+  const { createConversation, appendConversationTurn, conversationEvidence } =
+    await import("../src/domain/conversationArchive.ts");
+  const s = storage(),
+    password = "passphrase sintetica chat";
+  const a = await openVault(s, "chat-a", password, true);
+  const c = appendConversationTurn(createConversation("synthetic-c"), {
+    id: "turn-a",
+    createdAt: "2026-12-28T10:00:00.000Z",
+    user: "Ho lavorato in ufficio",
+    assistant: "Risposta sintetica",
+  });
+  await a.saveConversations([c]);
+  assert.equal(s.getItem("humind.vault.v1.chat-a").includes("ufficio"), false);
+  assert.deepEqual(conversationEvidence([c], "analysis"), []);
+  assert.deepEqual(conversationEvidence([c], "document"), []);
+  await a.save([createThought({ text: "Una nota autonoma", source: "capture" })]);
+  const b = await openVault(s, "chat-a", password, false);
+  assert.deepEqual(b.listConversations(), [c]);
+  const allowed = { ...c, analysisAllowed: true };
+  assert.equal(conversationEvidence([allowed], "analysis")[0].text, c.turns[0].user);
+  assert.equal(conversationEvidence([allowed], "analysis")[0].memoryAllowed, false);
+  assert.deepEqual(conversationEvidence([allowed], "document"), []);
+  assert.equal(conversationEvidence([{ ...allowed, reportAllowed: true }], "document").length, 1);
+  await b.saveConversations([]);
+  assert.equal(a.isCurrent(), false);
+  const reopened = await openVault(s, "chat-a", password, false);
+  assert.equal(reopened.list().length, 1);
+  assert.deepEqual(reopened.listConversations(), []);
+});
+
+test("2A.3c: no archive write in session, secret, safety hold, or stale scope", async () => {
+  const { mayArchiveConversation } = await import("../src/domain/conversationArchive.ts");
+  for (const mode of ["session", "secret"])
+    assert.equal(mayArchiveConversation(mode, "normal", true), false);
+  assert.equal(mayArchiveConversation("retain", "support", true), false);
+  assert.equal(mayArchiveConversation("retain", "checking", true), false);
+  assert.equal(mayArchiveConversation("retain", "normal", false), false);
+  assert.equal(mayArchiveConversation("retain", "normal", true), true);
+});
+
+test("2A.3c: append resets separate permissions and denies crisis-containing turns", async () => {
+  const { createConversation, appendConversationTurn, conversationEvidence } =
+    await import("../src/domain/conversationArchive.ts");
+  const turn = {
+    id: "test-1",
+    createdAt: "2026-12-27T09:00:00.000Z",
+    user: "Ho un progetto di lavoro",
+    assistant: "test synthetic reply",
+  };
+  const c = {
+    ...appendConversationTurn(createConversation("test-conv"), turn),
+    analysisAllowed: true,
+    reportAllowed: true,
+  };
+  const next = appendConversationTurn(c, {
+    ...turn,
+    id: "test-2",
+    createdAt: "2026-12-28T09:00:00.000Z",
+  });
+  assert.equal(next.analysisAllowed, false);
+  assert.equal(next.reportAllowed, false);
+  assert.deepEqual(conversationEvidence([next], "analysis"), []);
+  assert.throws(() =>
+    appendConversationTurn(next, { ...turn, id: "test-3", user: "Voglio uccidermi" }),
+  );
+});
+
+test("2A.3c: conversation report honors revocation and evidence links, full export is independent", async () => {
+  const {
+    createConversation,
+    appendConversationTurn,
+    conversationEvidence,
+    conversationEvidenceId,
+  } = await import("../src/domain/conversationArchive.ts");
+  const { buildPersonalDocument, mayDownloadDocument } =
+    await import("../src/domain/personalDocuments.ts");
+  const { buildLongitudinalThemes } = await import("../src/domain/narrativeEngine.ts");
+  const { buildVaultExport } = await import("../src/domain/thoughtVault.ts");
+  let c = createConversation("report-conv");
+  for (const [i, date] of ["2026-12-27", "2026-12-28"].entries())
+    c = appendConversationTurn(c, {
+      id: "t" + i,
+      createdAt: date + "T09:00:00.000Z",
+      user: "Ho lavorato in ufficio",
+      assistant: "ASSISTANT_ONLY_SYNTHETIC",
+    });
+  c = { ...c, analysisAllowed: true, reportAllowed: true };
+  const evidence = conversationEvidence([c], "document");
+  assert.equal(evidence[0].id, conversationEvidenceId(c.id, "t0"));
+  assert.ok(
+    buildLongitudinalThemes(conversationEvidence([c], "analysis"), "normal").some(
+      (t) => t.concept === "work",
+    ),
+  );
+  const input = {
+    kind: "report",
+    start: "2026-12-01",
+    end: "2026-12-31",
+    thoughts: evidence,
+    selectedIds: evidence.map((t) => t.id),
+    mode: "normal",
+    now: new Date("2026-12-28T10:00:00.000Z"),
+  };
+  const doc = buildPersonalDocument(input);
+  assert.ok(doc.preview.includes("Messaggio originale"));
+  assert.ok(!doc.preview.includes("ASSISTANT_ONLY_SYNTHETIC"));
+  assert.equal(
+    mayDownloadDocument(
+      doc,
+      input,
+      conversationEvidence([{ ...c, reportAllowed: false }], "document"),
+    ),
+    false,
+  );
+  assert.equal(mayDownloadDocument(doc, input, []), false);
+  assert.ok(
+    buildVaultExport([], [{ ...c, analysisAllowed: false, reportAllowed: false }]).json.includes(
+      "ASSISTANT_ONLY_SYNTHETIC",
+    ),
+  );
+});
+
+test("2A.3c: cancelled or stale archive writes cannot commit; vault deletion removes transcript", async () => {
+  const { openVault, matchesVaultSnapshot } = await import("../src/domain/thoughtVault.ts");
+  const { createConversation, appendConversationTurn } =
+    await import("../src/domain/conversationArchive.ts");
+  const s = storage(),
+    password = "passphrase sintetica chat";
+  const a = await openVault(s, "conv-race", password, true);
+  const c = appendConversationTurn(createConversation("test-c"), {
+    id: "t1",
+    createdAt: "2026-12-28T10:00:00.000Z",
+    user: "Test archivio",
+    assistant: "Risposta di prova",
+  });
+  await assert.rejects(a.saveConversations([c], { mayCommit: () => false }));
+  assert.deepEqual(a.listConversations(), []);
+  const b = await openVault(s, "conv-race", password, false);
+  await b.saveConversations([c]);
+  assert.equal(matchesVaultSnapshot(b, [], []), false);
+  assert.equal(matchesVaultSnapshot(b, [], [c]), true);
+  await assert.rejects(a.saveConversations([c]));
+  assert.deepEqual(a.listConversations(), []);
+  await b.destroy("conv-race");
+  assert.deepEqual(b.listConversations(), []);
+  await assert.rejects(openVault(s, "conv-race", password, false));
+});
+
+test("2A.3c: original encrypted array payload opens and upgrades without losing notes", async () => {
+  const { openVault } = await import("../src/domain/thoughtVault.ts");
+  const { createConversation, appendConversationTurn } =
+    await import("../src/domain/conversationArchive.ts");
+  const s = storage(),
+    password = "passphrase sintetica legacy-vault",
+    storageKey = "humind.vault.v1.compat-array";
+  const encode = new TextEncoder();
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const material = await crypto.subtle.importKey("raw", encode.encode(password), "PBKDF2", false, [
+    "deriveKey",
+  ]);
+  const key = await crypto.subtle.deriveKey(
+    { name: "PBKDF2", hash: "SHA-256", salt, iterations: 600000 },
+    material,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt"],
+  );
+  const existing = createThought({ text: "Nota del formato originale", source: "capture" });
+  const encrypted = await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv, additionalData: encode.encode(storageKey) },
+    key,
+    encode.encode(JSON.stringify([existing])),
+  );
+  const base64 = (bytes) => Buffer.from(bytes).toString("base64");
+  s.setItem(
+    storageKey,
+    JSON.stringify({
+      version: 1,
+      salt: base64(salt),
+      iv: base64(iv),
+      ciphertext: base64(encrypted),
+    }),
+  );
+  const vault = await openVault(s, "compat-array", password, false);
+  assert.deepEqual(vault.list(), [existing]);
+  assert.deepEqual(vault.listConversations(), []);
+  const c = appendConversationTurn(createConversation("compat-c"), {
+    id: "turn",
+    createdAt: "2026-12-28T10:00:00.000Z",
+    user: "Test sintetico",
+    assistant: "Ok, test",
+  });
+  await vault.saveConversations([c]);
+  const reopened = await openVault(s, "compat-array", password, false);
+  assert.deepEqual(reopened.list(), [existing]);
+  assert.deepEqual(reopened.listConversations(), [c]);
+});

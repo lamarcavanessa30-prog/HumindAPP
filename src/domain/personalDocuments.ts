@@ -36,13 +36,15 @@ export function isDocumentPeriodValid(kind: DocumentKind, { start, end }: Docume
   return end === last.toISOString().slice(0, 10);
 }
 
-export const documentSourceLabel = (source: Thought["source"]) =>
-  ({
-    capture: "Diario",
-    chat: "Nota salvata dalla conversazione",
-    import: "Importazione",
-    dream: "Racconto di sogno",
-  })[source];
+export const documentSourceLabel = (source: Thought["source"], tags: readonly string[] = []) =>
+  tags.includes("Messaggio di conversazione conservata")
+    ? "Messaggio originale dell’utente (conversazione conservata)"
+    : {
+        capture: "Diario",
+        chat: "Nota salvata dalla conversazione",
+        import: "Importazione",
+        dream: "Racconto di sogno",
+      }[source];
 
 // A year is a private manual backup, not a cognitive analysis: explicit selection
 // suffices there. Reports and letters need existing analysis consent AND selection.
@@ -128,7 +130,7 @@ export function buildPersonalDocument(input: DocumentInput): PersonalDocument | 
     title,
     `Periodo: ${input.start} — ${input.end} (UTC)`,
     `Preparato: ${input.now.toISOString()} · HuMind, generazione locale`,
-    "Riepilogo personale da note selezionate e autorizzate dall’utente. Non è un referto clinico, una diagnosi o una valutazione del rischio. Non sostituisce un professionista.",
+    "Riepilogo personale da testi selezionati e autorizzate dall’utente. Non è un referto clinico, una diagnosi o una valutazione del rischio. Non sostituisce un professionista.",
     "",
   ];
   if (input.kind === "letter")
@@ -139,7 +141,7 @@ export function buildPersonalDocument(input: DocumentInput): PersonalDocument | 
     );
   lines.push(
     "Materiale selezionato",
-    `${notes.length} note su ${days} date distinte; ${notes.filter((n) => n.source === "dream").length} racconti di sogno. Le date sono quelle di registrazione, non necessariamente degli eventi descritti.`,
+    `${notes.length} fonti · giorni distinti: ${days} · racconti di sogno: ${notes.filter((n) => n.source === "dream").length}. Le date sono quelle di registrazione, non necessariamente degli eventi descritti.`,
     "",
     "Parole ricorrenti nelle note da svegli",
   );
@@ -161,11 +163,11 @@ export function buildPersonalDocument(input: DocumentInput): PersonalDocument | 
     lines.push(
       "Nel materiale selezionato non sono state rilevate ricorrenze lessicali su almeno due date.",
     );
-  lines.push("", "Note originali (riferimenti al Diario)");
+  lines.push("", "Testi originali (riferimenti al Diario)");
   for (const note of notes) {
     lines.push(
       "",
-      `${note.createdAt} · ${documentSourceLabel(note.source)} · ID: ${note.id}`,
+      `${note.createdAt} · ${documentSourceLabel(note.source, note.tags)} · ID: ${note.id}`,
       note.text,
     );
     if (note.dreamAssociation)

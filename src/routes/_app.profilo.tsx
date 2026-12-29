@@ -9,6 +9,7 @@ export const Route = createFileRoute("/_app/profilo")({ component: ProfiloPage }
 function ProfiloPage() {
   const {
     thoughts,
+    conversations,
     vaultId,
     busy,
     unlock,
@@ -16,7 +17,7 @@ function ProfiloPage() {
     clearThoughts,
     destroyVault,
     notice,
-    verifyVault,
+    verifyExportSnapshot,
     reviewThought,
     reviewAnalysis,
     error,
@@ -49,7 +50,8 @@ function ProfiloPage() {
         {vaultId ? (
           <>
             <p>
-              Vault aperto: <strong>{vaultId}</strong> · {thoughts.length} note
+              Vault aperto: <strong>{vaultId}</strong> · {thoughts.length} note ·{" "}
+              {conversations.length} conversazioni
             </p>
             <button
               disabled={busy}
@@ -156,7 +158,13 @@ function ProfiloPage() {
           </section>
           <section className="rounded-2xl bg-card border border-border p-6 space-y-3">
             <h2 className="font-display text-2xl">Gestione dei dati locali</h2>
-            <VaultExport key={vaultId} thoughts={thoughts} busy={busy} verifyVault={verifyVault} />
+            <VaultExport
+              key={vaultId}
+              thoughts={thoughts}
+              conversations={conversations}
+              busy={busy}
+              verifyExportSnapshot={verifyExportSnapshot}
+            />
             <p className="text-sm text-muted-foreground">
               Cancellare una nota o un vault non richiama report, export o copie già scaricati. La
               cancellazione rimuove i dati gestiti da HuMind in questo browser, non copie o backup
@@ -174,7 +182,7 @@ function ProfiloPage() {
               <div className="space-y-2">
                 <p>
                   Confermi la cancellazione delle note e delle autorizzazioni nel vault aperto? Non
-                  elimina vecchi archivi o esportazioni.
+                  elimina conversazioni conservate, vecchi archivi o esportazioni.
                 </p>
                 <button
                   disabled={busy}
@@ -209,9 +217,9 @@ function ProfiloPage() {
               ) : (
                 <>
                   <p className="text-sm">
-                    Elimina il vault {vaultId}, tutte le note, tutti i consensi e le anteprime
-                    gestite dall’app. Non sarà più possibile riaprirlo. Non modifica altri vault, il
-                    vecchio archivio o i file scaricati.
+                    Elimina il vault {vaultId}, tutte le note, le conversazioni conservate, tutti i
+                    consensi e le anteprime gestite dall’app. Non sarà più possibile riaprirlo. Non
+                    modifica altri vault, il vecchio archivio o i file scaricati.
                   </p>
                   <label className="block text-sm">
                     Digita il nome esatto del vault ({vaultId}) per confermare

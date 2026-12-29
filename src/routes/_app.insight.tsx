@@ -10,7 +10,7 @@ import { Activity, Calendar, BookOpen } from "lucide-react";
 export const Route = createFileRoute("/_app/insight")({ component: InsightPage });
 
 function InsightPage() {
-  const { thoughts, vaultId } = useThoughts();
+  const { analysisThoughts: thoughts, vaultId } = useThoughts();
   const { mode: safetyMode } = useSafety();
   const themes = useMemo(
     () => buildLongitudinalThemes(thoughts, safetyMode),
@@ -25,8 +25,8 @@ function InsightPage() {
         <p className="text-[11px] uppercase tracking-widest text-muted-foreground">Insight</p>
         <h1 className="font-display text-4xl md:text-5xl mt-2">I fili nel tempo</h1>
         <p className="mt-3 text-muted-foreground">
-          Ricorrenze osservabili nelle note autorizzate, con le parole originali e le date. Non sono
-          valutazioni psicologiche.
+          Ricorrenze osservabili nelle testi autorizzati, con le parole originali e le date. Non
+          sono valutazioni psicologiche.
         </p>
       </header>
       {!vaultId && (
@@ -39,8 +39,8 @@ function InsightPage() {
       )}
       <section className="grid gap-3 sm:grid-cols-3">
         {[
-          { icon: BookOpen, n: thoughts.length, label: "Note nel vault" },
-          { icon: Calendar, n: approved.length, label: "Note autorizzate alle analisi" },
+          { icon: BookOpen, n: thoughts.length, label: "Fonti disponibili" },
+          { icon: Calendar, n: approved.length, label: "Fonti autorizzate alle analisi" },
           { icon: Activity, n: themes.length, label: "Temi su più giorni rilevati" },
         ].map((item) => (
           <div className="rounded-2xl bg-card border border-border/60 p-5" key={item.label}>
@@ -70,7 +70,7 @@ function InsightPage() {
             <p>
               {themes.length
                 ? "Hai nascosto tutte le proposte."
-                : "Non ci sono ancora ricorrenze sufficienti fra le note autorizzate."}
+                : "Non ci sono ancora ricorrenze sufficienti fra le testi autorizzati."}
             </p>
             <Link to="/diario" className="mt-3 inline-block underline text-sm">
               Vai al Diario
