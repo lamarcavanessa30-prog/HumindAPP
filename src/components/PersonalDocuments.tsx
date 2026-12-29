@@ -17,7 +17,7 @@ import { FileText, Mail, Download } from "lucide-react";
 
 type Prepared = { document: PersonalDocument; input: DocumentInput; url: string };
 const options = [
-  { kind: "report", label: "Report per il professionista", icon: FileText },
+  { kind: "report", label: "Report personale", icon: FileText },
   { kind: "letter", label: "Lettera mensile", icon: Mail },
   { kind: "year", label: "Scarica il mio anno", icon: Download },
 ] as const;
@@ -155,7 +155,7 @@ export function PersonalDocuments() {
       </div>
       <p className="text-sm text-muted-foreground">
         {kind === "report"
-          ? "Sintesi osservativa con date, ricorrenze lessicali e testi originali. Non è un referto clinico e non formula diagnosi."
+          ? "Riepilogo dei tuoi testi selezionati, con date e ricorrenze lessicali. Puoi condividerlo con chi scegli, anche con un professionista. Non è un referto, uno screening, una diagnosi o una raccomandazione di trattamento."
           : kind === "letter"
             ? "Una rilettura personale del mese, basata sulle note autorizzate. Nessun pagamento in questa anteprima."
             : "Archivio personale JSON dell’anno, leggibile in chiaro e costruito sul formato dell’esportazione del vault. Non concede il consenso all’analisi."}

@@ -123,14 +123,14 @@ export function buildPersonalDocument(input: DocumentInput): PersonalDocument | 
       content: result.json,
     };
   }
-  const title = input.kind === "report" ? "Report per il professionista" : "Lettera mensile";
+  const title = input.kind === "report" ? "Report personale" : "Lettera mensile";
   const themes = buildLongitudinalThemes(notes, input.mode);
   const days = new Set(notes.map((note) => note.createdAt.slice(0, 10))).size;
   const lines = [
     title,
     `Periodo: ${input.start} — ${input.end} (UTC)`,
     `Preparato: ${input.now.toISOString()} · HuMind, generazione locale`,
-    "Riepilogo personale da testi selezionati e autorizzati dall’utente. Non è un referto clinico, una diagnosi o una valutazione del rischio. Non sostituisce un professionista.",
+    "Riepilogo personale da testi selezionati e autorizzati dall’utente. Non è un referto clinico, uno screening, una diagnosi o una valutazione del rischio. Non raccomanda trattamenti e non sostituisce un professionista.",
     "",
   ];
   if (input.kind === "letter")

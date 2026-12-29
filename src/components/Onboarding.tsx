@@ -1,9 +1,19 @@
 import { useState, type ReactNode } from "react";
+import { BookOpen, Heart, MoonStar, MessageCircle, Layers, Minus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CrisisSupport, EmergencyFallback, ListeningResource } from "@/components/CrisisSupport";
 import { EMPTY_PROFILE, useOnboarding } from "@/domain/onboardingContext";
-import type { MemoryChoice } from "@/domain/onboardingState";
+import { REFLECTION_FOCUS_OPTIONS, type MemoryChoice } from "@/domain/onboardingState";
 import { useSafety } from "@/domain/safetyContext";
+
+const focusIcons = {
+  thoughts: BookOpen,
+  emotions: Heart,
+  dreams: MoonStar,
+  questions: MessageCircle,
+  all: Layers,
+  "": Minus,
+} as const;
 
 export function OptionalProfileForm({ onDone }: { onDone?: () => void }) {
   const { profile, setProfile, clearProfile } = useOnboarding();
@@ -55,20 +65,35 @@ export function OptionalProfileForm({ onDone }: { onDone?: () => void }) {
             <option value="no">No</option>
           </select>
         </label>
-        <label className="block text-sm">
-          Di cosa vuoi tenere traccia tra una seduta e l’altra?
-          <select
-            value={draft.focus}
-            onChange={(e) => update("focus", e.target.value)}
-            className="block w-full mt-1 border rounded-lg bg-background p-3"
-          >
-            <option value="">Non rispondo</option>
-            <option value="thoughts">Pensieri e riflessioni</option>
-            <option value="emotions">Emozioni e situazioni</option>
-            <option value="dreams">Sogni</option>
-            <option value="questions">Domande da portare in seduta</option>
-          </select>
-        </label>
+        <fieldset className="space-y-3">
+          <legend className="font-semibold text-sm">
+            {draft.therapy === "no"
+              ? "Di cosa vuoi tenere traccia?"
+              : "Di cosa vuoi tenere traccia tra una seduta e l’altra?"}
+          </legend>
+          <div className="focus-options">
+            {REFLECTION_FOCUS_OPTIONS.map((item) => {
+              const Icon = focusIcons[item.value];
+              return (
+                <label key={item.value} className="focus-option">
+                  <input
+                    type="radio"
+                    name="reflection-focus"
+                    value={item.value}
+                    checked={draft.focus === item.value}
+                    onChange={(e) => update("focus", e.target.value)}
+                  />
+                  <Icon aria-hidden="true" className="size-5 shrink-0" strokeWidth={1.65} />
+                  <span>{item.label}</span>
+                </label>
+              );
+            })}
+          </div>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            È una preferenza facoltativa, non un’autorizzazione a salvare o analizzare informazioni.
+            Anche scegliendo tutto, decidi di volta in volta cosa conservare.
+          </p>
+        </fieldset>
         <div className="flex flex-wrap gap-3">
           <Button type="submit">
             {onDone ? "Salva per questa sessione e continua" : "Salva per questa sessione"}
@@ -110,107 +135,122 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
   if (ready && choice && (!optional || mode !== "normal")) return children;
   return (
     <main className="min-h-dvh bg-background px-4 py-8 md:py-14">
-      <div className="mx-auto max-w-2xl space-y-5">
-        <p className="wordmark">HuMind</p>
-        <div className="rounded-3xl border bg-card shadow-soft p-5 md:p-9 space-y-5">
-          {!ready || mode === "checking" ? (
-            <div className="space-y-4">
-              <p role="status">Verifica delle impostazioni…</p>
-              <EmergencyFallback />
-              <ListeningResource />
-            </div>
-          ) : optional && choice ? (
-            <OptionalProfileForm onDone={() => setOptional(false)} />
-          ) : (
-            <form
-              className="space-y-5"
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (accepted && selected && choose(true, selected)) setOptional(mode === "normal");
-              }}
-            >
-              <div>
-                <h1 className="font-display text-3xl">Il tuo spazio, le tue scelte.</h1>
-                <p className="mt-2 text-sm text-muted-foreground">
-                  Anteprima tecnica. Usa esclusivamente dati sintetici.
-                </p>
-              </div>
-              <section className="space-y-3 rounded-xl border p-4">
-                <h2 className="font-medium">Prima di iniziare</h2>
-                <p className="text-sm">
-                  HuMind è uno spazio di riflessione, non un terapeuta né un servizio di emergenza.
-                  Non formula diagnosi, non sostituisce cure e non invia soccorsi.
-                </p>
+      <div className="onboarding-layout">
+        <aside className="onboarding-visual" aria-hidden="true">
+          <span className="wordmark onboarding-wordmark">
+            HuMind<span>.</span>
+          </span>
+          <div className="onboarding-visual-copy">
+            <p>Uno spazio per te.</p>
+            <span>Rifletti a modo tuo. Conserva solo ciò che scegli.</span>
+          </div>
+        </aside>
+        <div className="onboarding-content">
+          <p className="wordmark onboarding-mobile-brand">
+            HuMind<span className="brand-dot">.</span>
+          </p>
+          <div className="onboarding-form-card space-y-5">
+            {!ready || mode === "checking" ? (
+              <div className="space-y-4">
+                <p role="status">Verifica delle impostazioni…</p>
                 <EmergencyFallback />
                 <ListeningResource />
-                <label className="flex items-start gap-3 text-sm">
-                  <input
-                    type="checkbox"
-                    className="mt-1 size-4 shrink-0"
-                    checked={accepted}
-                    onChange={(e) => setAccepted(e.target.checked)}
-                    required
-                  />
-                  Ho letto e compreso questi limiti.
-                </label>
-              </section>
-              <fieldset className="space-y-3">
-                <legend className="font-medium mb-2">Vuoi abilitare la memoria locale?</legend>
-                <p className="text-sm text-muted-foreground">
-                  Le note e le conversazioni che scegli di conservare possono restare in un vault
-                  cifrato di questo browser. L’uso in chat, analisi e report richiede scelte
-                  distinte. Nessun account o AI esterna in questa anteprima. La scelta privacy resta
-                  nel browser. Cambia la scelta nel Profilo; puoi esportare o cancellare i dati.
-                </p>
-                <label className="onboarding-choice flex items-start gap-3 rounded-xl border p-4 text-sm">
-                  <input
-                    type="radio"
-                    name="memory"
-                    value="allow"
-                    className="mt-1 size-4 shrink-0"
-                    checked={selected === "allow"}
-                    disabled={mode !== "normal"}
-                    onChange={() => setSelected("allow")}
-                  />
-                  <span>
-                    <strong>Abilita memoria locale</strong>
-                    <br />
-                    Solo salvataggi espliciti e consensi separati.
-                  </span>
-                </label>
-                <label className="onboarding-choice flex items-start gap-3 rounded-xl border p-4 text-sm">
-                  <input
-                    type="radio"
-                    name="memory"
-                    value="deny"
-                    className="mt-1 size-4 shrink-0"
-                    checked={selected === "deny"}
-                    onChange={() => setSelected("deny")}
-                  />
-                  <span>
-                    <strong>Continua senza memoria</strong>
-                    <br />
-                    Chat di sessione e chat segreta disponibili. Nessuna nuova conservazione o
-                    recupero dai dati del vault.
-                  </span>
-                </label>
-              </fieldset>
-              {warning && (
-                <p role="alert" className="text-sm">
-                  {warning}
-                </p>
-              )}
-              <Button
-                type="submit"
-                className="w-full min-h-12 rounded-lg"
-                disabled={!accepted || !selected || (selected === "allow" && mode !== "normal")}
+              </div>
+            ) : optional && choice ? (
+              <OptionalProfileForm onDone={() => setOptional(false)} />
+            ) : (
+              <form
+                className="space-y-5"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (accepted && selected && choose(true, selected))
+                    setOptional(mode === "normal");
+                }}
               >
-                Continua
-              </Button>
-            </form>
-          )}
+                <div>
+                  <h1 className="font-display text-3xl">Il tuo spazio, le tue scelte.</h1>
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    Anteprima tecnica. Usa esclusivamente dati sintetici.
+                  </p>
+                </div>
+                <section className="space-y-3 rounded-xl border p-4">
+                  <h2 className="font-medium">Prima di iniziare</h2>
+                  <p className="text-sm">
+                    HuMind è uno spazio di riflessione, non un terapeuta né un servizio di
+                    emergenza. Non formula diagnosi, non sostituisce cure e non invia soccorsi.
+                  </p>
+                  <EmergencyFallback />
+                  <ListeningResource />
+                  <label className="flex items-start gap-3 text-sm">
+                    <input
+                      type="checkbox"
+                      className="mt-1 size-4 shrink-0"
+                      checked={accepted}
+                      onChange={(e) => setAccepted(e.target.checked)}
+                      required
+                    />
+                    Ho letto e compreso questi limiti.
+                  </label>
+                </section>
+                <fieldset className="space-y-3">
+                  <legend className="font-medium mb-2">Vuoi abilitare la memoria locale?</legend>
+                  <p className="text-sm text-muted-foreground">
+                    Le note e le conversazioni che scegli di conservare possono restare in un vault
+                    cifrato di questo browser. L’uso in chat, analisi e report richiede scelte
+                    distinte. Nessun account o AI esterna in questa anteprima. La scelta privacy
+                    resta nel browser. Cambia la scelta nel Profilo; puoi esportare o cancellare i
+                    dati.
+                  </p>
+                  <label className="onboarding-choice flex items-start gap-3 rounded-xl border p-4 text-sm">
+                    <input
+                      type="radio"
+                      name="memory"
+                      value="allow"
+                      className="mt-1 size-4 shrink-0"
+                      checked={selected === "allow"}
+                      disabled={mode !== "normal"}
+                      onChange={() => setSelected("allow")}
+                    />
+                    <span>
+                      <strong>Abilita memoria locale</strong>
+                      <br />
+                      Solo salvataggi espliciti e consensi separati.
+                    </span>
+                  </label>
+                  <label className="onboarding-choice flex items-start gap-3 rounded-xl border p-4 text-sm">
+                    <input
+                      type="radio"
+                      name="memory"
+                      value="deny"
+                      className="mt-1 size-4 shrink-0"
+                      checked={selected === "deny"}
+                      onChange={() => setSelected("deny")}
+                    />
+                    <span>
+                      <strong>Continua senza memoria</strong>
+                      <br />
+                      Chat di sessione e chat segreta disponibili. Nessuna nuova conservazione o
+                      recupero dai dati del vault.
+                    </span>
+                  </label>
+                </fieldset>
+                {warning && (
+                  <p role="alert" className="text-sm">
+                    {warning}
+                  </p>
+                )}
+                <Button
+                  type="submit"
+                  className="w-full min-h-12 rounded-lg"
+                  disabled={!accepted || !selected || (selected === "allow" && mode !== "normal")}
+                >
+                  Continua
+                </Button>
+              </form>
+            )}
+          </div>
+          <CrisisSupport />
         </div>
-        <CrisisSupport />
       </div>
     </main>
   );

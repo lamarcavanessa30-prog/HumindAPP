@@ -2236,3 +2236,30 @@ test("2C.1 document copy uses singular and plural for selected sources", async (
   assert.match(multiple.preview, /2 fonti ·/);
   assert.match(single.preview, /testi selezionati e autorizzati/);
 });
+
+test("2C.2 all reflection topics is an optional preference, not a memory choice", async () => {
+  const onboarding = await import("../src/domain/onboardingState.ts");
+  const options = onboarding.REFLECTION_FOCUS_OPTIONS;
+  assert.ok(
+    options.some((item) => item.value === "all" && item.label === "Voglio tenere traccia di tutto"),
+  );
+  assert.ok(options.some((item) => item.value === ""));
+  const data = new Map();
+  const storage = {
+    getItem: (key) => data.get(key) ?? null,
+    setItem: (key, value) => data.set(key, value),
+  };
+  assert.equal(onboarding.writeMemoryChoice(storage, true, "all"), false);
+  assert.equal(onboarding.readMemoryChoice(storage), null);
+  assert.equal(onboarding.memoryEnabled(storage, "all"), false);
+});
+
+test("2C.2 the report is a personal summary with no clinical screening or treatment recommendation", async () => {
+  const { buildPersonalDocument } = await import("../src/domain/personalDocuments.ts");
+  const a = reportFixture("Annotazione sintetica.", "2026-12-01T10:00:00Z");
+  const report = buildPersonalDocument(reportInput([a], [a.id]));
+  assert.equal(report.title, "Report personale");
+  assert.match(report.preview, /non è un referto clinico, uno screening, una diagnosi/i);
+  assert.match(report.preview, /non raccomanda trattamenti/i);
+  assert.deepEqual(report.noteIds, [a.id]);
+});

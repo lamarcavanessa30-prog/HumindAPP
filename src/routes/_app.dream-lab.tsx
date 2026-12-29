@@ -73,20 +73,20 @@ function DreamLabPage() {
           <ArrowLeft className="size-4" /> Torna alla Home
         </Link>
 
-        <header className="mt-6 grid gap-4 rounded-2xl border border-border bg-card p-6 md:p-8 md:grid-cols-[minmax(0,1fr)_15rem] md:items-end">
+        <header className="dream-horizon-header mt-6 grid gap-4 rounded-2xl p-6 md:p-8 md:grid-cols-[minmax(0,1fr)_15rem] md:items-end">
           <div>
-            <div className="flex items-center gap-3 text-sm text-primary">
+            <div className="flex items-center gap-3 text-sm dream-horizon-accent">
               <MoonStar className="size-4" /> Anteprima
             </div>
             <h1 className="mt-3 max-w-3xl font-display text-4xl md:text-5xl leading-tight">
               Dream Lab
             </h1>
-            <p className="mt-3 max-w-2xl text-base leading-relaxed text-muted-foreground">
+            <p className="mt-3 max-w-2xl text-base leading-relaxed dream-horizon-muted">
               Registra ciò che ricordi e distingui il racconto dalle tue associazioni. Decidi tu
               cosa salvare.
             </p>
           </div>
-          <p className="border-l border-border pl-6 text-sm leading-7 text-muted-foreground">
+          <p className="border-l border-white/25 pl-6 text-sm leading-7 dream-horizon-muted">
             Uno spazio di esplorazione delle tue associazioni, non un dizionario dei simboli.
           </p>
         </header>

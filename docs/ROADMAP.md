@@ -75,3 +75,5 @@ Solo dopo ricavi: investire nel rafforzamento del prodotto e revisioni cliniche 
 - Lancio: prova gratuita 14 giorni senza carta; 8,99 €/mese o 59,99 €/anno.
 - Fondatori (beta tester): 4,99 €/mese bloccato.
 - Attivare pagamenti solo dopo sistemazione della posizione fiscale e autorizzazione Vanessa; nessuna integrazione pagamenti adesso.
+
+**Aggiornamento operativo 29/12 — 2C.2:** seconda direzione UX "Horizon" a seguito del feedback di Vanessa; preferenza onboarding "tutto" separata dai consensi e copy "Report personale". Destinazione d'uso orientata alla riflessione e all'organizzazione personale; le funzionalità effettive e la comunicazione devono essere coerenti, non basta un disclaimer. Fonti ufficiali e checklist in [SPRINT2C2.md](SPRINT2C2.md). Nessun provider/screening/diagnosi/trattamento automatico, nessun merge, deploy o beta.
