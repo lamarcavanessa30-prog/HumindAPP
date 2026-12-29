@@ -1,3 +1,4 @@
+import { useOnboarding } from "@/domain/onboardingContext";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useThoughts } from "@/domain/ThoughtsProvider";
@@ -11,6 +12,7 @@ export const Route = createFileRoute("/_app/insight")({ component: InsightPage }
 
 function InsightPage() {
   const { analysisThoughts: thoughts, vaultId } = useThoughts();
+  const { memoryAllowed } = useOnboarding();
   const { mode: safetyMode } = useSafety();
   const themes = useMemo(
     () => buildLongitudinalThemes(thoughts, safetyMode),
@@ -25,8 +27,8 @@ function InsightPage() {
         <p className="text-[11px] uppercase tracking-widest text-muted-foreground">Insight</p>
         <h1 className="font-display text-4xl md:text-5xl mt-2">I fili nel tempo</h1>
         <p className="mt-3 text-muted-foreground">
-          Ricorrenze osservabili nelle testi autorizzati, con le parole originali e le date. Non
-          sono valutazioni psicologiche.
+          Ricorrenze osservabili nei testi autorizzati, con le parole originali e le date. Non sono
+          valutazioni psicologiche.
         </p>
       </header>
       {!vaultId && (
@@ -50,7 +52,7 @@ function InsightPage() {
           </div>
         ))}
       </section>
-      {vaultId && <PersonalDocuments />}
+      {vaultId && memoryAllowed && <PersonalDocuments />}
       <section className="space-y-4">
         <div className="flex flex-wrap justify-between items-center gap-2">
           <h2 className="font-display text-3xl">Temi ricorrenti</h2>

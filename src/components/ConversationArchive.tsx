@@ -1,9 +1,11 @@
+import { useOnboarding } from "@/domain/onboardingContext";
 import { useState } from "react";
 import { useThoughts } from "@/domain/ThoughtsProvider";
 import { useSafety } from "@/domain/safetyContext";
 import { conversationEvidenceId } from "@/domain/conversationArchive";
 
 export function ConversationArchive() {
+  const { memoryAllowed } = useOnboarding();
   const { conversations, vaultId, busy, reviewConversation, deleteConversation } = useThoughts();
   const { mode } = useSafety();
   const [query, setQuery] = useState("");
@@ -62,7 +64,7 @@ export function ConversationArchive() {
                 type="checkbox"
                 className="mt-1 accent-primary"
                 checked={c.analysisAllowed}
-                disabled={busy || (!c.analysisAllowed && mode !== "normal")}
+                disabled={busy || (!c.analysisAllowed && (!memoryAllowed || mode !== "normal"))}
                 onChange={(e) => void reviewConversation(c.id, "analysis", e.target.checked)}
               />
               Autorizza Insight, Mappa e Dream Lab sui miei messaggi
@@ -72,7 +74,10 @@ export function ConversationArchive() {
                 type="checkbox"
                 className="mt-1 accent-primary"
                 checked={c.reportAllowed}
-                disabled={busy || (!c.reportAllowed && (!c.analysisAllowed || mode !== "normal"))}
+                disabled={
+                  busy ||
+                  (!c.reportAllowed && (!memoryAllowed || !c.analysisAllowed || mode !== "normal"))
+                }
                 onChange={(e) => void reviewConversation(c.id, "report", e.target.checked)}
               />
               Rendi selezionabili i miei messaggi in report, lettera e archivio annuale

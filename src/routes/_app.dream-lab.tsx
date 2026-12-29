@@ -1,3 +1,4 @@
+import { useOnboarding } from "@/domain/onboardingContext";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { linkDreamAssociations } from "@/domain/narrativeEngine";
@@ -36,6 +37,7 @@ const lenses = [
 
 function DreamLabPage() {
   const { addThought, vaultId, busy, analysisThoughts: thoughts } = useThoughts();
+  const { memoryAllowed } = useOnboarding();
   const { mode: safetyMode } = useSafety();
   const [dream, setDream] = useState("");
   const [association, setAssociation] = useState("");
@@ -123,7 +125,9 @@ function DreamLabPage() {
             </Link>
           )}
           <button
-            disabled={safetyMode !== "normal" || !vaultId || busy || !dream.trim()}
+            disabled={
+              !memoryAllowed || safetyMode !== "normal" || !vaultId || busy || !dream.trim()
+            }
             onClick={() => void save()}
             className="px-4 py-2 rounded-lg bg-primary text-primary-foreground disabled:opacity-50"
           >

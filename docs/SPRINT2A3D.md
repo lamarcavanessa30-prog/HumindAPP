@@ -1,0 +1,26 @@
+# Sprint 2A.3d — Onboarding e accesso leggero
+
+Anteprima locale, dati sintetici. Nessuna beta, credenziali reali, account, deploy, spesa o provider AI.
+
+## Contratto
+
+- Prima visita anche da URL profondo: il rendering delle funzionalità aspetta la lettura/verifica della scelta nel browser. Due tutele obbligatorie: presa visione dei limiti (non terapeuta/emergenza, niente diagnosi o soccorso automatico), e scelta esplicita, senza preselezione, sulla memoria; il rifiuto permette l'accesso e l'uso senza memoria. Risorse visibili anche durante la verifica. Il 112 è per emergenze in Italia/UE; Telefono Amico Italia 02 2327 2327 è per ascolto non urgente, non sostituisce il 112. Nessuna chiamata automatica.
+- Fonti ufficiali verificate 29/12/2026: https://digital-strategy.ec.europa.eu/it/policies/112 e https://www.telefonoamico.it/cosa-facciamo/come-contattarci/. Link alle fonti senza orari hardcoded.
+- Scelta versionata locale `humind.onboarding.privacy.v1`: contiene solo versione, conferma limiti, allow/deny; non contiene identificatori, nome, terapia o testo. Malformazione, versione ignota, errore di lettura o scrittura: nessuna autorizzazione. Rifiuto temporaneo anche se non si riesce a persisterlo, con avviso esplicito (non promessa di propagazione ad altre schede). Ascolto/aiuto disponibili senza vault.
+- Disattivare la memoria sospende nuove note, creazione vault, archivio conversazioni, import legacy, concessione di nuovi consensi, recupero, Insight/Mappa/Dream Lab longitudinali e documenti. Verifica fresca prima di recupero e al commit cifrato, anche in caso di revoca da altra scheda. Cambio scelta smonta route e anteprime. La scelta è globale per l'origine/browser, non autentica l'utente. Si possono aprire e consultare vault preesistenti, esportare esplicitamente, revocare singoli consensi e cancellare. Riabilitando, i consensi preesistenti tornano efficaci: dichiarato nella UI. Nessuna cancellazione automatica.
+- Massimo tre domande facoltative: nome/soprannome, terapia sì/no/non rispondo, obiettivo fra incontri. Dopo le tutele si possono saltare tutte; Profilo offre completamento/modifica/cancellazione. Per minimizzare i dati sensibili del prototipo non si persiste alcuna risposta; restano in RAM per la scheda (nome per saluto), scartate a ricarica, cambio/blocco vault, cancellazione e supporto. Non alimentano analisi, report, memoria o provider. Persistenza cifrata del profilo da valutare solo con il disegno account/privacy futuro, non aggiunta a questo sprint.
+- H-02 non modificato: aiuta anche durante l'onboarding; se supporto attivo niente abilitazione della memoria o domande facoltative, ma rifiuto e accesso alle risorse/diritti possibili. Nessuna valutazione clinica.
+- Intro concept resta raggiungibile da Home ma non è più una seconda barriera. Home non attribuisce al visitatore esempi inventati di ricordi, e non mostra la nota più recente con memoria disabilitata. Design definitivo in 2C.
+
+## Collaudo browser da svolgere — una scheda e origine isolata
+
+1. Aprire direttamente /chat nell'origine QA nuova. Da tastiera verificare focus, 112/Telefono Amico, nessuna chiamata; pulsante Continua disabilitato senza entrambe le tutele. Selezionare "Continua senza memoria", confermare limiti, proseguire e saltare le tre domande. Chat raggiungibile. Verificare che refresh e URL diretto non richiedano nuovamente la scelta.
+2. Chat di sessione e segreta utilizzabili; conservazione conversazioni non selezionabile, nessuna azione salva; Profilo non consente creare vault. Insight e Mappa senza fonti; Dream Lab senza salvataggio. Verificare Home senza recupero.
+3. Profilo: compilare (es. nome 'QA Demo', terapia non rispondo, pensieri), salvare, rivedere e cancellare. Verificare assenza risposte nel localStorage/sessionStorage, report, export; refresh azzera risposte. Compilazione non obbliga memoria.
+4. Abilitare in Profilo, creare vault sintetico; annotare due fonti a scopo test. Consensi granulari restano false di default. Abilitare una nota per chat e analisi. Conservare una conversazione esplicita; preparare un report.
+5. Disattivare memoria in Profilo. Nuovi salvataggi, opt-in conversazioni, migrazione, nuovi consensi e documenti disabilitati; nessun recupero in nuova chat o Home. Diario visualizza dati già esistenti; revoche, export esplicito e cancellazione restano disponibili. Bloccare/riaprire vault con memoria off. Riabilitando verificare consensi non revocati; quelli revocati non tornano. Riportare la memoria off e cancellare il vault di prova.
+6. Verificare a 375 px (anche 360), tastiera, focus, console, reload, URL diretto. Per H-02 attivare supporto attraverso interfaccia Aiuto e sicurezza e provare gate memoria, nuova nota, report, accesso dati; supporto deve rimanere attivo. Non inserire dati reali.
+7. Chiudere con verbale della build esatta. CI/HTTP non equivalgono a collaudo Edge. H-02 richiede revisione qualificata minima prima di dati/utenti reali.
+
+## Limiti
+Scelta locale non equivale a raccolta formale di consenso legale; il prodotto reale richiede revisione privacy/safety. Nessuna protezione forense da screenshot, copie o dati esterni. Nessun aggiornamento dello schema del vault; la scelta è indipendente dai vault e solo per questa origine. Prima di usare un'altra build sulla stessa origine, verificare compatibilità.

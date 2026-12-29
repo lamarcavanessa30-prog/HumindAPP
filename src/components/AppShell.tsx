@@ -1,3 +1,4 @@
+import { useOnboarding } from "@/domain/onboardingContext";
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import {
   BookMarked,
@@ -42,6 +43,7 @@ const secondaryNav = [
 export function AppShell() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { addThought, vaultId, busy, error } = useThoughts();
+  const { memoryAllowed, choice, warning } = useOnboarding();
   const { mode: safetyMode } = useSafety();
   const canRender = mayRenderAppRoute(pathname, safetyMode);
   const [captureOpen, setCaptureOpen] = useState(false);
@@ -56,7 +58,7 @@ export function AppShell() {
     setThought("");
     setTag("Riflessione");
     setCaptureOpen(false);
-  }, [vaultId]);
+  }, [vaultId, memoryAllowed]);
 
   useEffect(() => {
     if (safetyMode === "support") {
@@ -167,13 +169,18 @@ export function AppShell() {
       >
         <div className="shrink-0 px-5 py-2 text-xs bg-secondary border-b border-border/60">
           Anteprima tecnica · solo dati sintetici.{" "}
-          {vaultId ? (
+          {!memoryAllowed ? (
+            <Link to="/profilo" className="underline">
+              Memoria disattivata · impostazioni
+            </Link>
+          ) : vaultId ? (
             "Vault locale aperto."
           ) : (
             <Link to="/profilo" className="underline">
               Apri il vault per conservare note.
             </Link>
           )}
+          {warning && <p role="alert">{warning}</p>}
           {error && (
             <p role="alert" className="mt-1 text-destructive">
               {error}
@@ -182,7 +189,7 @@ export function AppShell() {
         </div>
         <CrisisSupport />
         {canRender ? (
-          <Outlet key={vaultId ?? "locked"} />
+          <Outlet key={`${vaultId ?? "locked"}:${choice}:${memoryAllowed}`} />
         ) : (
           <section className="px-6 py-10 max-w-3xl space-y-4" aria-label="Spazio di supporto">
             <h1 className="font-display text-3xl">
@@ -210,7 +217,7 @@ export function AppShell() {
         )}
       </main>
 
-      {safetyMode === "normal" && pathname !== "/" && pathname !== "/chat" && (
+      {memoryAllowed && safetyMode === "normal" && pathname !== "/" && pathname !== "/chat" && (
         <Button
           ref={captureTrigger}
           onClick={() => setCaptureOpen(true)}
@@ -220,7 +227,10 @@ export function AppShell() {
         </Button>
       )}
 
-      <Dialog open={captureOpen && safetyMode === "normal"} onOpenChange={setCaptureOpen}>
+      <Dialog
+        open={captureOpen && memoryAllowed && safetyMode === "normal"}
+        onOpenChange={setCaptureOpen}
+      >
         <DialogContent
           className="z-[60] w-[calc(100%_-_2rem)] max-w-xl max-h-[90dvh] overflow-y-auto rounded-xl bg-card p-6 shadow-float md:p-8"
           onOpenAutoFocus={(event) => {
@@ -276,7 +286,9 @@ export function AppShell() {
             </Button>
             <Button
               onClick={saveThought}
-              disabled={safetyMode !== "normal" || !thought.trim() || !vaultId || busy}
+              disabled={
+                !memoryAllowed || safetyMode !== "normal" || !thought.trim() || !vaultId || busy
+              }
             >
               Conserva
             </Button>

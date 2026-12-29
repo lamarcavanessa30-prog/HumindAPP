@@ -1895,3 +1895,54 @@ test("2A.3c: original encrypted array payload opens and upgrades without losing 
   assert.deepEqual(reopened.list(), [existing]);
   assert.deepEqual(reopened.listConversations(), [c]);
 });
+
+test("onboarding: notice and an explicit allow or deny are both required; unknown versions fail closed", async () => {
+  const onboarding = await import("../src/domain/onboardingState.ts");
+  const s = storage();
+  assert.equal(onboarding.readMemoryChoice(s), null);
+  assert.equal(onboarding.writeMemoryChoice(s, false, "allow"), false);
+  assert.equal(onboarding.writeMemoryChoice(s, true, null), false);
+  assert.equal(onboarding.readMemoryChoice(s), null);
+  assert.equal(onboarding.writeMemoryChoice(s, true, "deny"), true);
+  assert.equal(onboarding.readMemoryChoice(s), "deny");
+  assert.equal(onboarding.memoryEnabled(s, "deny"), false);
+  assert.equal(onboarding.writeMemoryChoice(s, true, "allow"), true);
+  assert.equal(onboarding.memoryEnabled(s, "allow"), true);
+  s.setItem(
+    onboarding.MEMORY_CHOICE_KEY,
+    JSON.stringify({ version: 99, noticeAccepted: true, memory: "allow" }),
+  );
+  assert.equal(onboarding.readMemoryChoice(s), null);
+  assert.equal(onboarding.memoryEnabled(s, "allow"), false);
+});
+
+test("onboarding: a live denial, removal or read/write failure cannot authorize memory", async () => {
+  const onboarding = await import("../src/domain/onboardingState.ts");
+  const s = storage();
+  onboarding.writeMemoryChoice(s, true, "allow");
+  assert.equal(onboarding.memoryEnabled(s, "allow"), true);
+  onboarding.writeMemoryChoice(s, true, "deny");
+  assert.equal(onboarding.memoryEnabled(s, "allow"), false);
+  s.removeItem(onboarding.MEMORY_CHOICE_KEY);
+  assert.equal(onboarding.memoryEnabled(s, "allow"), false);
+  const blocked = {
+    getItem() {
+      throw Error("blocked");
+    },
+    setItem() {
+      throw Error("blocked");
+    },
+  };
+  assert.equal(onboarding.readMemoryChoice(blocked), null);
+  assert.equal(onboarding.writeMemoryChoice(blocked, true, "allow"), false);
+  assert.equal(onboarding.memoryEnabled(blocked, "allow"), false);
+});
+
+test("onboarding: revocation during vault creation cancels the encrypted write", async () => {
+  const { openVault } = await import("../src/domain/thoughtVault.ts");
+  const s = storage();
+  await assert.rejects(
+    openVault(s, "onboarding-denied", "synthetic passphrase test", true, () => false),
+  );
+  assert.equal(s.getItem("humind.vault.v1.onboarding-denied"), null);
+});

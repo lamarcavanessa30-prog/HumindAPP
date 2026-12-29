@@ -1,3 +1,4 @@
+import { useOnboarding } from "@/domain/onboardingContext";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -125,7 +126,8 @@ function formatThoughtRef(createdAt: string) {
 }
 
 function ChatPage() {
-  const { addThought, getCurrentThoughts, vaultId, busy, archiveTurn } = useThoughts();
+  const { addThought, getMemoryThoughts, vaultId, busy, archiveTurn } = useThoughts();
+  const { memoryAllowed, getMemoryAllowed } = useOnboarding();
   const [privacy, setPrivacy] = useState<ConversationPrivacy>("session");
   const privacyRef = useRef<ConversationPrivacy>("session");
   const sessionScope = useRef(0);
@@ -171,7 +173,7 @@ function ChatPage() {
   const switchPrivacy = (next: ConversationPrivacy, close = false) => {
     if (
       (!close && getMode() !== "normal") ||
-      (next === "retain" && !vaultId) ||
+      (next === "retain" && (!vaultId || !getMemoryAllowed())) ||
       sending.current ||
       busy
     )
@@ -375,7 +377,7 @@ function ChatPage() {
       return;
     }
     // Retained replies deliberately do not copy private notes into the transcript.
-    const thoughts = privacyRef.current === "session" && vaultId ? getCurrentThoughts() : [];
+    const thoughts = privacyRef.current === "session" && vaultId ? getMemoryThoughts() : [];
     if (!thoughts) return;
     const recentConversation: ConversationPipelineMessage[] = messages.slice(-6).map((message) => ({
       role: message.from === "me" ? "user" : "assistant",
@@ -492,7 +494,7 @@ function ChatPage() {
                 className="max-w-full rounded-lg border bg-background p-2 text-sm"
               >
                 <option value="session">Chat di sessione</option>
-                <option value="retain" disabled={!vaultId}>
+                <option value="retain" disabled={!vaultId || !memoryAllowed}>
                   Conserva le conversazioni
                 </option>
                 <option value="secret">Chat segreta</option>
@@ -517,8 +519,11 @@ function ChatPage() {
               ? "HuMind non conserva questa chat; non può impedire screenshot, copie o export esterni."
               : privacy === "retain"
                 ? "Salvataggio dei nuovi scambi nel vault cifrato. Nessun recupero di note, consenso alle analisi o ai report automatico."
-                : "Nessun salvataggio automatico. Puoi scegliere di salvare una singola nota."}
+                : memoryAllowed
+                  ? "Nessun salvataggio automatico. Puoi scegliere di salvare una singola nota."
+                  : "Memoria disattivata: nessun salvataggio o recupero dal vault."}
             {!vaultId &&
+              memoryAllowed &&
               privacy === "session" &&
               " Apri il vault nel profilo per conservare conversazioni."}
           </p>
@@ -656,6 +661,7 @@ function ChatPage() {
                     <p className="leading-relaxed whitespace-pre-wrap break-words">{m.text}</p>
                     {privacy !== "secret" &&
                       vaultId &&
+                      memoryAllowed &&
                       !safetyHold &&
                       !isSafetyBlocked(assessSafety(m.text)) && (
                         <button

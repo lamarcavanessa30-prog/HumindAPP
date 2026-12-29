@@ -1,3 +1,5 @@
+import { OnboardingProvider } from "@/domain/OnboardingProvider";
+import { OnboardingGate } from "@/components/Onboarding";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -131,10 +133,14 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <SafetyProvider>
-        <ThoughtsProvider>
-          {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-          <Outlet />
-        </ThoughtsProvider>
+        <OnboardingProvider>
+          <ThoughtsProvider>
+            <OnboardingGate>
+              {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+              <Outlet />
+            </OnboardingGate>
+          </ThoughtsProvider>
+        </OnboardingProvider>
       </SafetyProvider>
     </QueryClientProvider>
   );
