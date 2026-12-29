@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Sparkles, Send, BookMarked } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { composeNarrativeReply, type NarrativeEvidence } from "@/domain/narrativeEngine";
@@ -22,6 +23,7 @@ import {
   runConversationPipeline,
   type ConversationPipelineMessage,
 } from "@/domain/conversationPipeline";
+import { mayArchiveConversation, type ConversationPrivacy } from "@/domain/conversationArchive";
 import { useThoughts } from "@/domain/ThoughtsProvider";
 
 export const Route = createFileRoute("/_app/chat")({
@@ -123,7 +125,14 @@ function formatThoughtRef(createdAt: string) {
 }
 
 function ChatPage() {
-  const { addThought, getCurrentThoughts, vaultId, busy } = useThoughts();
+  const { addThought, getCurrentThoughts, vaultId, busy, archiveTurn } = useThoughts();
+  const [privacy, setPrivacy] = useState<ConversationPrivacy>("session");
+  const privacyRef = useRef<ConversationPrivacy>("session");
+  const sessionScope = useRef(0);
+  const archiveId = useRef("");
+  const sending = useRef(false);
+  const [archiveError, setArchiveError] = useState("");
+  const [archiving, setArchiving] = useState(false);
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const { mode: safetyMode, getMode, inspect } = useSafety();
   const safetyHold = safetyMode !== "normal";
@@ -148,6 +157,92 @@ function ChatPage() {
     },
   ]);
   const [input, setInput] = useState("");
+  const initialMessage = (next: ConversationPrivacy): Msg => ({
+    id: "intro",
+    from: "ai",
+    level: "ascolto",
+    text:
+      next === "secret"
+        ? "Chat segreta. Questo spazio non recupera ricordi e non conserva messaggi. Il supporto di sicurezza resta disponibile."
+        : next === "retain"
+          ? "Conversazione conservata nel vault: i nuovi scambi vengono archiviati, senza consenso automatico alle analisi. Motore locale di prova, senza recupero di note."
+          : "Questa è una conversazione di prova: il motore locale può riconoscere alcune dichiarazioni e cercare note autorizzate. Non usa ancora un modello AI. Nessun salvataggio automatico.",
+  });
+  const switchPrivacy = (next: ConversationPrivacy, close = false) => {
+    if (
+      (!close && getMode() !== "normal") ||
+      (next === "retain" && !vaultId) ||
+      sending.current ||
+      busy
+    )
+      return;
+    if (!close && next === privacyRef.current) return;
+    if (
+      (messages.some((m) => m.from === "me") || input.trim()) &&
+      !window.confirm(
+        "Chiudere questa conversazione e iniziarne una nuova? I messaggi non conservati saranno persi.",
+      )
+    )
+      return;
+    sessionScope.current++;
+    archiveId.current = next === "retain" ? crypto.randomUUID() : "";
+    privacyRef.current = next;
+    setPrivacy(next);
+    setMessages([initialMessage(next)]);
+    setInput("");
+    setSavedIds([]);
+    setArchiveError("");
+    setPendingDepth(null);
+    setAdvancedOffer(null);
+    setAcknowledgedAdvanced({});
+    setDepthPanelOpen(false);
+    offeredDepths.current.clear();
+    setModeId(next === "secret" || getMode() !== "normal" ? "ascolto" : DEFAULT_CONVERSATION_MODE);
+    setDepthId("ascolto");
+  };
+  useEffect(() => {
+    const invalidateScope = () => {
+      sessionScope.current++;
+    };
+    const closeOnLeave = () => {
+      invalidateScope();
+      archiveId.current = "";
+      const previous = privacyRef.current;
+      privacyRef.current = "session";
+      flushSync(() => {
+        setPrivacy("session");
+        setMessages([
+          {
+            id: "intro",
+            from: "ai",
+            text:
+              previous === "secret"
+                ? "Chat segreta chiusa. Nessun messaggio conservato."
+                : "Conversazione di sessione chiusa.",
+            level: "ascolto",
+          },
+        ]);
+        setInput("");
+        setSavedIds([]);
+        setPendingDepth(null);
+        setAdvancedOffer(null);
+        setAcknowledgedAdvanced({});
+        setArchiveError("");
+        setModeId("ascolto");
+        setDepthId("ascolto");
+      });
+    };
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) closeOnLeave();
+    };
+    window.addEventListener("pagehide", closeOnLeave);
+    window.addEventListener("pageshow", onPageShow);
+    return () => {
+      invalidateScope();
+      window.removeEventListener("pagehide", closeOnLeave);
+      window.removeEventListener("pageshow", onPageShow);
+    };
+  }, []);
   useEffect(() => {
     const list = messageListRef.current;
     if (list) list.scrollTop = list.scrollHeight;
@@ -165,6 +260,7 @@ function ChatPage() {
   // Restore only the user's mode preference. Conversation content stays out of localStorage.
   useEffect(() => {
     if (safetyMode === "checking") return;
+    if (privacyRef.current === "secret" && safetyMode === "normal") return;
     if (safetyMode === "support") {
       setModeId("ascolto");
       setDepthId("ascolto");
@@ -185,12 +281,13 @@ function ChatPage() {
 
   // TODO: Replace local preference persistence with the future conversation backend.
   useEffect(() => {
-    if (modeRestored && safetyMode === "normal") saveConversationModePreference(modeId);
-  }, [modeId, modeRestored, safetyMode]);
+    if (modeRestored && safetyMode === "normal" && privacy === "session")
+      saveConversationModePreference(modeId);
+  }, [modeId, modeRestored, safetyMode, privacy]);
 
   const depth = DEPTHS.find((d) => d.id === depthId) ?? DEPTHS[1];
   const requestDepth = (next: Depth) => {
-    if (getMode() !== "normal") return;
+    if (getMode() !== "normal" || privacyRef.current === "secret") return;
     if (isAdvancedConversationDepth(next.id) && !acknowledgedAdvanced[next.id]) {
       openDepthDialog(next);
       return;
@@ -219,7 +316,7 @@ function ChatPage() {
   };
 
   const confirmAdvanced = () => {
-    if (!pendingDepth || getMode() !== "normal") return;
+    if (!pendingDepth || getMode() !== "normal" || privacyRef.current === "secret") return;
     setAcknowledgedAdvanced((a) => ({ ...a, [pendingDepth.id]: true }));
     setModeId(pendingDepth.id);
     applyDepth(pendingDepth);
@@ -228,15 +325,15 @@ function ChatPage() {
   };
 
   const activateAutomaticMode = () => {
-    if (getMode() !== "normal") return;
+    if (getMode() !== "normal" || privacyRef.current === "secret") return;
     dismissAdvanced();
     setDepthPanelOpen(false);
     setModeId(DEFAULT_CONVERSATION_MODE);
   };
 
-  const send = () => {
+  const send = async () => {
     const text = input.trim();
-    if (!text || text.length > 20000 || getMode() === "checking") return;
+    if (!text || text.length > 20000 || getMode() === "checking" || sending.current || busy) return;
     const id = crypto.randomUUID();
     setInput("");
     const userMessage: Msg = { id, from: "me", text };
@@ -263,8 +360,22 @@ function ChatPage() {
       ]);
       return;
     }
-    // Before any new memory-dependent work, reject stale authorization snapshots.
-    const thoughts = vaultId ? getCurrentThoughts() : [];
+    if (privacyRef.current === "secret") {
+      // No cognitive pipeline, memory lookup, advanced adaptation or persistence.
+      setMessages((m) => [
+        ...m,
+        userMessage,
+        {
+          id: crypto.randomUUID(),
+          from: "ai",
+          text: "Ti ascolto. Se vuoi, puoi raccontarmi ancora quello che desideri condividere.",
+          level: "ascolto",
+        },
+      ]);
+      return;
+    }
+    // Retained replies deliberately do not copy private notes into the transcript.
+    const thoughts = privacyRef.current === "session" && vaultId ? getCurrentThoughts() : [];
     if (!thoughts) return;
     const recentConversation: ConversationPipelineMessage[] = messages.slice(-6).map((message) => ({
       role: message.from === "me" ? "user" : "assistant",
@@ -303,6 +414,7 @@ function ChatPage() {
       setAdvancedOffer(DEPTHS.find((d) => d.id === offer) ?? null);
     }
     setDepthId(nextDepth);
+    const reply = composeNarrativeReply(result.promptContext, result.extraction, nextDepth);
     const current = DEPTHS.find((d) => d.id === nextDepth) ?? DEPTHS[0];
     setMessages((m) => [
       ...m,
@@ -310,11 +422,41 @@ function ChatPage() {
       {
         id: crypto.randomUUID(),
         from: "ai",
-        text: composeNarrativeReply(result.promptContext, result.extraction, nextDepth),
+        text: reply,
         level: current.id,
         refs: nextDepth === "ascolto" ? [] : result.promptContext.memoryEvidence,
       },
     ]);
+    if (privacyRef.current === "retain") {
+      const scope = sessionScope.current;
+      const activeId = archiveId.current;
+      const eligible = () =>
+        mayArchiveConversation(
+          privacyRef.current,
+          getMode(),
+          sessionScope.current === scope && archiveId.current === activeId,
+        );
+      sending.current = true;
+      setArchiving(true);
+      try {
+        const saved = await archiveTurn(
+          activeId,
+          { id, createdAt: new Date().toISOString(), user: text, assistant: reply },
+          eligible,
+        );
+        if (!saved && eligible()) {
+          setArchiveError(
+            "Ultimo scambio non archiviato. Per evitare un archivio incompleto, la conservazione di questa conversazione è terminata. Gli scambi già conservati restano nel vault.",
+          );
+          privacyRef.current = "session";
+          setPrivacy("session");
+          sessionScope.current++;
+        }
+      } finally {
+        sending.current = false;
+        setArchiving(false);
+      }
+    }
   };
 
   return (
@@ -339,82 +481,139 @@ function ChatPage() {
             </div>
           </div>
 
-          {/* Depth selector: compact mobile header, expanded controls on desktop. */}
-          <button
-            type="button"
-            className="md:hidden text-xs underline"
-            aria-expanded={depthPanelOpen}
-            aria-controls="depth-controls"
-            onClick={() => setDepthPanelOpen((open) => !open)}
-          >
-            {depthPanelOpen ? "Nascondi modalità" : "Scegli profondità"}
-          </button>
-          <div
-            id="depth-controls"
-            className={
-              depthPanelOpen
-                ? "block max-h-[34dvh] overflow-y-auto md:max-h-none md:overflow-visible"
-                : "hidden md:block"
-            }
-          >
-            <div className="flex items-center justify-between mb-2">
-              <div className="text-[11px] uppercase tracking-widest text-muted-foreground">
-                Profondità della conversazione
-              </div>
-              <div className="text-[11px] text-muted-foreground hidden md:block">
-                Puoi cambiarla in qualsiasi momento.
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <button
-                onClick={activateAutomaticMode}
-                title={AUTO_MODE.description}
-                aria-pressed={modeId === DEFAULT_CONVERSATION_MODE}
-                disabled={safetyHold}
-                className={[
-                  "inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-sm border transition disabled:opacity-50 disabled:cursor-not-allowed",
-                  modeId === DEFAULT_CONVERSATION_MODE
-                    ? "bg-secondary border-border ring-2 ring-primary/30"
-                    : "border-border/60 text-muted-foreground hover:text-foreground hover:bg-muted/60",
-                ].join(" ")}
+          <div className="flex flex-wrap gap-2 items-center text-xs">
+            <label className="min-w-0">
+              Privacy chat{" "}
+              <select
+                aria-label="Privacy chat"
+                value={privacy}
+                disabled={busy || archiving || safetyHold}
+                onChange={(e) => switchPrivacy(e.target.value as ConversationPrivacy)}
+                className="max-w-full rounded-lg border bg-background p-2 text-sm"
               >
-                <Sparkles className="size-3.5" />
-                <span
-                  className={
-                    modeId === DEFAULT_CONVERSATION_MODE ? "text-foreground font-medium" : ""
-                  }
-                >
-                  {AUTO_MODE.label}
-                </span>
+                <option value="session">Chat di sessione</option>
+                <option value="retain" disabled={!vaultId}>
+                  Conserva le conversazioni
+                </option>
+                <option value="secret">Chat segreta</option>
+              </select>
+            </label>
+            <button
+              type="button"
+              className="underline"
+              disabled={busy || archiving}
+              onClick={() => switchPrivacy("session", true)}
+            >
+              {privacy === "secret" ? "Chiudi chat segreta" : "Nuova conversazione"}
+            </button>
+            {vaultId && privacy !== "secret" && (
+              <Link to="/diario" hash="conversazioni" className="underline">
+                Archivio conversazioni
+              </Link>
+            )}
+          </div>
+          <p className="text-xs text-muted-foreground" role="status">
+            {privacy === "secret"
+              ? "HuMind non conserva questa chat; non può impedire screenshot, copie o export esterni."
+              : privacy === "retain"
+                ? "Salvataggio dei nuovi scambi nel vault cifrato. Nessun recupero di note, consenso alle analisi o ai report automatico."
+                : "Nessun salvataggio automatico. Puoi scegliere di salvare una singola nota."}
+            {!vaultId &&
+              privacy === "session" &&
+              " Apri il vault nel profilo per conservare conversazioni."}
+          </p>
+          {archiveError && (
+            <p role="alert" className="text-xs text-destructive">
+              {archiveError}
+            </p>
+          )}
+          {archiving && (
+            <p role="status" className="text-xs">
+              Conservazione in corso…
+            </p>
+          )}
+          {/* Depth selector: compact mobile header, expanded controls on desktop. */}
+          {privacy !== "secret" && (
+            <>
+              <button
+                type="button"
+                className="md:hidden text-xs underline"
+                aria-expanded={depthPanelOpen}
+                aria-controls="depth-controls"
+                onClick={() => setDepthPanelOpen((open) => !open)}
+              >
+                {depthPanelOpen ? "Nascondi modalità" : "Scegli profondità"}
               </button>
-              {DEPTHS.map((d) => {
-                const active = modeId !== DEFAULT_CONVERSATION_MODE && d.id === depth.id;
-                return (
+              <div
+                id="depth-controls"
+                className={
+                  depthPanelOpen
+                    ? "block max-h-[34dvh] overflow-y-auto md:max-h-none md:overflow-visible"
+                    : "hidden md:block"
+                }
+              >
+                <div className="flex items-center justify-between mb-2">
+                  <div className="text-[11px] uppercase tracking-widest text-muted-foreground">
+                    Profondità della conversazione
+                  </div>
+                  <div className="text-[11px] text-muted-foreground hidden md:block">
+                    Puoi cambiarla in qualsiasi momento.
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2">
                   <button
-                    key={d.id}
-                    onClick={() => requestDepth(d)}
-                    title={d.description}
-                    aria-pressed={active}
+                    onClick={activateAutomaticMode}
+                    title={AUTO_MODE.description}
+                    aria-pressed={modeId === DEFAULT_CONVERSATION_MODE}
                     disabled={safetyHold}
                     className={[
                       "inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-sm border transition disabled:opacity-50 disabled:cursor-not-allowed",
-                      active
-                        ? `bg-secondary border-border ring-2 ${d.ring}`
+                      modeId === DEFAULT_CONVERSATION_MODE
+                        ? "bg-secondary border-border ring-2 ring-primary/30"
                         : "border-border/60 text-muted-foreground hover:text-foreground hover:bg-muted/60",
                     ].join(" ")}
                   >
-                    <span className={`size-2 rounded-full ${d.dot}`} />
-                    <span className={active ? "text-foreground font-medium" : ""}>{d.label}</span>
+                    <Sparkles className="size-3.5" />
+                    <span
+                      className={
+                        modeId === DEFAULT_CONVERSATION_MODE ? "text-foreground font-medium" : ""
+                      }
+                    >
+                      {AUTO_MODE.label}
+                    </span>
                   </button>
-                );
-              })}
-            </div>
-            <p className="mt-2 text-xs text-muted-foreground italic">
-              Hu-Mind osserva il modo in cui scrivi e adatta naturalmente profondità, ritmo e stile
-              della conversazione. Puoi sempre scegliere manualmente una modalità.
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">{depth.guide}</p>
-          </div>
+                  {DEPTHS.map((d) => {
+                    const active = modeId !== DEFAULT_CONVERSATION_MODE && d.id === depth.id;
+                    return (
+                      <button
+                        key={d.id}
+                        onClick={() => requestDepth(d)}
+                        title={d.description}
+                        aria-pressed={active}
+                        disabled={safetyHold}
+                        className={[
+                          "inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-sm border transition disabled:opacity-50 disabled:cursor-not-allowed",
+                          active
+                            ? `bg-secondary border-border ring-2 ${d.ring}`
+                            : "border-border/60 text-muted-foreground hover:text-foreground hover:bg-muted/60",
+                        ].join(" ")}
+                      >
+                        <span className={`size-2 rounded-full ${d.dot}`} />
+                        <span className={active ? "text-foreground font-medium" : ""}>
+                          {d.label}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="mt-2 text-xs text-muted-foreground italic">
+                  Hu-Mind osserva il modo in cui scrivi e adatta naturalmente profondità, ritmo e
+                  stile della conversazione. Puoi sempre scegliere manualmente una modalità.
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">{depth.guide}</p>
+              </div>
+            </>
+          )}
 
           <p className="hidden md:block text-xs text-muted-foreground">
             Motore locale a regole e concetti. Collegamenti da verificare, non interpretazioni o
@@ -455,25 +654,28 @@ function ChatPage() {
                 {m.from === "me" ? (
                   <div className="min-w-0 max-w-[85%] md:max-w-[78%] rounded-2xl rounded-tr-sm px-5 py-3 bg-primary text-primary-foreground shadow-soft">
                     <p className="leading-relaxed whitespace-pre-wrap break-words">{m.text}</p>
-                    {vaultId && !safetyHold && !isSafetyBlocked(assessSafety(m.text)) && (
-                      <button
-                        disabled={busy || savedIds.includes(m.id)}
-                        className="mt-2 text-xs underline disabled:opacity-70"
-                        onClick={async () => {
-                          if (
-                            await addThought({
-                              text: m.text,
-                              source: "chat",
-                              originId: m.id,
-                              tags: ["Conversazione"],
-                            })
-                          )
-                            setSavedIds((ids) => [...ids, m.id]);
-                        }}
-                      >
-                        {savedIds.includes(m.id) ? "Salvato nel Diario" : "Salva nel Diario"}
-                      </button>
-                    )}
+                    {privacy !== "secret" &&
+                      vaultId &&
+                      !safetyHold &&
+                      !isSafetyBlocked(assessSafety(m.text)) && (
+                        <button
+                          disabled={busy || savedIds.includes(m.id)}
+                          className="mt-2 text-xs underline disabled:opacity-70"
+                          onClick={async () => {
+                            if (
+                              await addThought({
+                                text: m.text,
+                                source: "chat",
+                                originId: m.id,
+                                tags: ["Conversazione"],
+                              })
+                            )
+                              setSavedIds((ids) => [...ids, m.id]);
+                          }}
+                        >
+                          {savedIds.includes(m.id) ? "Salvato nel Diario" : "Salva nel Diario"}
+                        </button>
+                      )}
                   </div>
                 ) : (
                   <div className="min-w-0 max-w-[85%] md:max-w-[78%]">
@@ -538,6 +740,7 @@ function ChatPage() {
           <textarea
             ref={composerRef}
             aria-label="Scrivi un messaggio"
+            autoComplete="off"
             maxLength={20000}
             value={input}
             onChange={(e) => setInput(e.target.value)}
@@ -557,8 +760,8 @@ function ChatPage() {
           />
           <button
             aria-label="Invia messaggio"
-            onClick={send}
-            disabled={!input.trim() || safetyMode === "checking"}
+            onClick={() => void send()}
+            disabled={!input.trim() || safetyMode === "checking" || archiving || busy}
             className="size-10 shrink-0 disabled:opacity-50 grid place-items-center rounded-xl bg-primary text-primary-foreground hover:opacity-90 transition shadow-soft"
           >
             <Send className="size-4" />
@@ -567,13 +770,17 @@ function ChatPage() {
         <div className="max-w-3xl mx-auto mt-2 text-[10px] md:text-[11px] text-muted-foreground text-center">
           {safetyHold
             ? "Nessuna nuova nota salvata durante la sospensione delle analisi."
-            : "Nessun salvataggio automatico. Per conservare una nota, apri il vault nel profilo e scegli Salva nel Diario."}
+            : privacy === "secret"
+              ? "Nessuna memoria, analisi o esportazione della chat. Il supporto di sicurezza resta attivo."
+              : privacy === "retain"
+                ? "Gli scambi vengono conservati solo in questa conversazione; la scelta non vale per altre sessioni."
+                : "Nessun salvataggio automatico. Per conservare una nota, apri il vault nel profilo e scegli Salva nel Diario."}
         </div>
       </div>
 
       {/* Focus-trapped, accessible confirmation: default focus is the non-activating action. */}
       <Dialog
-        open={!!pendingDepth && !safetyHold}
+        open={!!pendingDepth && !safetyHold && privacy !== "secret"}
         onOpenChange={(open) => {
           if (!open) dismissAdvanced();
         }}

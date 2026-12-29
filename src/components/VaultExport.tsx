@@ -1,19 +1,26 @@
 import { useEffect, useRef, useState } from "react";
 import { buildVaultExport } from "@/domain/thoughtVault";
+import type { ArchivedConversation } from "@/domain/conversationArchive";
 import type { Thought } from "@/domain/thoughts";
 
-type Prepared = ReturnType<typeof buildVaultExport> & { url: string; snapshot: Thought[] };
+type Prepared = ReturnType<typeof buildVaultExport> & {
+  url: string;
+  snapshot: Thought[];
+  archive: ArchivedConversation[];
+};
 
 // The explicit second click on a real link avoids racing URL revocation against the download.
 // The browser/OS owns the download; we never claim the file was saved.
 export function VaultExport({
   thoughts,
+  conversations,
   busy,
-  verifyVault,
+  verifyExportSnapshot,
 }: {
   thoughts: Thought[];
+  conversations: ArchivedConversation[];
   busy: boolean;
-  verifyVault: () => boolean;
+  verifyExportSnapshot: (notes: Thought[], archive: ArchivedConversation[]) => boolean;
 }) {
   const [prepared, setPrepared] = useState<Prepared | null>(null);
   const [showJson, setShowJson] = useState(false);
@@ -27,8 +34,11 @@ export function VaultExport({
       if (resource.current) URL.revokeObjectURL(resource.current);
       resource.current = null;
     };
-  }, [thoughts]);
-  const current = !busy && prepared?.snapshot === thoughts ? prepared : null;
+  }, [thoughts, conversations]);
+  const current =
+    !busy && prepared?.snapshot === thoughts && prepared.archive === conversations
+      ? prepared
+      : null;
   const close = () => {
     if (resource.current) URL.revokeObjectURL(resource.current);
     resource.current = null;
@@ -38,12 +48,12 @@ export function VaultExport({
   };
   const prepare = () => {
     close();
-    if (!verifyVault()) return;
+    if (!verifyExportSnapshot(thoughts, conversations)) return;
     try {
-      const result = buildVaultExport(thoughts);
+      const result = buildVaultExport(thoughts, conversations);
       const url = URL.createObjectURL(new Blob([result.json], { type: "application/json" }));
       resource.current = url;
-      setPrepared({ ...result, url, snapshot: thoughts });
+      setPrepared({ ...result, url, snapshot: thoughts, archive: conversations });
     } catch {
       setError(true);
     }
@@ -54,8 +64,9 @@ export function VaultExport({
         Prepara esportazione JSON
       </button>
       <p className="text-xs text-muted-foreground">
-        Il file esportato è leggibile in chiaro; conservalo con attenzione. Non contiene la frase
-        segreta.
+        Il file esportato contiene tutte le note e le conversazioni conservate del vault, anche
+        senza consenso alle analisi. È leggibile in chiaro; conservalo con attenzione. Non contiene
+        la frase segreta.
       </p>
       {error && (
         <p role="alert" className="text-destructive text-sm">
@@ -65,14 +76,15 @@ export function VaultExport({
       {current && (
         <div className="rounded-xl border p-3 space-y-3">
           <p role="status" className="text-sm">
-            Esportazione pronta: {current.noteCount} note del vault aperto.
+            Esportazione pronta: {current.noteCount} note · {current.conversationCount}{" "}
+            conversazioni conservate.
           </p>
           <div className="flex flex-wrap gap-3 items-center">
             <a
               href={current.url}
               download={current.fileName}
               onClick={(event) => {
-                if (!verifyVault()) {
+                if (!verifyExportSnapshot(thoughts, conversations)) {
                   event.preventDefault();
                   close();
                 }
@@ -86,7 +98,7 @@ export function VaultExport({
               className="underline text-sm"
               aria-expanded={showJson}
               onClick={() => {
-                if (verifyVault()) setShowJson((value) => !value);
+                if (verifyExportSnapshot(thoughts, conversations)) setShowJson((value) => !value);
                 else close();
               }}
             >

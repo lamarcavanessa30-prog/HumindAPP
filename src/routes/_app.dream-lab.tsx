@@ -35,7 +35,7 @@ const lenses = [
 ];
 
 function DreamLabPage() {
-  const { addThought, vaultId, busy, thoughts } = useThoughts();
+  const { addThought, vaultId, busy, analysisThoughts: thoughts } = useThoughts();
   const { mode: safetyMode } = useSafety();
   const [dream, setDream] = useState("");
   const [association, setAssociation] = useState("");
