@@ -674,3 +674,744 @@
     padding: 1.4rem;
   }
 }
+
+/* Sprint 2C.2 — Horizon visual identity. Local image, no network fonts or pixels. */
+:root {
+  --cream: #f4f1eb;
+  --sage: #8ca2ac;
+  --sage-deep: #26465a;
+  --anthracite: #203140;
+  --dust: #dae5e7;
+  --card: #fffdf9;
+  --popover: #fffcf6;
+  --secondary: #e4ecec;
+  --muted: #ece9e3;
+  --muted-foreground: #53636b;
+  --border: #d7d9d5;
+  --input: #c4cbd0;
+  --ring: #26465a;
+  --radius: 1rem;
+  --horizon-ink: #172a3a;
+  --horizon-night: #142635;
+  --horizon-copper: #e5ae80;
+  --shadow-soft: 0 2px 6px #14263508, 0 15px 32px -24px #14263531;
+  --shadow-float: 0 24px 70px -24px #14263550;
+}
+body {
+  background-image: linear-gradient(135deg, #f8f6f1, #eeeee9);
+}
+.app-sidebar {
+  background: linear-gradient(165deg, #172b3b 0%, #142635 100%);
+  border-color: #293d4b;
+  color: #f8f4ec;
+}
+.app-sidebar .wordmark {
+  color: #fff7ec;
+  font-size: 1.55rem;
+  font-weight: 720;
+  letter-spacing: -0.075em;
+}
+.brand-dot {
+  color: #d99b6d;
+}
+.app-sidebar .wordmark-icon {
+  background: #e8ba91;
+  color: #172a3a;
+  width: 2.45rem;
+  height: 2.45rem;
+  border-radius: 0.83rem;
+}
+.app-sidebar .app-nav-link {
+  color: #c4d2d8;
+  min-height: 47px;
+  font-size: 0.9rem;
+  font-weight: 520;
+  border: 1px solid transparent;
+}
+.app-sidebar .app-nav-link:hover {
+  color: #fff8f1;
+  background: #ffffff10;
+}
+.app-sidebar .app-nav-active {
+  background: #ffffff12;
+  color: #fff8ed;
+  border-color: #ffffff19;
+  box-shadow: inset 3px 0 #e1ad82;
+}
+.app-sidebar .app-nav-active svg {
+  color: #f0bf98;
+}
+.app-sidebar > div.border-t {
+  border-color: #ffffff20;
+}
+.app-sidebar .sidebar-section-label {
+  color: #95aab7;
+}
+.app-sidebar .sidebar-privacy {
+  color: #c3d0d5;
+  min-height: 44px;
+}
+.app-sidebar .nav-badge {
+  color: #a9bac4;
+}
+.app-sidebar :focus-visible {
+  outline-color: #f2bd8c;
+}
+.app-mobile-header {
+  border-bottom-color: #d5dad8;
+  background: #fffcf6;
+  box-shadow: 0 2px 12px #2031400a;
+}
+.app-mobile-header .wordmark {
+  color: var(--horizon-ink);
+  font-size: 1.5rem;
+}
+.app-utility-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.app-utility-bar .app-preview-status {
+  flex: 1 1 320px;
+  min-width: 0;
+  font-size: 0.75rem;
+}
+.app-utility-bar > section {
+  border: 0;
+  background: transparent;
+  padding: 0.5rem 1.25rem;
+}
+.app-utility-bar > section button {
+  min-height: 28px;
+  font-weight: 600;
+}
+.app-utility-bar:has([role="status"]) > section {
+  flex: 1 1 100%;
+  background: #f9e9d8;
+  color: #52311d;
+  border-top: 1px solid #eacbac;
+}
+.home-dashboard {
+  max-width: 1380px;
+  padding-top: clamp(1.3rem, 3.2vw, 2.6rem);
+}
+.home-greeting {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 1.4rem;
+}
+.trust-link {
+  background: #fffdf9;
+  font-weight: 550;
+  box-shadow: 0 2px 6px #14263505;
+}
+.horizon-hero {
+  isolation: isolate;
+  position: relative;
+  min-height: 352px;
+  overflow: hidden;
+  border-radius: 1.8rem;
+  background: #172a3a;
+  color: #fff8ef;
+  box-shadow: 0 22px 55px -32px #18293890;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.horizon-hero-image {
+  position: absolute;
+  inset: 0;
+  background: url("/visuals/humind-horizon.webp") 70% 54% / cover no-repeat;
+  z-index: -2;
+}
+.horizon-hero::before {
+  content: "";
+  z-index: -1;
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    #142635 0%,
+    #142635fa 29%,
+    #142635ed 42%,
+    #14263580 60%,
+    #14263505 85%
+  );
+}
+.horizon-hero-content {
+  padding: clamp(1.9rem, 4vw, 3.7rem);
+  max-width: 700px;
+  width: 100%;
+  align-self: center;
+}
+.horizon-hero h1 {
+  font-family: var(--font-display);
+  color: #fff8ef;
+  font-weight: 400;
+  font-size: clamp(2.6rem, 4.3vw, 4.35rem);
+  line-height: 1.05;
+  letter-spacing: -0.048em;
+  text-wrap: balance;
+}
+.horizon-hero-content > p:not(.horizon-trust) {
+  max-width: 34ch;
+  color: #e5e6e2;
+  line-height: 1.65;
+  font-size: 1.03rem;
+  margin-top: 1.25rem;
+}
+.horizon-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-top: 1.55rem;
+}
+.horizon-primary,
+.horizon-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  min-height: 49px;
+  padding: 0.75rem 1rem;
+  border-radius: 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 650;
+  transition:
+    background-color 0.18s,
+    transform 0.18s;
+}
+.horizon-primary {
+  background: #e8b58c;
+  color: #142635;
+  border: 1px solid #e8b58c;
+}
+.horizon-primary:hover {
+  background: #f4cba9;
+  transform: translateY(-1px);
+}
+.horizon-secondary {
+  border: 1px solid #fef5e66b;
+  color: #fff8ed;
+  background: #142635bf;
+}
+.horizon-secondary:hover {
+  background: #304758;
+}
+.horizon-hero :focus-visible {
+  outline-color: #f4cba9;
+}
+.horizon-trust {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 1.15rem;
+  color: #e2e7e5;
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+.horizon-trust a {
+  color: #ffe0be;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.home-section {
+  margin-top: 1.85rem;
+}
+.home-section-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  flex-wrap: wrap;
+}
+.home-dashboard .section-title {
+  font-size: 1.28rem;
+  font-weight: 680;
+  letter-spacing: -0.045em;
+}
+.home-section-link {
+  display: inline-flex;
+  gap: 0.35rem;
+  align-items: center;
+  min-height: 36px;
+  font-size: 0.82rem;
+  font-weight: 650;
+  color: #26465a;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.home-focus-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr 1fr;
+  gap: 1rem;
+}
+.home-feature {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 0.72rem;
+  border: 1px solid #d6d9d5;
+  border-radius: 1.2rem;
+  padding: 1.35rem;
+  box-shadow: var(--shadow-soft);
+}
+.prompt-feature {
+  background: #f3e4d7;
+  border-color: #e4cbb6;
+  color: #493327;
+}
+.diary-feature {
+  background: #fffdf9;
+  color: #203140;
+}
+.insight-feature {
+  background: #e1eaec;
+  border-color: #ccdadd;
+  color: #203d4e;
+}
+.home-feature-top {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+.home-feature-icon {
+  display: grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 0.8rem;
+  background: #ffffff85;
+  color: inherit;
+  flex-shrink: 0;
+}
+.diary-feature .home-feature-icon {
+  background: #e9e9de;
+  color: #526357;
+}
+.home-feature h3 {
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 2.15vw, 1.75rem);
+  line-height: 1.15;
+  letter-spacing: -0.032em;
+}
+.home-feature > p {
+  line-height: 1.58;
+  font-size: 0.86rem;
+  color: #465861;
+}
+.prompt-feature > p {
+  color: #684e3b;
+}
+.home-feature-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.7rem;
+  min-height: 44px;
+  border-top: 1px solid #20314020;
+  padding-top: 0.5rem;
+  margin-top: auto;
+  font-size: 0.84rem;
+  font-weight: 650;
+}
+.home-feature-action:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.horizon-tile {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  padding: 1.35rem;
+  min-height: 110px;
+  border-radius: 1.15rem;
+  border: 1px solid transparent;
+  transition:
+    box-shadow 0.18s,
+    transform 0.18s;
+}
+.horizon-tile:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-soft);
+}
+.dream-horizon {
+  background: linear-gradient(120deg, #25344d, #3e4a6b);
+  color: #fff7ec;
+}
+.pause-horizon {
+  background: #e8e3d6;
+  border-color: #d8d1c1;
+  color: #3b4b40;
+}
+.horizon-tile-icon {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 3.2rem;
+  height: 3.2rem;
+  border-radius: 1rem;
+  background: #ffffff20;
+}
+.pause-horizon .horizon-tile-icon {
+  background: #fffaf1b5;
+}
+.dream-horizon:focus-visible {
+  outline-color: #263d55;
+  outline-offset: 4px;
+}
+.home-footer {
+  display: flex;
+  gap: 0.7rem;
+  align-items: flex-start;
+  margin-top: 1.7rem;
+  border-top: 1px solid var(--border);
+  padding-top: 1.15rem;
+  font-size: 0.82rem;
+  line-height: 1.65;
+  color: var(--muted-foreground);
+}
+.mobile-bottom-nav {
+  position: fixed;
+  bottom: 0;
+  inset-inline: 0;
+  z-index: 35;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 0.45rem 0.45rem max(0.45rem, env(safe-area-inset-bottom));
+  background: #fffdf9;
+  border-top: 1px solid var(--border);
+  box-shadow: 0 -7px 22px #1426350c;
+}
+.mobile-bottom-link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  gap: 0.25rem;
+  border-radius: 0.65rem;
+  color: #53636b;
+  font-size: 0.72rem;
+  font-weight: 550;
+}
+.mobile-bottom-link[aria-current="page"] {
+  color: #203d4e;
+  background: #e2e9e9;
+  font-weight: 700;
+}
+.horizon-page-heading {
+  padding: 1.7rem 2rem;
+  border-radius: 1.3rem;
+  background: #e1eaec;
+  border: 1px solid #ccdadd;
+}
+.insight-stat {
+  border-top: 3px solid #aebfc2;
+}
+.insight-stat:nth-child(2) {
+  border-top-color: #bca280;
+}
+.insight-stat:nth-child(3) {
+  border-top-color: #8193ac;
+}
+.dream-horizon-header {
+  background: linear-gradient(115deg, #22324b, #424a6a);
+  color: #fff8f0;
+  box-shadow: var(--shadow-soft);
+}
+.dream-horizon-accent {
+  color: #edccab;
+}
+.dream-horizon-muted {
+  color: #e5e8ed;
+}
+.onboarding-layout {
+  max-width: 1160px;
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr);
+  overflow: hidden;
+  border-radius: 1.6rem;
+  background: #fffdf9;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-float);
+  align-items: stretch;
+}
+.onboarding-visual {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4rem;
+  padding: 2.2rem;
+  background:
+    linear-gradient(180deg, #142635d9 0%, #14263500 45%, #142635f5 98%),
+    url("/visuals/humind-horizon.webp") 64% center / cover no-repeat;
+  color: #fff8ed;
+  min-height: 100%;
+}
+.onboarding-wordmark {
+  font-size: 1.8rem;
+  color: #fff8ed;
+}
+.onboarding-wordmark span {
+  color: #f1b689;
+}
+.onboarding-visual-copy p {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 4vw, 3rem);
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+  max-width: 11ch;
+}
+.onboarding-visual-copy span {
+  display: block;
+  margin-top: 1rem;
+  color: #f5eee4;
+  line-height: 1.65;
+  font-size: 0.95rem;
+  max-width: 27ch;
+}
+.onboarding-content {
+  min-width: 0;
+  padding: clamp(1rem, 3vw, 2.4rem);
+}
+.onboarding-form-card {
+  padding: 0.25rem 0 1.25rem;
+}
+.onboarding-mobile-brand {
+  display: none;
+}
+.onboarding-choice {
+  min-height: 64px;
+  cursor: pointer;
+  transition:
+    background-color 0.18s,
+    border-color 0.18s;
+}
+.onboarding-choice:hover {
+  background: #edf2ef;
+}
+.onboarding-choice:has(input:checked) {
+  background: #e2ebec;
+  border-color: #34566a;
+}
+.focus-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+.focus-option {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  position: relative;
+  min-height: 58px;
+  border: 1px solid var(--border);
+  padding: 0.7rem;
+  background: #fffdf9;
+  border-radius: 0.8rem;
+  cursor: pointer;
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+.focus-option input {
+  width: 1rem;
+  height: 1rem;
+  accent-color: #26465a;
+  flex-shrink: 0;
+}
+.focus-option svg {
+  color: #526776;
+}
+.focus-option:hover {
+  border-color: #8199a6;
+  background: #f1f3f0;
+}
+.focus-option:has(input:checked) {
+  border-color: #34566a;
+  background: #e2ebec;
+  font-weight: 650;
+}
+.focus-option:has(input:focus-visible) {
+  outline: 2px solid #34566a;
+  outline-offset: 3px;
+}
+.focus-option:first-child {
+  grid-column: 1/-1;
+  background: #f5e6d9;
+  border-color: #e0c3a9;
+}
+.focus-option:first-child:has(input:checked) {
+  border-color: #79573a;
+  background: #efd7c1;
+}
+.chat-header {
+  background: #fffdf9;
+  border-bottom-color: #d7d9d5;
+}
+.chat-message {
+  box-shadow: 0 2px 7px #14263505;
+}
+.chat-composer {
+  box-shadow: 0 12px 30px -20px #14263545;
+}
+@media (min-width: 768px) {
+  .mobile-bottom-nav {
+    display: none;
+  }
+}
+@media (max-width: 1100px) and (min-width: 768px) {
+  .home-focus-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .prompt-feature {
+    grid-column: 1/-1;
+  }
+  .horizon-hero-content {
+    max-width: 600px;
+  }
+  .horizon-hero::before {
+    background: linear-gradient(90deg, #142635fa 0%, #142635ee 50%, #14263566 100%);
+  }
+}
+@media (max-width: 767px) {
+  .home-dashboard {
+    padding-bottom: 7rem;
+  }
+  .workspace-page {
+    padding-bottom: 7.5rem;
+  }
+  .app-utility-bar .app-preview-status {
+    padding: 0.45rem 1rem;
+    flex-basis: 100%;
+  }
+  .app-utility-bar > section {
+    padding: 0.2rem 1rem 0.45rem;
+  }
+  .home-greeting {
+    gap: 0.55rem;
+    margin-bottom: 1rem;
+  }
+  .home-greeting .trust-link {
+    min-height: 36px;
+    font-size: 0.74rem;
+    padding: 0.3rem 0.6rem;
+  }
+  .horizon-hero {
+    min-height: 0;
+    border-radius: 1.25rem;
+    padding-top: 155px;
+  }
+  .horizon-hero-image {
+    background-position: 70% 34%;
+    background-size: cover;
+    inset: 0 0 auto;
+    height: 205px;
+  }
+  .horizon-hero::before {
+    inset: 100px 0 0;
+    background: linear-gradient(180deg, #14263500 0px, #142635 100px);
+  }
+  .horizon-hero-content {
+    padding: 1.3rem 1.35rem 1.55rem;
+  }
+  .horizon-hero h1 {
+    font-size: clamp(2.3rem, 9.5vw, 3rem);
+    text-wrap: wrap;
+  }
+  .horizon-hero-content > p:not(.horizon-trust) {
+    font-size: 0.92rem;
+    margin-top: 0.85rem;
+  }
+  .horizon-actions {
+    margin-top: 1.15rem;
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+  .horizon-primary,
+  .horizon-secondary {
+    width: 100%;
+  }
+  .home-focus-grid {
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+  }
+  .home-feature {
+    padding: 1.15rem;
+  }
+  .home-feature h3 {
+    font-size: 1.55rem;
+  }
+  .home-section {
+    margin-top: 1.5rem;
+  }
+  .horizon-tile {
+    min-height: 98px;
+    padding: 1rem;
+  }
+  .onboarding-layout {
+    display: block;
+    border-radius: 1.2rem;
+  }
+  .onboarding-visual {
+    display: none;
+  }
+  .onboarding-mobile-brand {
+    display: block;
+    margin-bottom: 1.25rem;
+  }
+  .onboarding-content {
+    padding: 1.15rem;
+  }
+  .focus-options {
+    grid-template-columns: 1fr;
+  }
+  .focus-option:first-child {
+    grid-column: auto;
+  }
+  .horizon-page-heading {
+    padding: 1.15rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .horizon-primary,
+  .horizon-secondary,
+  .horizon-tile,
+  .focus-option,
+  .onboarding-choice {
+    transition: none;
+  }
+  .horizon-primary:hover,
+  .horizon-tile:hover {
+    transform: none;
+  }
+}
+
+/* Keep all hero text on the dark portion of the photograph at medium desktop widths. */
+@media (min-width: 1101px) {
+  .horizon-hero-content {
+    width: min(64%, 700px);
+  }
+  .horizon-hero::before {
+    background: linear-gradient(
+      90deg,
+      #142635 0%,
+      #142635fa 31%,
+      #142635f4 47%,
+      #142635a6 62%,
+      #14263505 87%
+    );
+  }
+}

@@ -70,3 +70,13 @@ export function writeMemoryChoice(
 export function memoryEnabled(storage: Pick<Storage, "getItem">, local: MemoryChoice | null) {
   return local === "allow" && readMemoryChoice(storage) === "allow";
 }
+
+// Optional session preference only. This list must never change a memory or analysis consent.
+export const REFLECTION_FOCUS_OPTIONS = [
+  { value: "all", label: "Voglio tenere traccia di tutto" },
+  { value: "thoughts", label: "Pensieri e riflessioni" },
+  { value: "emotions", label: "Emozioni e situazioni" },
+  { value: "dreams", label: "Sogni" },
+  { value: "questions", label: "Domande da portare in seduta" },
+  { value: "", label: "Non rispondo" },
+] as const;

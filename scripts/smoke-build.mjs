@@ -45,6 +45,11 @@ const notFound = await worker.fetch(new Request(`${origin}/__humind_sprint0_miss
 assert.equal(notFound.status, 404, "Unknown route must report 404");
 assert.match(await notFound.text(), /tel:112/, "Error page must retain emergency resource");
 console.log("PASS unknown route: HTTP 404");
+const hero = await worker.fetch(new Request(`${origin}/visuals/humind-horizon.webp`));
+assert.equal(hero.status, 200, "Original local hero served");
+assert.match(hero.headers.get("content-type") ?? "", /image\/webp/);
+assert.ok((await hero.arrayBuffer()).byteLength > 1000);
+console.log("PASS local visual asset");
 console.log(
-  "12/12 compiled-worker smoke checks passed (local Node simulation, not Cloudflare runtime).",
+  "13/13 compiled-worker smoke checks passed (local Node simulation, not Cloudflare runtime).",
 );

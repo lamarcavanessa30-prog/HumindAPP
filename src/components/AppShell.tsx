@@ -101,7 +101,7 @@ export function AppShell() {
       >
         <Icon className="size-4" strokeWidth={1.5} />
         <span>{label}</span>
-        {badge && <span className="ml-auto text-[10px] text-primary">{badge}</span>}
+        {badge && <span className="nav-badge ml-auto text-[10px]">{badge}</span>}
       </Link>
     );
   };
@@ -113,19 +113,21 @@ export function AppShell() {
           <span className="grid size-8 place-items-center wordmark-icon bg-primary text-primary-foreground">
             <Network className="size-4" strokeWidth={1.7} />
           </span>
-          <span className="wordmark">HuMind</span>
+          <span className="wordmark">
+            HuMind<span className="brand-dot">.</span>
+          </span>
         </Link>
         <nav aria-label="Navigazione principale" className="mt-8 space-y-1">
           {primaryNav.map(navLink)}
         </nav>
         <div className="my-5 border-t border-border/60" />
-        <p className="px-3 text-xs font-medium text-muted-foreground">Esplora</p>
+        <p className="sidebar-section-label px-3 text-xs font-medium">Esplora</p>
         <nav aria-label="Altri spazi" className="mt-2 space-y-0.5">
           {secondaryNav.map(navLink)}
         </nav>
         <Link
           to="/profilo"
-          className="mt-auto pt-6 px-3 flex items-center gap-2 text-sm text-muted-foreground"
+          className="sidebar-privacy mt-auto pt-6 px-3 flex items-center gap-2 text-sm"
         >
           <ShieldCheck className="size-4 shrink-0" /> Privacy e dati
         </Link>
@@ -133,7 +135,7 @@ export function AppShell() {
 
       <header className="app-mobile-header fixed inset-x-0 top-0 z-50 flex items-center justify-between border-b border-border/60 px-5 h-16 md:hidden">
         <Link to="/" className="wordmark">
-          HuMind
+          HuMind<span className="brand-dot">.</span>
         </Link>
         <Button
           variant="ghost"
@@ -168,27 +170,29 @@ export function AppShell() {
             : "min-w-0 flex-1 pt-16 md:pt-0"
         }
       >
-        <div className="shrink-0 px-5 py-2 text-xs bg-card text-muted-foreground border-b border-border">
-          Anteprima tecnica · solo dati sintetici.{" "}
-          {!memoryAllowed ? (
-            <Link to="/profilo" className="underline">
-              Memoria disattivata · impostazioni
-            </Link>
-          ) : vaultId ? (
-            "Vault locale aperto."
-          ) : (
-            <Link to="/profilo" className="underline">
-              Apri il vault per conservare note.
-            </Link>
-          )}
-          {warning && <p role="alert">{warning}</p>}
-          {error && (
-            <p role="alert" className="mt-1 text-destructive">
-              {error}
-            </p>
-          )}
+        <div className="app-utility-bar">
+          <div className="app-preview-status shrink-0 px-5 py-2 text-xs text-muted-foreground">
+            Anteprima tecnica · solo dati sintetici.{" "}
+            {!memoryAllowed ? (
+              <Link to="/profilo" className="underline">
+                Memoria disattivata · impostazioni
+              </Link>
+            ) : vaultId ? (
+              "Vault locale aperto."
+            ) : (
+              <Link to="/profilo" className="underline">
+                Apri il vault per conservare note.
+              </Link>
+            )}
+            {warning && <p role="alert">{warning}</p>}
+            {error && (
+              <p role="alert" className="mt-1 text-destructive">
+                {error}
+              </p>
+            )}
+          </div>
+          <CrisisSupport />
         </div>
-        <CrisisSupport />
         {canRender ? (
           <Outlet key={`${vaultId ?? "locked"}:${choice}:${memoryAllowed}`} />
         ) : (
@@ -218,11 +222,32 @@ export function AppShell() {
         )}
       </main>
 
+      {!isChat && !mobileOpen && (
+        <nav className="mobile-bottom-nav md:hidden" aria-label="Navigazione rapida">
+          {primaryNav.slice(0, 4).map(({ to, label, icon: Icon }) => (
+            <Link
+              key={to}
+              to={to}
+              aria-current={pathname === to ? "page" : undefined}
+              className="mobile-bottom-link"
+            >
+              <Icon className="size-5" strokeWidth={1.7} />
+              <span>
+                {label === "Conversazione"
+                  ? "Chat"
+                  : label === "Insight / Report"
+                    ? "Insight"
+                    : label}
+              </span>
+            </Link>
+          ))}
+        </nav>
+      )}
       {memoryAllowed && safetyMode === "normal" && pathname !== "/" && pathname !== "/chat" && (
         <Button
           ref={captureTrigger}
           onClick={() => setCaptureOpen(true)}
-          className="fixed bottom-6 right-5 z-30 h-12 rounded-full px-5 shadow-float md:bottom-8 md:right-8"
+          className="fixed bottom-24 right-5 z-30 h-12 rounded-full px-5 shadow-float md:bottom-8 md:right-8"
         >
           <Plus className="size-4" /> Cattura un pensiero
         </Button>

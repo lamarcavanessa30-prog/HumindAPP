@@ -23,10 +23,10 @@ function InsightPage() {
   const visible = themes.filter((t) => !hidden.includes(t.concept));
   return (
     <div className="workspace-page space-y-8">
-      <header>
+      <header className="horizon-page-heading insight-heading">
         <h1 className="font-display text-4xl md:text-5xl">Insight e report</h1>
         <p className="mt-3 text-muted-foreground">
-          Ricorrenze osservabili nei testi autorizzati, con le parole originali e le date. Non sono
+          Ritrova parole e temi nei testi autorizzati, con le fonti originali e le date. Non sono
           valutazioni psicologiche.
         </p>
       </header>
@@ -44,7 +44,10 @@ function InsightPage() {
           { icon: Calendar, n: approved.length, label: "Fonti autorizzate alle analisi" },
           { icon: Activity, n: themes.length, label: "Temi su più giorni rilevati" },
         ].map((item) => (
-          <div className="rounded-2xl bg-card border border-border/60 p-5" key={item.label}>
+          <div
+            className="insight-stat rounded-2xl bg-card border border-border/60 p-5"
+            key={item.label}
+          >
             <item.icon className="size-5 text-primary mb-3" />
             <p className="font-display text-3xl">{item.n}</p>
             <p className="text-sm text-muted-foreground">{item.label}</p>
