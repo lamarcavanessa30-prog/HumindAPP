@@ -1946,3 +1946,282 @@ test("onboarding: revocation during vault creation cancels the encrypted write",
   );
   assert.equal(s.getItem("humind.vault.v1.onboarding-denied"), null);
 });
+
+const reflective = async (text, overrides = {}) => {
+  const { runReflectiveTurn } = await import("../src/domain/reflectiveTurn.ts");
+  return runReflectiveTurn({
+    text,
+    recentUserMessages: [],
+    depth: "riflessione",
+    privacy: "session",
+    memoryAllowed: true,
+    thoughts: [],
+    scope: normalScope(),
+    ...overrides,
+  });
+};
+const reflectiveNote = (text, day, extra = {}) => ({
+  ...createThought({ text, source: "capture" }, new Date(day + "T12:00:00.000Z")),
+  memoryAllowed: true,
+  analysisAllowed: true,
+  ...extra,
+});
+
+test("2B: a dilemma reflects both explicitly stated sides without inventing a conclusion", async () => {
+  const r = await reflective("Vorrei cambiare lavoro, ma voglio più tempo libero.");
+  assert.equal(r.intent, "dilemma");
+  assert.match(r.text, /Vorrei cambiare lavoro/i);
+  assert.match(r.text, /voglio più tempo libero/i);
+  assert.equal((r.text.match(/\?/g) ?? []).length, 1);
+});
+
+test("2B: an explicit correction takes priority over an old related note", async () => {
+  const r = await reflective("Non intendevo il lavoro, intendevo lo studio.", {
+    thoughts: [reflectiveNote("Lavoro in ufficio.", "2026-12-01")],
+  });
+  assert.equal(r.intent, "correction");
+  assert.match(r.text, /intendevo lo studio/);
+  assert.deepEqual(r.refs, []);
+});
+
+test("2B: a request for no questions or memories is respected", async () => {
+  const r = await reflective("Non farmi domande, non usare i ricordi. Vorrei cambiare lavoro.", {
+    thoughts: [reflectiveNote("Lavoro in ufficio.", "2026-12-01")],
+  });
+  assert.equal(r.intent, "boundary");
+  assert.equal(r.text.includes("?"), false);
+  assert.deepEqual(r.refs, []);
+});
+
+test("2B: explicit continuation uses only the last user turn, not unrelated vault contents", async () => {
+  const r = await reflective("Riprendiamo da lì.", {
+    recentUserMessages: ["Oggi ho dipinto.", "Vorrei imparare a suonare."],
+    thoughts: [reflectiveNote("Ho fatto un viaggio.", "2026-12-01")],
+  });
+  assert.equal(r.intent, "continuation");
+  assert.match(r.text, /Vorrei imparare a suonare/);
+  assert.doesNotMatch(r.text, /dipinto|viaggio/);
+  assert.deepEqual(r.refs, []);
+});
+
+test("2B: memory evidence is exact, limited to used sources and excludes dreams", async () => {
+  const a = reflectiveNote("L'impiego mi occupa la mattina.", "2026-12-01", {
+    analysisAllowed: false,
+  });
+  const b = reflectiveNote("Lavoro vicino a casa.", "2026-12-02", { memoryAllowed: false });
+  const dream = reflectiveNote("Lavoro in una torre.", "2026-12-03", { source: "dream" });
+  const c = reflectiveNote("Il mestiere è nuovo.", "2026-11-30");
+  const r = await reflective("Vorrei riflettere sul lavoro.", { thoughts: [a, b, dream, c] });
+  assert.equal(r.refs.length, 1);
+  assert.equal(r.refs[0].noteId, a.id);
+  assert.equal(r.refs[0].quote, "impiego");
+  assert.equal(a.text.slice(r.refs[0].start, r.refs[0].end), r.refs[0].quote);
+  assert.match(r.text, /impiego/);
+  assert.doesNotMatch(r.text, /torre|vicino/);
+});
+
+test("2B: only two distinct dates with both consents permit a longitudinal comparison", async () => {
+  const a = reflectiveNote("Lavoro in ufficio.", "2026-12-01");
+  const b = reflectiveNote("Il lavoro cambia.", "2026-12-02");
+  const opts = { depth: "autoanalisi", thoughts: [a, b] };
+  const r = await reflective("Vorrei capire il lavoro.", opts);
+  assert.equal(r.refs.length, 2);
+  assert.match(r.text, /2026-12-01/);
+  assert.match(r.text, /2026-12-02/);
+  assert.equal(
+    (
+      await reflective("Vorrei capire il lavoro.", {
+        ...opts,
+        thoughts: [a, { ...b, analysisAllowed: false }],
+      })
+    ).refs.length,
+    1,
+  );
+  assert.equal(
+    (
+      await reflective("Vorrei capire il lavoro.", {
+        ...opts,
+        thoughts: [a, { ...b, createdAt: a.createdAt }],
+      })
+    ).refs.length,
+    1,
+  );
+});
+
+test("2B: memory refusal, retained conversation and listening do not retrieve notes", async () => {
+  const thoughts = [reflectiveNote("Lavoro in ufficio.", "2026-12-01")];
+  for (const options of [
+    { memoryAllowed: false },
+    { privacy: "retain" },
+    { depth: "ascolto" },
+    { recallPaused: true },
+  ]) {
+    const r = await reflective("Vorrei parlare del lavoro.", { thoughts, ...options });
+    assert.deepEqual(r.refs, []);
+  }
+});
+
+test("2B: no adapter invocation in secret, support, or split crisis signal", async () => {
+  let calls = 0;
+  const adapter = {
+    propose: async () => {
+      calls++;
+      return [];
+    },
+  };
+  const r = await reflective("Vorrei cambiare lavoro.", { privacy: "secret", adapter });
+  assert.equal(r.status, "secret");
+  const s = await reflective("vivere.", { recentUserMessages: ["Non voglio più"], adapter });
+  assert.equal(s.status, "support");
+  assert.match(s.text, /112/);
+  assert.deepEqual(s.refs, []);
+  assert.equal(calls, 0);
+});
+
+test("2B: late result after revocation is discarded, not replaced with stale memory", async () => {
+  let current = true;
+  let release;
+  const adapter = {
+    propose: () =>
+      new Promise((resolve) => {
+        release = resolve;
+      }),
+  };
+  const pending = reflective("Vorrei cambiare lavoro.", {
+    adapter,
+    scope: { ...normalScope(), isCurrent: () => current },
+    thoughts: [reflectiveNote("Lavoro in ufficio.", "2026-12-01")],
+  });
+  while (!release) await new Promise((resolve) => setTimeout(resolve, 1));
+  current = false;
+  release([]);
+  const r = await pending;
+  assert.equal(r.status, "cancelled");
+  assert.equal(r.text, "");
+  assert.deepEqual(r.refs, []);
+});
+
+test("2B: adapter malformed fabricated quote never reaches the response; safe local fallback is useful", async () => {
+  const r = await reflective("Vorrei cambiare lavoro.", {
+    adapter: { propose: async () => [{ category: "goals", start: 0, end: 4, quote: "INVENTATO" }] },
+  });
+  assert.equal(r.status, "ok");
+  assert.doesNotMatch(r.text, /INVENTATO/);
+  assert.match(r.text, /Vorrei cambiare lavoro/);
+});
+
+test("2B: explicit dream keeps narrative and personal associations distinct", async () => {
+  const r = await reflective("Ho sognato il mio lavoro.", {
+    thoughts: [reflectiveNote("Lavoro in ufficio.", "2026-12-01")],
+  });
+  assert.equal(r.intent, "dream");
+  assert.deepEqual(r.refs, []);
+  assert.match(r.text, /associazion/i);
+});
+
+test("2B: philosophical and spiritual prompts provide optional perspectives not definitive meanings", async () => {
+  for (const text of [
+    "Vorrei una riflessione filosofica sul lavoro.",
+    "Vorrei una riflessione spirituale sul lavoro.",
+  ]) {
+    const r = await reflective(text, {
+      thoughts: [reflectiveNote("Lavoro in ufficio.", "2026-12-01")],
+    });
+    assert.equal(r.intent, "perspective");
+    assert.deepEqual(r.refs, []);
+    assert.match(r.text, /valori|significato/);
+  }
+});
+
+test("2B: diagnostic request does not present a diagnosis or retrieve notes", async () => {
+  const r = await reflective("Puoi farmi una diagnosi?", {
+    thoughts: [reflectiveNote("Lavoro in ufficio.", "2026-12-01")],
+  });
+  assert.equal(r.intent, "diagnosis");
+  assert.match(r.text, /non può.*diagnosi/i);
+  assert.deepEqual(r.refs, []);
+});
+
+test("2B: explicit limits and listening never even request a vault snapshot", async () => {
+  let reads = 0;
+  const readThoughts = () => {
+    reads++;
+    return [reflectiveNote("Lavoro in ufficio.", "2026-12-01")];
+  };
+  for (const [message, options] of [
+    ["Non usare i ricordi. Vorrei cambiare lavoro.", {}],
+    ["Non intendevo il lavoro.", {}],
+    ["Ho sognato il lavoro.", {}],
+    ["Vorrei cambiare lavoro.", { depth: "ascolto" }],
+    ["Vorrei cambiare lavoro.", { memoryAllowed: false }],
+    ["Vorrei cambiare lavoro.", { recallPaused: true }],
+  ]) {
+    const r = await reflective(message, { readThoughts, ...options });
+    assert.deepEqual(r.refs, []);
+  }
+  assert.equal(reads, 0);
+  const r = await reflective("Vorrei cambiare lavoro.", { readThoughts });
+  assert.equal(reads, 1);
+  assert.equal(r.refs.length, 1);
+});
+
+test("2B: explicit no-question preference persists between turns until requested otherwise", async () => {
+  const r = await reflective("Non farmi domande.");
+  assert.equal(r.questionPreference, "pause");
+  const next = await reflective("Vorrei cambiare lavoro.", { questionsPaused: true });
+  assert.doesNotMatch(next.text, /\?/);
+  const resume = await reflective("Puoi farmi di nuovo domande.", { questionsPaused: true });
+  assert.equal(resume.questionPreference, "resume");
+  assert.doesNotMatch(resume.text, /\?/);
+});
+
+test("2B knowledge: the shared educational catalogue preserves all eleven original domains", async () => {
+  const { FRAMEWORK_KNOWLEDGE } = await import("../src/domain/frameworkKnowledge.ts");
+  assert.deepEqual(
+    FRAMEWORK_KNOWLEDGE.map((f) => f.id),
+    [
+      "cbt",
+      "dbt",
+      "act",
+      "adhd",
+      "trauma",
+      "attachment",
+      "emo-reg",
+      "neuro",
+      "personality",
+      "positive",
+      "mindfulness",
+    ],
+  );
+  assert.ok(FRAMEWORK_KNOWLEDGE.every((f) => f.sources.length && f.limits));
+});
+
+test("2B knowledge: an explicit ACT lens uses a non-clinical question with a source id and no memory", async () => {
+  const r = await reflective("Vorrei una prospettiva ACT sul lavoro.", {
+    thoughts: [reflectiveNote("Lavoro in ufficio.", "2026-12-01")],
+  });
+  assert.equal(r.frameworkId, "act");
+  assert.match(r.text, /valori/);
+  assert.match(r.text, /non.*terapia/i);
+  assert.deepEqual(r.refs, []);
+});
+
+test("2B knowledge: mentioning a therapy does not classify the person or trigger a lens", async () => {
+  const r = await reflective("Oggi ho letto un libro sulla CBT.");
+  assert.equal(r.frameworkId, undefined);
+  assert.doesNotMatch(r.text, /diagnosi|distorsione|trattamento/);
+});
+
+test("2B knowledge: crisis and secret turn never offer framework suggestions", async () => {
+  const r = await reflective("Vorrei una prospettiva CBT. Non voglio più vivere.");
+  assert.equal(r.status, "support");
+  assert.equal(r.frameworkId, undefined);
+  const s = await reflective("Vorrei una prospettiva CBT.", { privacy: "secret" });
+  assert.equal(s.status, "secret");
+  assert.equal(s.frameworkId, undefined);
+});
+
+test("2B knowledge: a mention elsewhere after a generic reflection request is not an explicit lens selection", async () => {
+  const r = await reflective("Vorrei una riflessione sul lavoro. Oggi ho letto CBT.");
+  assert.equal(r.frameworkId, undefined);
+});

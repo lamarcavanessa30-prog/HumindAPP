@@ -40,7 +40,7 @@ Implementazione e collaudo funzionale Edge completati il 29/12/2026 ([PR #9, ver
 
 ### d. Onboarding e accesso leggero
 
-Implementazione in branch dedicato; la chiusura richiede il collaudo browser previsto in [SPRINT2A3D.md](SPRINT2A3D.md).
+Implementazione e collaudo funzionale Edge del percorso essenziale completati il 29/12/2026 ([PR #10, verbale](https://github.com/lamarcavanessa30-prog/HumindAPP/pull/10#issuecomment-8181929873)); restano prima schermata mobile, verifica legacy/cross-tab e ritocchi di copy; download fisico non ripetuto. Vedi [SPRINT2A3D.md](SPRINT2A3D.md).
 
 - Non saltabili: avviso che HuMind non è terapeuta né servizio di emergenza; mostrare 112 per pericolo immediato in Italia/UE e Telefono Amico Italia per ascolto (distinti, nessuna chiamata automatica); scelta privacy informata per memoria, rifiuto della memoria non impedisce l'uso senza memoria. Fonti ufficiali da riverificare all'implementazione: https://digital-strategy.ec.europa.eu/it/policies/112 e https://www.telefonoamico.it/cosa-facciamo/come-contattarci/.
 - Massimo tre domande facoltative: come vuoi essere chiamato; se sei già in terapia; cosa vuoi tenere traccia tra una seduta e l'altra. Saltabili, modificabili e completabili dopo; nessun questionario clinico iniziale.
@@ -49,6 +49,8 @@ Implementazione in branch dedicato; la chiusura richiede il collaudo browser pre
 ## Dopo il pacchetto, prima della beta — Sprint 2B
 
 Dopo 2A.3 a–d, preparazione sintetica di Sprint 2B (adapter simulato, senza collegare servizi né spendere); solo dopo 2A.2 chiuso e con autorizzazione esplicita separata, accesso/account reale e AI reale, isolamento e sicurezza server-side, invalidazione/revoca/cancellazione effettiva anche di richieste e dati del provider nei limiti contrattuali verificati. Non implementare adesso. Verifiche privacy, sicurezza e safety indipendenti prima di dati reali.
+
+Decisione ribadita da Vanessa il 29/12: l’AI dovrà avere una base multidisciplinare ampia di psicologia e psicoterapia, non una singola scuola o un chatbot generico. Conservare le 11 aree Knowledge originali, catalogare le ulteriori scuole e verificarne le fonti e i limiti prima di renderle utilizzabili dal modello; distinguere conoscenza teorica, evidenza, spunto non clinico e intervento riservato al professionista. Nessun addestramento sul vault o sui dati personali, nessuna terapia automatizzata. Specifica e collaudo sintetico: [SPRINT2B.md](SPRINT2B.md).
 
 ## Sprint 2C — UX/UI, fiducia e qualità commerciale (obbligatorio prima della beta privata)
 
