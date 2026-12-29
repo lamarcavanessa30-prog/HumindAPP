@@ -2270,3 +2270,11 @@ test("2C.3 only catalogue prompts can appear in the opening chat", async () => {
   for (const hash of ["", "spunto-91", "spunto-0-extra", "nota privata"])
     assert.equal(promptFromHash(hash), undefined);
 });
+test("2C.4 alternating openings and chat prompts", async () => {
+  const { nextOpening, promptFromHash } = await import("../src/domain/reflectionPrompts.ts");
+  let previous = null;
+  for (const message of ["Cosa hai in mente?", "Come stai, davvero?", "Cosa hai in mente?"]) {
+    previous = String(nextOpening(previous));
+    assert.equal(promptFromHash("spunto-" + previous), message);
+  }
+});

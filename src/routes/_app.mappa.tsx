@@ -18,14 +18,31 @@ function MapPage() {
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState("");
   const filtered = themes.filter((t) => t.label.toLowerCase().includes(query.trim().toLowerCase()));
-  const active = filtered.find((t) => t.concept === selected) ?? filtered[0];
+  const active = filtered.find((t) => t.concept === selected);
+
+  if (active)
+    return (
+      <div className="workspace-page silk-detail">
+        <button
+          className="py-3"
+          autoFocus
+          onClick={() => {
+            setSelected("");
+            requestAnimationFrame(() => document.getElementById("node-" + active.concept)?.focus());
+          }}
+        >
+          ← La mia mappa
+        </button>
+        <div aria-hidden className="silk-focus" />
+        <NarrativeThemeCard detail theme={active} />
+      </div>
+    );
   return (
     <div className="workspace-page space-y-7">
       <header>
-        <h1 className="font-display text-4xl md:text-5xl">Mappa delle connessioni</h1>
+        <h1 className="font-display text-4xl md:text-5xl">La mia mappa</h1>
         <p className="text-muted-foreground mt-3">
-          Scegli un tema e risali alle parole che lo collegano a note di date diverse. Nessun nodo o
-          legame inventato.
+          Tocca un tema per rileggere le tue parole in giorni diversi.
         </p>
       </header>
       {!vaultId && (
@@ -46,27 +63,18 @@ function MapPage() {
           onChange={(e) => setQuery(e.target.value)}
         />
       </label>
-      {active ? (
-        <div className="grid md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] gap-5">
-          <section className="rounded-2xl border bg-card p-5 space-y-3">
-            <h2 className="font-display text-xl">Temi rilevati</h2>
-            {filtered.map((t) => (
-              <button
-                key={t.concept}
-                aria-pressed={t.concept === active.concept}
-                onClick={() => setSelected(t.concept)}
-                className={
-                  "w-full flex items-center justify-between gap-2 text-left rounded-xl px-4 py-3 border " +
-                  (t.concept === active.concept ? "bg-secondary border-primary" : "hover:bg-muted")
-                }
-              >
-                <span>{t.label}</span>
-                <span className="text-xs text-muted-foreground">{t.days} giorni</span>
-              </button>
-            ))}
-          </section>
-          <NarrativeThemeCard theme={active} />
-        </div>
+      {filtered.length ? (
+        <section aria-label="Temi rilevati" className="silk-map">
+          {filtered.map((t, i) => (
+            <button key={t.concept} id={"node-" + t.concept} onClick={() => setSelected(t.concept)}>
+              <span aria-hidden className={"silk-node knot-" + (i % 3)} />
+              <span>
+                {t.label}
+                <small>{t.days} giorni</small>
+              </span>
+            </button>
+          ))}
+        </section>
       ) : (
         <div className="rounded-2xl border bg-card p-6">
           <p>

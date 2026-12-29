@@ -130,8 +130,9 @@ function ChatPage() {
   const { addThought, getMemoryThoughts, hasCurrentVault, vaultId, busy, archiveTurn } =
     useThoughts();
   const { memoryAllowed, getMemoryAllowed } = useOnboarding();
-  const [privacy, setPrivacy] = useState<ConversationPrivacy>("session");
-  const privacyRef = useRef<ConversationPrivacy>("session");
+  const secretEntry = useRouterState({ select: (s) => s.location.hash === "segreta" });
+  const [privacy, setPrivacy] = useState<ConversationPrivacy>(secretEntry ? "secret" : "session");
+  const privacyRef = useRef<ConversationPrivacy>(privacy);
   const sessionScope = useRef(0);
   const archiveId = useRef("");
   const sending = useRef(false);
@@ -145,7 +146,7 @@ function ChatPage() {
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const { mode: safetyMode, getMode, inspect } = useSafety();
   const safetyHold = safetyMode !== "normal";
-  const [modeId, setModeId] = useState<ModeId>(DEFAULT_CONVERSATION_MODE);
+  const [modeId, setModeId] = useState<ModeId>(secretEntry ? "ascolto" : DEFAULT_CONVERSATION_MODE);
   const [depthId, setDepthId] = useState<DepthId>("ascolto");
   const [modeRestored, setModeRestored] = useState(false);
   const [acknowledgedAdvanced, setAcknowledgedAdvanced] = useState<Record<string, boolean>>({});
@@ -161,7 +162,9 @@ function ChatPage() {
     {
       id: "intro",
       from: "ai",
-      text: "Questa è una conversazione di prova: il motore locale distingue alcuni intenti, riprende il contesto e propone collegamenti verificabili. Non usa ancora un modello AI. Nessun salvataggio automatico.",
+      text: secretEntry
+        ? "Chat segreta. Nessun recupero di ricordi. Il supporto di sicurezza resta disponibile."
+        : "Questa è una conversazione di prova: il motore locale distingue alcuni intenti, riprende il contesto e propone collegamenti verificabili. Non usa ancora un modello AI. Nessun salvataggio automatico.",
       level: "ascolto",
     },
   ]);
@@ -725,6 +728,7 @@ function ChatPage() {
         className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 md:px-12 py-4 md:py-10"
       >
         <div className="max-w-3xl mx-auto space-y-4 md:space-y-6">
+          {!safetyHold && messages.length === 1 && <div aria-hidden className="silk-wave" />}
           {messages.map((m) => {
             const msgDepth = m.level ? DEPTHS.find((d) => d.id === m.level) : null;
             return (
@@ -776,7 +780,16 @@ function ChatPage() {
                         {msgDepth.label}
                       </div>
                     )}
-                    <p className="text-[15px] md:text-base leading-relaxed text-foreground whitespace-pre-wrap break-words">
+                    <p
+                      data-opening={
+                        m.id === "intro" &&
+                        !!openingPrompt &&
+                        promptVisible &&
+                        privacy === "session" &&
+                        !safetyHold
+                      }
+                      className="text-[15px] md:text-base leading-relaxed text-foreground whitespace-pre-wrap break-words"
+                    >
                       {m.id === "intro" &&
                       openingPrompt &&
                       promptVisible &&

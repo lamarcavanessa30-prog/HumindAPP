@@ -107,7 +107,12 @@ export function AppShell() {
   };
 
   return (
-    <div className={isChat ? "h-dvh overflow-hidden md:flex" : "min-h-screen md:flex"}>
+    <div
+      className={
+        (["/", "/mappa", "/chat"].includes(pathname) && safetyMode === "normal" ? "seta " : "") +
+        (isChat ? "h-dvh overflow-hidden md:flex" : "min-h-screen md:flex")
+      }
+    >
       <aside className="app-sidebar hidden h-screen w-60 shrink-0 flex-col border-r border-border/60 overflow-y-auto px-4 py-6 md:sticky md:top-0 md:flex">
         <Link to="/" className="flex items-center gap-3 px-2">
           <span aria-hidden="true" className="filo-mark">
@@ -224,23 +229,19 @@ export function AppShell() {
 
       {!isChat && !mobileOpen && (
         <nav className="mobile-bottom-nav md:hidden" aria-label="Navigazione rapida">
-          {primaryNav.slice(0, 4).map(({ to, label, icon: Icon }) => (
-            <Link
-              key={to}
-              to={to}
-              aria-current={pathname === to ? "page" : undefined}
-              className="mobile-bottom-link"
-            >
-              <Icon className="size-5" strokeWidth={1.7} />
-              <span>
-                {label === "Conversazione"
-                  ? "Chat"
-                  : label === "Insight / Report"
-                    ? "Insight"
-                    : label}
-              </span>
-            </Link>
-          ))}
+          {[primaryNav[0], primaryNav[2], secondaryNav[1], primaryNav[4]].map(
+            ({ to, label, icon: Icon }) => (
+              <Link
+                key={to}
+                to={to}
+                aria-current={pathname === to ? "page" : undefined}
+                className="mobile-bottom-link"
+              >
+                <Icon className="size-5" strokeWidth={1.7} />
+                <span>{label}</span>
+              </Link>
+            ),
+          )}
         </nav>
       )}
       {memoryAllowed && safetyMode === "normal" && pathname !== "/" && pathname !== "/chat" && (

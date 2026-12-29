@@ -1,7 +1,13 @@
 import { Link } from "@tanstack/react-router";
 import type { LongitudinalTheme } from "@/domain/narrativeEngine";
 
-export function NarrativeThemeCard({ theme }: { theme: LongitudinalTheme }) {
+export function NarrativeThemeCard({
+  theme,
+  detail = false,
+}: {
+  theme: LongitudinalTheme;
+  detail?: boolean;
+}) {
   return (
     <article className="rounded-2xl bg-card border border-border/60 p-5 md:p-6 shadow-soft space-y-4">
       <div className="flex flex-wrap justify-between items-start gap-2">
@@ -30,6 +36,7 @@ export function NarrativeThemeCard({ theme }: { theme: LongitudinalTheme }) {
                   : "Diario"}
             </span>
             <span className="font-display text-lg">«{e.quote}»</span>
+            {detail && <span className="text-sm">Apri la nota ↗</span>}
           </Link>
         ))}
       </div>
