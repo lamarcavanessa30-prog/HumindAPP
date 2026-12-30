@@ -2337,3 +2337,153 @@ test("knowledge v2: new lens must remain subordinate to listening, safety, and s
   assert.equal(b.status, "secret");
   assert.equal(b.frameworkId, undefined);
 });
+
+test("2B.2: distinguish an episode from interpretation and open uncertainty using exact user spans", async () => {
+  const { classifyStatementEvidence } = await import("../src/domain/conversationGrounding.ts");
+  const text =
+    "  Oggi ho ricevuto una mail. Credo che il collega sia contrariato. Non so se rispondere.";
+  const parts = classifyStatementEvidence(text);
+  assert.deepEqual(
+    parts.map((p) => p.role),
+    ["reported", "interpretation", "uncertainty"],
+  );
+  for (const p of parts) assert.equal(text.slice(p.start, p.end), p.quote);
+  let reads = 0,
+    calls = 0;
+  const r = await reflective(text, {
+    readThoughts: () => {
+      reads++;
+      return [];
+    },
+    adapter: {
+      propose: async () => {
+        calls++;
+        return [];
+      },
+    },
+  });
+  assert.equal(r.intent, "grounded");
+  assert.match(r.text, /Episodio che riferisci.*ricevuto una mail/);
+  assert.match(r.text, /Tua impressione o ipotesi.*Credo che/);
+  assert.match(r.text, /Dubbio che hai espresso.*Non so se/);
+  assert.match(r.text, /non posso verificare i fatti/);
+  assert.equal((r.text.match(/\?/g) ?? []).length, 1);
+  assert.equal(reads, 0);
+  assert.equal(calls, 0);
+  assert.deepEqual(r.refs, []);
+});
+
+test("2B.2: a second-hand report is not treated as independently established fact", async () => {
+  const r = await reflective("Mi hanno detto che il progetto è stato annullato.");
+  assert.equal(r.intent, "grounded");
+  assert.match(r.text, /Informazione che riferisci di aver ricevuto/);
+  assert.match(r.text, /Mi hanno detto che il progetto è stato annullato/);
+  assert.deepEqual(r.refs, []);
+});
+
+test("2B.2: grounding abstains from quoted dialogue, questions, conditional statements and imagined events", async () => {
+  const { classifyStatementEvidence } = await import("../src/domain/conversationGrounding.ts");
+  for (const text of [
+    "Mi ha detto «Credo che il lavoro sia finito».",
+    "Credo che sia vero?",
+    "Se oggi ho ricevuto una risposta, forse lo saprò.",
+    "Oggi ho immaginato una nuova casa.",
+    "Oggi ho pensato al futuro.",
+    "Oggi ho sognato il mare.",
+  ])
+    assert.deepEqual(classifyStatementEvidence(text), [], text);
+});
+
+test("2B.2: vague replies ask for clarification rather than guessing or searching a vault", async () => {
+  let reads = 0,
+    calls = 0;
+  for (const text of ["Sì.", "Proprio quello.", "Quella cosa", "Dimmi di più."]) {
+    const r = await reflective(text, {
+      recentUserMessages: ["Vorrei capire l'università.", "Vorrei parlare del lavoro."],
+      readThoughts: () => {
+        reads++;
+        return [reflectiveNote("Lavoro in ufficio.", "2026-12-01")];
+      },
+      adapter: {
+        propose: async () => {
+          calls++;
+          return [];
+        },
+      },
+    });
+    assert.equal(r.intent, "clarification");
+    assert.doesNotMatch(r.text, /università|lavoro|ufficio/);
+    assert.deepEqual(r.refs, []);
+  }
+  assert.equal(reads, 0);
+  assert.equal(calls, 0);
+});
+
+test("2B.2: continuation refers to the immediate eligible user turn, never to older or private text", async () => {
+  const r = await reflective("Riprendiamo il discorso.", {
+    recentUserMessages: ["Vorrei parlare di musica.", "Vorrei imparare a dipingere."],
+  });
+  assert.equal(r.intent, "continuation");
+  assert.match(r.text, /imparare a dipingere/);
+  assert.doesNotMatch(r.text, /musica/);
+  for (const last of [
+    "Sì.",
+    "Non voglio parlarne.",
+    "Ho sognato il mare.",
+    "Intendevo dire altro.",
+    "Vorrei una prospettiva ACT.",
+    "Che cosa vuol dire?",
+    "Mi hanno detto «progetto».",
+  ]) {
+    const q = await reflective("Riprendiamo da lì.", {
+      recentUserMessages: ["Vorrei imparare a dipingere.", last],
+    });
+    assert.equal(q.intent, "continuation", last);
+    assert.match(q.text, /Non ho un riferimento abbastanza chiaro/);
+    assert.doesNotMatch(q.text, /dipingere/);
+    assert.deepEqual(q.refs, []);
+  }
+});
+
+test("2B.2: listening, secret, safety and stale scope precede new discourse analysis", async () => {
+  const t = "Credo che il collega sia contrariato.";
+  for (const overrides of [{ depth: "ascolto" }, { questionsPaused: true }]) {
+    const r = await reflective(t, overrides);
+    assert.equal(r.intent, "grounded");
+    assert.doesNotMatch(r.text, /\?/);
+  }
+  const secret = await reflective(t, { privacy: "secret" });
+  assert.equal(secret.status, "secret");
+  assert.doesNotMatch(secret.text, /collega/);
+  const safety = await reflective("Non voglio più vivere. Credo che nessuno mi ascolti.");
+  assert.equal(safety.status, "support");
+  assert.equal(safety.intent, "open");
+  const controller = new AbortController();
+  controller.abort();
+  const stale = await reflective(t, {
+    scope: { signal: controller.signal, isCurrent: () => false, getSafetyMode: () => "normal" },
+  });
+  assert.equal(stale.status, "cancelled");
+});
+
+test("2B.2: an explicit contrast inside a reported episode preserves both clauses without asserting inference", async () => {
+  const { classifyStatementEvidence } = await import("../src/domain/conversationGrounding.ts");
+  const text = "Ieri ho parlato con un collega, ma credo che sia contrariato.";
+  const parts = classifyStatementEvidence(text);
+  assert.deepEqual(
+    parts.map((p) => p.role),
+    ["reported", "interpretation"],
+  );
+  assert.deepEqual(
+    parts.map((p) => p.quote),
+    ["Ieri ho parlato con un collega", "credo che sia contrariato."],
+  );
+  for (const p of parts) assert.equal(text.slice(p.start, p.end), p.quote);
+  const r = await reflective(text);
+  assert.equal(r.intent, "grounded");
+  assert.match(r.text, /Tua impressione o ipotesi: «credo che sia contrariato/);
+  assert.equal(
+    classifyStatementEvidence("Se ieri ho parlato con lui, forse è contrariato.").length,
+    0,
+  );
+});

@@ -492,9 +492,16 @@ function ChatPage() {
     }
     // Never suggest a deeper mode after the user imposes a boundary, makes a
     // correction, or asks about diagnosis/dreams. The user retains control.
-    const suppressOffer = ["boundary", "correction", "diagnosis", "dream", "perspective"].includes(
-      response.intent,
-    );
+    const suppressOffer = [
+      "boundary",
+      "correction",
+      "diagnosis",
+      "dream",
+      "perspective",
+      "clarification",
+      "grounded",
+      "continuation",
+    ].includes(response.intent);
     if (suppressOffer || questionsPaused.current) dismissAdvanced();
     else if (adaptation && advancedOffer?.id !== adaptation.consentRequiredDepth) {
       const offer = getNewAdvancedOffer(adaptation, offeredDepths.current);
