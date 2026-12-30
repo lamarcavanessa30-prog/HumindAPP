@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { Readable } from "node:stream";
 import { parseArgs } from "node:util";
@@ -8,6 +9,7 @@ const { values } = parseArgs({
     port: { type: "string", default: "4173" },
     host: { type: "string", default: "127.0.0.1" },
     strictPort: { type: "boolean", default: true },
+    "qa-fixtures": { type: "boolean", default: false },
   },
 });
 const port = Number(values.port);
@@ -22,6 +24,22 @@ const server = createServer(async (req, res) => {
     // Reject absolute request targets to avoid treating the preview like a proxy.
     if (url.origin !== `http://127.0.0.1:${port}`) {
       res.writeHead(400).end();
+      return;
+    }
+    if (url.pathname === "/__qa/fixture") {
+      if (!values["qa-fixtures"] || !["GET", "HEAD"].includes(req.method ?? "")) {
+        res.writeHead(404).end();
+        return;
+      }
+      const page = await readFile(new URL("./qa-fixture.html", import.meta.url));
+      res
+        .writeHead(200, {
+          "content-type": "text/html; charset=utf-8",
+          "cache-control": "no-store",
+          "content-security-policy":
+            "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-ancestors 'none'",
+        })
+        .end(req.method === "HEAD" ? undefined : page);
       return;
     }
     const headers = new Headers();
