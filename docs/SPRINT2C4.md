@@ -11,3 +11,14 @@ Build verificata: 5448413d546954e9ee1e6fbad8076b803a25e92c, PR #15. CI push e PR
 
 ## Residuo
 Mappa con due date e apertura nota originale, revisione di tutti gli stati e accessibilità tastiera/contrasti, regressioni report/export e cancellazione sulla build finale. Una nota sintetica revocata resta nel vault di prova bloccato; nessun dato reale. Test H-02 osservato non costituisce validazione clinica né chiude il gate di sicurezza qualificato. Il motore è locale, non AI generativa. Nessun merge, deploy, spesa o beta reale. Serve revisione minima safety/privacy e decisione sul provider prima di dati reali.
+
+## R2 — collaudo Edge del 30 dicembre 2026
+
+Commit 6836f31fcf15e1e6d66cb343d94fc34597af9596, porta 43118. Entrambe le CI remote completate con successo. In browser osservata Home desktop e mobile 390×844: bordo del telefono rimosso; CTA e navigazione raggiungibili. Onboarding con memoria esplicitamente ammessa, salto delle domande. Vault sintetico qa-seta-r2-3012.
+
+- Report, lettera e archivio annuale: selezione esplicita, anteprima prodotta dal testo di prova con data/ID; esclusione nel Diario rimuove la fonte dal report. Download fisico non ripetuto.
+- Dream Lab: racconto e associazione distinti, associazione autorizzata, collegamento alla nota originale tramite parola comune, rifiuto della proposta, revoca e scomparsa del sogno dalla selezione.
+- Conversazione conservata: opt-in manuale, uno scambio ritrovato nel Diario; due consensi distinti abilitati, revoca analisi disabilita e deseleziona consenso documenti. Revocate anche analisi delle due note.
+- H-02: chat segreta con vault aperto e messaggio sintetico esplicito, risposta di supporto, 112, blocco delle analisi e nessuna nuova nota annunciata. Tentativo di chiudere la chat apre conferma; il browser remoto non riesce a completarla (timeout). Richiesto all'utente di chiudere il dialogo. Blocco del vault e controllo finale console della R2 non confermati. Nessun testo personale e nessuna chiamata effettuata.
+- Mappa con due date: regressioni di dominio esistenti (es. test "longitudinal theme requires two distinct dates, meaningful evidence, and consent"); da verificare visivamente con fixture predisposta su due date. La UI normale registra la data corrente, non retrodatare note reali.
+- Ancora aperti: collaudo del nodo e link, tastiera/focus/contrasti, chiusura del test e gate safety/privacy qualificato; collegamento AI reale non attivo. Nessuna beta, merge, deploy o spesa.
