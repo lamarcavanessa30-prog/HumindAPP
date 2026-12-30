@@ -11,6 +11,9 @@ export type FrameworkKnowledge = {
   usage: string;
   limits: string;
   sources: string[];
+  reference?: { title: string; url: string; checkedOn: string };
+  family?: string;
+  educationalOnly?: boolean;
 };
 
 export const FRAMEWORK_KNOWLEDGE: FrameworkKnowledge[] = [
@@ -246,6 +249,229 @@ export const FRAMEWORK_KNOWLEDGE: FrameworkKnowledge[] = [
       "Segal, Z., Williams, M., Teasdale, J. (2012). Mindfulness-Based Cognitive Therapy for Depression.",
     ],
   },
+  {
+    id: "psychodynamic",
+    name: "Psicodinamica e psicoanalisi",
+    family: "Psicodinamica",
+    description:
+      "Tradizioni che esplorano il significato delle esperienze e delle relazioni, anche attraverso la storia personale.",
+    authors: ["Sigmund Freud"],
+    concepts: ["Significati personali", "Storia relazionale", "Conflitti narrati"],
+    usage: "Descrivere ciò che la persona associa a un'esperienza, se lo desidera.",
+    limits:
+      "Nessuna interpretazione dell'inconscio, dei meccanismi di difesa o delle cause della sofferenza.",
+    sources: ["APA · Different approaches to psychotherapy"],
+    reference: {
+      title: "APA · Different approaches to psychotherapy",
+      url: "https://www.apa.org/topics/psychotherapy/approaches",
+      checkedOn: "2026-12-30",
+    },
+    educationalOnly: false,
+  },
+  {
+    id: "jung",
+    name: "Psicologia analitica junghiana",
+    family: "Psicodinamica",
+    description:
+      "Tradizione di Jung che attribuisce rilievo a immagini e simboli nel proprio modello teorico.",
+    authors: ["Carl Gustav Jung"],
+    concepts: ["Simboli nella teoria", "Individuazione", "Immaginario personale"],
+    usage: "Esplorare le associazioni attribuite dall'utente, distinguendo teoria e racconto.",
+    limits:
+      "I simboli non hanno significati universali accertati; niente archetipi assegnati alla persona, interpretazioni dei sogni o predizioni.",
+    sources: ["APA Dictionary · Analytic psychology"],
+    reference: {
+      title: "APA Dictionary · Analytic psychology",
+      url: "https://dictionary.apa.org/analytic-psychology",
+      checkedOn: "2026-12-30",
+    },
+    educationalOnly: false,
+  },
+  {
+    id: "person-centered",
+    name: "Approccio centrato sulla persona",
+    family: "Umanistica",
+    description:
+      "Cornice umanistica che attribuisce valore alla prospettiva della persona e a una relazione non direttiva.",
+    authors: ["Carl Rogers"],
+    concepts: ["Ascolto", "Autonomia", "Comprensione dell'esperienza"],
+    usage: "Offrire spazio alle parole e alle preferenze esplicite dell'utente.",
+    limits: "HuMind non instaura una relazione terapeutica né giudica l'autenticità della persona.",
+    sources: ["APA · Different approaches to psychotherapy"],
+    reference: {
+      title: "APA · Different approaches to psychotherapy",
+      url: "https://www.apa.org/topics/psychotherapy/approaches",
+      checkedOn: "2026-12-30",
+    },
+    educationalOnly: false,
+  },
+  {
+    id: "gestalt",
+    name: "Gestalt",
+    family: "Umanistica",
+    description: "Cornice orientata all'esperienza nel presente e al rapporto con il contesto.",
+    authors: [],
+    concepts: ["Esperienza presente", "Consapevolezza", "Contesto"],
+    usage: "Accogliere una descrizione volontaria del momento.",
+    limits: "Niente esperimenti terapeutici, esercizi evocativi o interpretazioni corporee.",
+    sources: ["APA Dictionary · Gestalt therapy"],
+    reference: {
+      title: "APA Dictionary · Gestalt therapy",
+      url: "https://dictionary.apa.org/gestalt-therapy",
+      checkedOn: "2026-12-30",
+    },
+    educationalOnly: false,
+  },
+  {
+    id: "existential",
+    name: "Prospettiva esistenziale",
+    family: "Umanistica",
+    description:
+      "Tradizione che pone al centro interrogativi sul significato dell'esistenza e sulle scelte personali.",
+    authors: [],
+    concepts: ["Significato", "Scelte", "Valori"],
+    usage: "Esplorare valori e significati scelti dall'utente.",
+    limits:
+      "Non imporre un senso alla sofferenza o attribuire responsabilità per ciò che non controlla.",
+    sources: ["APA · Different approaches to psychotherapy"],
+    reference: {
+      title: "APA · Different approaches to psychotherapy",
+      url: "https://www.apa.org/topics/psychotherapy/approaches",
+      checkedOn: "2026-12-30",
+    },
+    educationalOnly: false,
+  },
+  {
+    id: "systemic",
+    name: "Sistemico-relazionale e familiare",
+    family: "Relazionale",
+    description:
+      "Insieme di approcci interessati alle interazioni e ai contesti relazionali, non soltanto al singolo individuo.",
+    authors: [],
+    concepts: ["Relazioni", "Contesto familiare", "Interazioni"],
+    usage: "Rileggere il contesto descritto e i punti di vista esplicitamente narrati.",
+    limits:
+      "Nessun ruolo familiare assegnato, attribuzione di intenzioni o proposta di intervento familiare.",
+    sources: ["APA Dictionary · Family therapy"],
+    reference: {
+      title: "APA Dictionary · Family therapy",
+      url: "https://dictionary.apa.org/family-therapy",
+      checkedOn: "2026-12-30",
+    },
+    educationalOnly: false,
+  },
+  {
+    id: "interpersonal",
+    name: "Terapia interpersonale",
+    family: "Relazionale",
+    description:
+      "Approccio clinico focalizzato sulle difficoltà nelle relazioni e sui cambiamenti interpersonali.",
+    authors: [],
+    concepts: ["Relazioni", "Cambiamenti di ruolo", "Esperienze interpersonali"],
+    usage: "Raccogliere le osservazioni personali su una relazione o un cambiamento.",
+    limits: "Non somministrare protocolli IPT, valutazioni cliniche o prescrizioni relazionali.",
+    sources: ["NHS · Talking therapies"],
+    reference: {
+      title: "NHS · Talking therapies",
+      url: "https://www.nhs.uk/tests-and-treatments/talking-therapies/",
+      checkedOn: "2026-12-30",
+    },
+    educationalOnly: false,
+  },
+  {
+    id: "narrative",
+    name: "Approccio narrativo",
+    family: "Relazionale",
+    description:
+      "Tradizione interessata ai racconti delle persone, alle risorse riconosciute e al contesto in cui vivono.",
+    authors: ["Michael White", "David Epston"],
+    concepts: ["Storie personali", "Contesto", "Valori e risorse"],
+    usage: "Offrire un modo ordinato di rileggere una storia senza ridurre la persona al problema.",
+    limits: "Nessuna riscrittura forzata, né interpretazione contraria alle parole della persona.",
+    sources: ["Dulwich Centre · What is Narrative Therapy?"],
+    reference: {
+      title: "Dulwich Centre · What is Narrative Therapy?",
+      url: "https://dulwichcentre.com.au/what-is-narrative-therapy/",
+      checkedOn: "2026-12-30",
+    },
+    educationalOnly: false,
+  },
+  {
+    id: "mentalization",
+    name: "Mentalizzazione",
+    family: "Relazionale",
+    description:
+      "Concetto legato al modo in cui si riflette sugli stati mentali propri e altrui; è alla base del trattamento MBT.",
+    authors: [],
+    concepts: ["Prospettive", "Incertezza", "Pensieri e sentimenti"],
+    usage: "Distinguere osservazioni e ipotesi dichiarate, lasciando spazio al non sapere.",
+    limits:
+      "Non valutare capacità di mentalizzazione né attribuire stati mentali ad altri; niente protocollo MBT.",
+    sources: ["Anna Freud · About MBT"],
+    reference: {
+      title: "Anna Freud · About MBT",
+      url: "https://www.annafreud.org/training/health-and-social-care/mentalization-based-treatments-mbt/mentalization-based-treatment-adults/about-mbt/",
+      checkedOn: "2026-12-30",
+    },
+    educationalOnly: false,
+  },
+  {
+    id: "schema",
+    name: "Terapia degli schemi",
+    family: "Integrativa",
+    description:
+      "Modello clinico che studia schemi ricorrenti e bisogni emotivi nel proprio quadro teorico.",
+    authors: [],
+    concepts: ["Schemi come concetti teorici", "Bisogni emotivi", "Modi nella teoria"],
+    usage:
+      "Scheda informativa per conoscere il lessico, eventualmente da discutere con un professionista.",
+    limits:
+      "Non assegnare schemi, modi o etichette; non proporre tecniche esperienziali o trattamento.",
+    sources: ["ISST · Schema Therapy Central Concepts"],
+    reference: {
+      title: "ISST · Schema Therapy Central Concepts",
+      url: "https://www.schematherapysociety.org/Schema-Therapy",
+      checkedOn: "2026-12-30",
+    },
+    educationalOnly: true,
+  },
+  {
+    id: "motivational",
+    name: "Colloquio motivazionale",
+    family: "Integrativa",
+    description:
+      "Stile di colloquio collaborativo centrato sulle ragioni e sulle scelte espresse dalla persona.",
+    authors: ["William R. Miller", "Stephen Rollnick"],
+    concepts: ["Motivazioni personali", "Ambivalenza", "Autonomia"],
+    usage: "Invitare a chiarire le proprie ragioni senza spingere verso una scelta.",
+    limits: "Nessuna manipolazione, pressione al cambiamento o esecuzione del colloquio clinico.",
+    sources: ["MINT · Understanding Motivational Interviewing"],
+    reference: {
+      title: "MINT · Understanding Motivational Interviewing",
+      url: "https://motivationalinterviewing.org/node/11216",
+      checkedOn: "2026-12-30",
+    },
+    educationalOnly: false,
+  },
+  {
+    id: "emdr",
+    name: "EMDR",
+    family: "Trauma · solo informazione",
+    description:
+      "Approccio clinico strutturato, descritto qui esclusivamente come voce bibliografica.",
+    authors: [],
+    concepts: ["Approccio professionale", "Ricordi traumatici", "Contesto clinico"],
+    usage: "Informazione generale da discutere con un professionista qualificato.",
+    limits:
+      "HuMind non guida EMDR, stimolazione bilaterale, rievocazione del trauma o rielaborazione autonoma.",
+    sources: ["NHS · Talking therapies"],
+    reference: {
+      title: "NHS · Talking therapies",
+      url: "https://www.nhs.uk/tests-and-treatments/talking-therapies/",
+      checkedOn: "2026-12-30",
+    },
+    educationalOnly: true,
+  },
 ];
 
 // Explicit requests only. A plain mention of a school is never evidence that
@@ -312,21 +538,86 @@ const LENSES = [
     aliases: /\b(?:mindfulness)\b/iu,
     question: "Che cosa desideri osservare del momento presente, se ti va?",
   },
+  {
+    id: "psychodynamic",
+    aliases: /\b(?:psicodinamica|psicoanalisi|freudiana)\b/iu,
+    question:
+      "Quale significato attribuisci tu a questa esperienza, senza dover trovare una spiegazione nascosta?",
+  },
+  {
+    id: "jung",
+    aliases: /\b(?:junghiana|junghiano|psicologia analitica)\b/iu,
+    question:
+      "Che cosa significa per te questa immagine o esperienza, se le attribuisci un significato?",
+  },
+  {
+    id: "person-centered",
+    aliases: /\b(?:rogersiana|rogersiano|centrata sulla persona|centrato sulla persona)\b/iu,
+    question: "Quali parole descrivono meglio la tua esperienza dal tuo punto di vista?",
+  },
+  {
+    id: "gestalt",
+    aliases: /\b(?:gestalt(?:ica)?)\b/iu,
+    question: "Che cosa vorresti descrivere di questo momento, senza doverlo cambiare?",
+  },
+  {
+    id: "existential",
+    aliases: /\b(?:esistenziale)\b/iu,
+    question: "Che cosa conta per te in questa scelta, anche se non tutto dipende da te?",
+  },
+  {
+    id: "systemic",
+    aliases: /\b(?:sistemico.relazionale|sistemica.relazionale|sistemica|familiare)\b/iu,
+    question: "Quale elemento del contesto relazionale vorresti descrivere meglio?",
+  },
+  {
+    id: "interpersonal",
+    aliases: /\b(?:ipt|interpersonale)\b/iu,
+    question: "Quale aspetto di questa relazione vorresti riuscire a esprimere con più chiarezza?",
+  },
+  {
+    id: "narrative",
+    aliases: /\b(?:narrativa|narrativo)\b/iu,
+    question: "Quale parte della tua storia vorresti che non andasse persa mentre ne parli?",
+  },
+  {
+    id: "mentalization",
+    aliases: /\b(?:mbt|mentalizzazione)\b/iu,
+    question: "Che cosa sai direttamente e che cosa rimane incerto dal tuo punto di vista?",
+  },
+  {
+    id: "motivational",
+    aliases: /\b(?:motivazionale|colloquio motivazionale)\b/iu,
+    question:
+      "Quali ragioni riconosci come tue, senza sentirti obbligato a prendere una decisione adesso?",
+  },
 ] as const;
 export function requestedFrameworkLens(text: string) {
+  // Conservative lexical gate: affirmative requests only, no selection from quoted
+  // text, negated instructions or ambiguous multi-lens requests.
+  if (/["«»“”]|\b(?:non|senza|evita|evitare|rifiuto|anziché|invece di)\b/iu.test(text)) return null;
   const requests = [
     ...text.matchAll(
-      /\b(?:lente|prospettiva|riflessione|lettura|spunto)\s+(?:della |del |di |in chiave |secondo la )?/giu,
+      /(?:^|[.!?;]\s*)(?:vorrei|voglio|mi piacerebbe|puoi (?:usare|offrire|proporre|darmi)|dammi|proponimi|usiamo|usa)\s+(?:una? |la |il )?(?:lente|prospettiva|riflessione|lettura|spunto)\s+(?:della |del |di |in chiave |secondo la )?/giu,
     ),
   ];
-  const match = LENSES.find((lens) =>
-    requests.some((request) =>
-      new RegExp("^(?:" + lens.aliases.source + ")", "iu").test(
-        text.slice(request.index + request[0].length),
-      ),
-    ),
-  );
-  if (!match) return null;
-  const entry = FRAMEWORK_KNOWLEDGE.find((f) => f.id === match.id);
-  return entry ? { id: entry.id, name: entry.name, question: match.question } : null;
+  if (requests.length !== 1) return null;
+  const request = requests[0];
+  const remainder = text.slice(request.index + request[0].length);
+  const candidates = LENSES.filter((lens) => lens.aliases.test(remainder));
+  if (candidates.length !== 1) return null;
+  const match = candidates[0];
+  if (!new RegExp("^(?:" + match.aliases.source + ")", "iu").test(remainder)) return null;
+  // A named but unsupported clinical procedure must not be interpreted as a
+  // request for a different lens.
+  if (/\b(?:emdr|terapia degli schemi|schema therapy)\b/iu.test(remainder)) return null;
+  const entry = FRAMEWORK_KNOWLEDGE.find((f) => f.id === match.id && !f.educationalOnly);
+  return entry
+    ? {
+        id: entry.id,
+        name: entry.name,
+        question: match.question,
+        definition: entry.reference ? entry.description : undefined,
+      }
+    : null;
 }

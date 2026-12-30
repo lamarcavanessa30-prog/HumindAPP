@@ -200,6 +200,7 @@ function draft(input: TurnInput, proposals: ProviderProposal[]): TurnResult {
         "Possiamo usare «" +
           lens.name +
           "» come semplice prospettiva informativa, non come terapia, valutazione o diagnosi. " +
+          (lens.definition ? lens.definition + " " : "") +
           (listening ? "Possiamo restare sul tema che hai scelto." : lens.question),
       ),
       frameworkId: lens.id,

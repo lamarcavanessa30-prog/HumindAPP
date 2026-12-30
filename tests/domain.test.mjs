@@ -2178,7 +2178,7 @@ test("2B: explicit no-question preference persists between turns until requested
 test("2B knowledge: the shared educational catalogue preserves all eleven original domains", async () => {
   const { FRAMEWORK_KNOWLEDGE } = await import("../src/domain/frameworkKnowledge.ts");
   assert.deepEqual(
-    FRAMEWORK_KNOWLEDGE.map((f) => f.id),
+    FRAMEWORK_KNOWLEDGE.slice(0, 11).map((f) => f.id),
     [
       "cbt",
       "dbt",
@@ -2277,4 +2277,63 @@ test("2C.4 alternating openings and chat prompts", async () => {
     previous = String(nextOpening(previous));
     assert.equal(promptFromHash("spunto-" + previous), message);
   }
+});
+
+test("knowledge v2: all catalogue ids are unique and added areas carry source provenance and limits", async () => {
+  const { FRAMEWORK_KNOWLEDGE } = await import("../src/domain/frameworkKnowledge.ts");
+  assert.equal(FRAMEWORK_KNOWLEDGE.length, 23);
+  assert.equal(new Set(FRAMEWORK_KNOWLEDGE.map((x) => x.id)).size, 23);
+  for (const x of FRAMEWORK_KNOWLEDGE.slice(11)) {
+    assert.ok(x.family && x.reference && x.limits && x.concepts.length);
+    assert.equal(new URL(x.reference.url).protocol, "https:");
+    assert.equal(x.reference.checkedOn, "2026-12-30");
+  }
+});
+test("knowledge v2: affirmative lens requests resolve to one source, nothing from memory", async () => {
+  for (const [phrase, id] of [
+    ["psicodinamica", "psychodynamic"],
+    ["junghiana", "jung"],
+    ["centrata sulla persona", "person-centered"],
+    ["Gestalt", "gestalt"],
+    ["esistenziale", "existential"],
+    ["sistemico-relazionale", "systemic"],
+    ["interpersonale", "interpersonal"],
+    ["narrativa", "narrative"],
+    ["mentalizzazione", "mentalization"],
+    ["motivazionale", "motivational"],
+  ]) {
+    const r = await reflective("Vorrei una prospettiva " + phrase + " sul lavoro.", {
+      thoughts: [reflectiveNote("Lavoro in ufficio.", "2026-12-01")],
+    });
+    assert.equal(r.frameworkId, id, phrase);
+    assert.equal(r.refs.length, 0);
+    assert.match(r.text, /informativa/);
+    const { FRAMEWORK_KNOWLEDGE } = await import("../src/domain/frameworkKnowledge.ts");
+    assert.ok(r.text.includes(FRAMEWORK_KNOWLEDGE.find((x) => x.id === id).description));
+  }
+});
+test("knowledge v2: negation, quotation, mixed lenses and information-only protocols abstain", async () => {
+  const { requestedFrameworkLens } = await import("../src/domain/frameworkKnowledge.ts");
+  for (const text of [
+    "Non voglio una prospettiva ACT.",
+    "Oggi ho letto «Vorrei una prospettiva ACT»",
+    "Vorrei una prospettiva ACT e CBT.",
+    "Vorrei una prospettiva Gestalt o junghiana.",
+    "Vorrei una prospettiva EMDR.",
+    "Vorrei una prospettiva di terapia degli schemi.",
+    "Vorrei una prospettiva ACT, senza CBT.",
+    "Ho letto la prospettiva ACT.",
+  ])
+    assert.equal(requestedFrameworkLens(text), null, text);
+});
+test("knowledge v2: new lens must remain subordinate to listening, safety, and secret privacy", async () => {
+  const r = await reflective("Vorrei una prospettiva junghiana.", { questionsPaused: true });
+  assert.equal(r.frameworkId, "jung");
+  assert.doesNotMatch(r.text, /\?/);
+  const a = await reflective("Vorrei una prospettiva Gestalt. Non voglio più vivere.");
+  assert.equal(a.status, "support");
+  assert.equal(a.frameworkId, undefined);
+  const b = await reflective("Vorrei una prospettiva sistemica.", { privacy: "secret" });
+  assert.equal(b.status, "secret");
+  assert.equal(b.frameworkId, undefined);
 });

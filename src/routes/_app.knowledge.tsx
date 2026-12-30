@@ -40,11 +40,18 @@ const FRAMEWORKS = FRAMEWORK_KNOWLEDGE.map((f) => ({ ...f, icon: FRAMEWORK_ICONS
 
 function KnowledgePage() {
   const hash = useRouterState({ select: (state) => state.location.hash });
+  const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState<string | null>(() => {
     const id = hash.replace(/^#?framework-/, "");
     return FRAMEWORKS.some((f) => f.id === id) ? id : "cbt";
   });
 
+  const visible = FRAMEWORKS.filter((f) =>
+    [f.name, f.acronym ?? "", f.family ?? "", ...f.concepts]
+      .join(" ")
+      .toLocaleLowerCase("it")
+      .includes(query.trim().toLocaleLowerCase("it")),
+  );
   return (
     <div className="workspace-page">
       <header className="mb-10">
@@ -57,8 +64,9 @@ function KnowledgePage() {
         <p className="text-sm md:text-base text-muted-foreground mt-4 max-w-2xl leading-relaxed">
           Una biblioteca informativa di modelli teorici e riferimenti di partenza, con i loro
           limiti. Il prototipo non applica protocolli di psicoterapia né valuta la persona; la
-          bibliografia e i contenuti devono ancora essere revisionati. Le prospettive attive nella
-          chat sono solo spunti riflessivi, richiesti esplicitamente.
+          bibliografia storica e i contenuti devono ancora essere revisionati da professionisti. Le
+          nuove schede indicano la fonte descrittiva consultata, non una valutazione di efficacia.
+          Le prospettive attive nella chat sono solo spunti riflessivi, richiesti esplicitamente.
         </p>
       </header>
 
@@ -107,9 +115,27 @@ function KnowledgePage() {
       <section className="space-y-3">
         <div className="flex items-baseline justify-between mb-2">
           <h2 className="font-display text-2xl">Framework nella biblioteca</h2>
-          <span className="text-xs text-muted-foreground">{FRAMEWORKS.length} aree</span>
+          <span className="text-xs text-muted-foreground">
+            {visible.length} di {FRAMEWORKS.length} aree
+          </span>
         </div>
-        {FRAMEWORKS.map((f) => {
+        <label className="block text-sm" htmlFor="knowledge-search">
+          Cerca una prospettiva
+        </label>
+        <input
+          id="knowledge-search"
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Es. sistemica, Gestalt, valori…"
+          className="w-full rounded-xl border border-border bg-card px-4 py-3 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+        />
+        {visible.length === 0 && (
+          <p role="status" className="text-sm text-muted-foreground">
+            Nessuna prospettiva corrispondente.
+          </p>
+        )}
+        {visible.map((f) => {
           const open = openId === f.id;
           const Icon = f.icon;
           return (
@@ -135,6 +161,12 @@ function KnowledgePage() {
                       </span>
                     )}
                   </div>
+                  {f.family && (
+                    <div className="text-xs text-muted-foreground mt-1">
+                      {f.family}
+                      {f.educationalOnly ? " · Solo biblioteca" : ""}
+                    </div>
+                  )}
                   <p className="text-sm text-muted-foreground mt-1 leading-relaxed">
                     {f.description}
                   </p>
@@ -146,18 +178,20 @@ function KnowledgePage() {
 
               {open && (
                 <div className="border-t border-border/60 p-5 md:p-6 space-y-5 bg-secondary/20">
-                  <Block label="Autori principali">
-                    <div className="flex flex-wrap gap-2">
-                      {f.authors.map((a) => (
-                        <span
-                          key={a}
-                          className="text-xs px-2.5 py-1 rounded-full bg-card border border-border/60"
-                        >
-                          {a}
-                        </span>
-                      ))}
-                    </div>
-                  </Block>
+                  {f.authors.length > 0 && (
+                    <Block label="Autori di riferimento">
+                      <div className="flex flex-wrap gap-2">
+                        {f.authors.map((a) => (
+                          <span
+                            key={a}
+                            className="text-xs px-2.5 py-1 rounded-full bg-card border border-border/60"
+                          >
+                            {a}
+                          </span>
+                        ))}
+                      </div>
+                    </Block>
+                  )}
 
                   <Block label="Concetti chiave">
                     <ul className="grid sm:grid-cols-2 gap-2">
@@ -180,15 +214,32 @@ function KnowledgePage() {
                     </p>
                   </Block>
 
-                  <Block label="Bibliografia di partenza · da revisionare">
-                    <ul className="space-y-1">
-                      {f.sources.map((s) => (
-                        <li key={s} className="text-xs text-muted-foreground leading-relaxed">
-                          — {s}
-                        </li>
-                      ))}
-                    </ul>
-                  </Block>
+                  {f.reference ? (
+                    <Block label="Fonte descrittiva consultata · revisione clinica non effettuata">
+                      <a
+                        href={f.reference.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-sm text-primary underline underline-offset-4"
+                      >
+                        {f.reference.title}
+                      </a>
+                      <p className="text-xs text-muted-foreground mt-2">
+                        Consultata il {f.reference.checkedOn}. Non è una verifica di efficacia o
+                        sicurezza di HuMind.
+                      </p>
+                    </Block>
+                  ) : (
+                    <Block label="Bibliografia di partenza · da revisionare">
+                      <ul className="space-y-1">
+                        {f.sources.map((s) => (
+                          <li key={s} className="text-xs text-muted-foreground leading-relaxed">
+                            — {s}
+                          </li>
+                        ))}
+                      </ul>
+                    </Block>
+                  )}
                 </div>
               )}
             </div>
