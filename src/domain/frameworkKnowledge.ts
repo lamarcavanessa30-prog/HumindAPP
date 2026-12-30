@@ -472,6 +472,80 @@ export const FRAMEWORK_KNOWLEDGE: FrameworkKnowledge[] = [
     },
     educationalOnly: true,
   },
+  {
+    id: "logotherapy",
+    name: "Logoterapia",
+    family: "Umanistica",
+    description:
+      "Tradizione di psicoterapia interessata alla ricerca di significato e ai valori personali.",
+    authors: ["Viktor Frankl"],
+    concepts: ["Senso personale", "Valori", "Scelte"],
+    usage: "Riflessione facoltativa su ciò che l'utente considera significativo.",
+    limits: "Nessun obbligo di trovare significato nella sofferenza; nessuna tecnica terapeutica.",
+    sources: ["APA Dictionary · Logotherapy"],
+    reference: {
+      title: "APA Dictionary · Logotherapy",
+      url: "https://dictionary.apa.org/logotherapy",
+      checkedOn: "2026-12-30",
+    },
+    educationalOnly: false,
+  },
+  {
+    id: "compassion",
+    name: "Prospettiva della compassione",
+    family: "Integrativa",
+    description:
+      "La terapia focalizzata sulla compassione è un modello integrativo centrato sul concetto di compassione.",
+    authors: ["Paul Gilbert"],
+    concepts: ["Compassione", "Rispetto di sé", "Relazione con gli altri"],
+    usage: "Una domanda facoltativa sul modo in cui l'utente desidera rivolgersi a sé.",
+    limits:
+      "Niente trattamento, esercizi clinici o attribuzioni di vergogna, trauma o autocritica.",
+    sources: ["Compassionate Mind Foundation · What is CFT?"],
+    reference: {
+      title: "Compassionate Mind Foundation · What is CFT?",
+      url: "https://www.compassionatemind.co.uk/what-is-compassion-focused-therapy",
+      checkedOn: "2026-12-30",
+    },
+    educationalOnly: false,
+  },
+  {
+    id: "metacognitive",
+    name: "Terapia metacognitiva",
+    family: "Cognitiva · solo informazione",
+    description:
+      "Modello clinico che studia le credenze relative al pensiero e i processi attentivi nel suo quadro teorico.",
+    authors: ["Adrian Wells"],
+    concepts: ["Metacognizione", "Attenzione", "Modello teorico del pensiero perseverante"],
+    usage: "Riferimento informativo da discutere con un professionista.",
+    limits:
+      "Nessuna valutazione di credenze disfunzionali, protocolli o interventi per interrompere processi mentali.",
+    sources: ["Wells · Metacognitive Therapy: Cognition Applied To Regulating Cognition"],
+    reference: {
+      title: "Wells · Metacognitive Therapy: Cognition Applied To Regulating Cognition",
+      url: "https://www.cambridge.org/core/journals/behavioural-and-cognitive-psychotherapy/article/abs/metacognitive-therapy-cognition-applied-to-regulating-cognition/21B378AC7D79825F6D124C78E03162C6",
+      checkedOn: "2026-12-30",
+    },
+    educationalOnly: true,
+  },
+  {
+    id: "developmental",
+    name: "Psicologia dello sviluppo",
+    family: "Ricerca · solo informazione",
+    description:
+      "Campo di ricerca sui cambiamenti cognitivi, comportamentali e altri aspetti dello sviluppo lungo l'arco della vita.",
+    authors: [],
+    concepts: ["Sviluppo lungo l'arco della vita", "Cambiamento", "Contesto"],
+    usage: "Riferimento educativo per conoscere il campo, non analisi della persona.",
+    limits: "Nessuna valutazione dello sviluppo o inferenza di una fase evolutiva individuale.",
+    sources: ["APA Dictionary · Developmental psychology"],
+    reference: {
+      title: "APA Dictionary · Developmental psychology",
+      url: "https://dictionary.apa.org/developmental-psychology",
+      checkedOn: "2026-12-30",
+    },
+    educationalOnly: true,
+  },
 ];
 
 // Explicit requests only. A plain mention of a school is never evidence that
@@ -591,6 +665,18 @@ const LENSES = [
     question:
       "Quali ragioni riconosci come tue, senza sentirti obbligato a prendere una decisione adesso?",
   },
+  {
+    id: "logotherapy",
+    aliases: /\b(?:logoterapia|logoterapeutica|logoterapeutico)\b/iu,
+    question:
+      "Che cosa ha significato per te in questa situazione, senza dover attribuire un senso a ogni difficoltà?",
+  },
+  {
+    id: "compassion",
+    aliases: /\b(?:compassione|cft|compassionevole)\b/iu,
+    question:
+      "Come vorresti rivolgerti a te stesso in questo momento, con rispetto per quello che stai vivendo?",
+  },
 ] as const;
 export function requestedFrameworkLens(text: string) {
   // Conservative lexical gate: affirmative requests only, no selection from quoted
@@ -601,6 +687,26 @@ export function requestedFrameworkLens(text: string) {
       /(?:^|[.!?;]\s*)(?:vorrei|voglio|mi piacerebbe|puoi (?:usare|offrire|proporre|darmi)|dammi|proponimi|usiamo|usa)\s+(?:una? |la |il )?(?:lente|prospettiva|riflessione|lettura|spunto)\s+(?:della |del |di |in chiave |secondo la )?/giu,
     ),
   ];
+  if (requests.length === 0) {
+    const named =
+      /^(?:come guarderesti|come leggeresti|come vedresti)\s+[^.!?\n]{1,200}\s+secondo\s+([^.!?\n]{1,100})[?!.]?$/iu.exec(
+        text.trim(),
+      );
+    if (!named) return null;
+    const matches = LENSES.filter((lens) =>
+      new RegExp("^(?:" + lens.aliases.source + ")$", "iu").test(named[1].trim()),
+    );
+    if (matches.length !== 1) return null;
+    const entry = FRAMEWORK_KNOWLEDGE.find((f) => f.id === matches[0].id && !f.educationalOnly);
+    return entry
+      ? {
+          id: entry.id,
+          name: entry.name,
+          question: matches[0].question,
+          definition: entry.reference ? entry.description : undefined,
+        }
+      : null;
+  }
   if (requests.length !== 1) return null;
   const request = requests[0];
   const remainder = text.slice(request.index + request[0].length);

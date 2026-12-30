@@ -1,5 +1,9 @@
 import {
   classifyStatementEvidence,
+  explicitImage,
+  explicitTimeContrast,
+  requestedResponseStyle,
+  type ResponseStyle,
   isExplicitContinuation,
   isUnresolvedReference,
 } from "./conversationGrounding";
@@ -23,6 +27,9 @@ type Intent =
   | "correction"
   | "continuation"
   | "clarification"
+  | "figurative"
+  | "temporal"
+  | "style"
   | "grounded"
   | "dilemma"
   | "dream"
@@ -44,6 +51,7 @@ type TurnInput = {
   thoughts: readonly Thought[];
   readThoughts?: () => readonly Thought[] | null;
   questionsPaused?: boolean;
+  responseStyle?: ResponseStyle;
   recallPaused?: boolean;
   scope: ProviderRequestScope;
   /** Injection for synthetic boundary tests only; the app always uses the local adapter. */
@@ -57,6 +65,7 @@ type TurnResult = {
   recallPreference?: "pause" | "resume";
   questionPreference?: "pause" | "resume";
   frameworkId?: string;
+  responseStyle?: ResponseStyle;
 };
 const empty = (status: TurnResult["status"], text = ""): TurnResult => ({
   status,
@@ -113,11 +122,11 @@ const stopMemory =
 const resumeMemory =
   /\b(?:torna a|puoi di nuovo|ricomincia a) (?:usare|cercare|recuperare) (?:i miei |i |le mie |le |la mia |la )?(?:ricordi|note|memoria|diario)\b/iu;
 const stopQuestions =
-  /\b(?:non farmi (?:altre )?domande|basta (?:con le )?domande|niente domande|ascoltami|solo sfogarmi)\b/iu;
+  /\b(?:non farmi (?:altre )?domande|basta (?:con le )?domande|niente domande|ascoltami|mi basta che tu mi ascolti|solo sfogarmi)\b/iu;
 const resumeQuestions =
   /\b(?:puoi (?:di nuovo )?farmi (?:di nuovo )?domande|torna a farmi domande)\b/iu;
 const boundary =
-  /\b(?:non farmi (?:altre )?domande|basta (?:con le )?domande|niente domande|non voglio parlarne|cambiamo argomento|ascoltami|solo sfogarmi|niente consigli|non voglio consigli|non approfondire|fermiamoci)\b/iu;
+  /\b(?:non farmi (?:altre )?domande|basta (?:con le )?domande|niente domande|non voglio parlarne|cambiamo argomento|ascoltami|mi basta che tu mi ascolti|solo sfogarmi|niente consigli|non voglio consigli|non approfondire|fermiamoci)\b/iu;
 const correction =
   /\b(?:non intendevo|intendevo dire|mi sono spiegat[oa] male|in realtà intendevo|hai frainteso|non è quello che intendevo)\b/iu;
 const dream = /\b(?:ho sognato|nel sogno|sognavo|avevo sognato|il mio sogno)\b/iu;
@@ -175,6 +184,19 @@ function draft(input: TurnInput, proposals: ProviderProposal[]): TurnResult {
           : "La configurazione attuale non consente il recupero del diario; la tua scelta non cambia i consensi.",
       ),
       recallPreference: "resume",
+    };
+  const requestedStyle = requestedResponseStyle(text);
+  if (requestedStyle)
+    return {
+      ...result(
+        "style",
+        requestedStyle === "brief"
+          ? "Va bene, risposte brevi."
+          : requestedStyle === "expanded"
+            ? "Va bene. Posso distinguere meglio i passaggi del tuo racconto, senza aggiungere supposizioni."
+            : "Va bene, torno alla lunghezza normale.",
+      ),
+      responseStyle: requestedStyle,
     };
   if (correction.test(text))
     return result(
@@ -263,6 +285,28 @@ function draft(input: TurnInput, proposals: ProviderProposal[]): TurnResult {
         (listening ? " Puoi indicarmelo con le tue parole." : " Quale parte intendi?"),
     );
 
+  const image = explicitImage(text);
+  if (image)
+    return result(
+      "figurative",
+      "Hai usato queste parole: " +
+        quoted(image) +
+        ". Non voglio attribuire a questa immagine un significato che non le dai tu." +
+        (listening
+          ? " Possiamo restare sulle tue parole."
+          : " Che cosa rappresenta per te, in questo momento?"),
+    );
+  const time = explicitTimeContrast(text);
+  if (time)
+    return result(
+      "temporal",
+      "Hai descritto due momenti distinti: " +
+        quoted(time.before) +
+        " e " +
+        quoted(time.now) +
+        ". Non considero il cambiamento una contraddizione o un tratto personale." +
+        (listening ? "" : " Che cosa, secondo te, è diverso tra i due momenti?"),
+    );
   const statements = classifyStatementEvidence(text);
   // A reported episode by itself follows the existing narrative path.
   // If a distinction is present, preserve the actual words and epistemic
@@ -412,10 +456,17 @@ function draft(input: TurnInput, proposals: ProviderProposal[]): TurnResult {
     question = "Quale significato ha per te quello che hai raccontato?";
   else if (depth === "specchio" && !first)
     question = "Quale differenza noti tra ciò che desideri e ciò che hai scritto, se ce n'è una?";
+  if (input.responseStyle === "expanded" && !listening && !firstMatch)
+    observation +=
+      "\n\nPossiamo distinguere ciò che hai osservato, il significato che gli attribuisci e ciò che resta da chiarire.";
   return result(
     intent,
     observation +
-      (listening ? " Possiamo restare qui, con calma." : "\n\nDomanda viva: " + question),
+      (listening
+        ? input.responseStyle === "brief"
+          ? ""
+          : " Possiamo restare qui, con calma."
+        : (input.responseStyle === "brief" ? " " : "\n\nDomanda viva: ") + question),
     refs,
   );
 }
@@ -445,6 +496,9 @@ export async function runReflectiveTurn(input: TurnInput): Promise<TurnResult> {
     dream.test(input.text) ||
     perspective.test(input.text) ||
     requestedFrameworkLens(input.text) !== null ||
+    requestedResponseStyle(input.text) !== null ||
+    explicitImage(input.text) !== null ||
+    explicitTimeContrast(input.text) !== null ||
     isExplicitContinuation(input.text) ||
     isUnresolvedReference(input.text) ||
     classifyStatementEvidence(input.text).some((item) => item.role !== "reported")

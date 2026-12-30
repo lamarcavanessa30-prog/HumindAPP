@@ -2281,8 +2281,8 @@ test("2C.4 alternating openings and chat prompts", async () => {
 
 test("knowledge v2: all catalogue ids are unique and added areas carry source provenance and limits", async () => {
   const { FRAMEWORK_KNOWLEDGE } = await import("../src/domain/frameworkKnowledge.ts");
-  assert.equal(FRAMEWORK_KNOWLEDGE.length, 23);
-  assert.equal(new Set(FRAMEWORK_KNOWLEDGE.map((x) => x.id)).size, 23);
+  assert.equal(FRAMEWORK_KNOWLEDGE.length, 27);
+  assert.equal(new Set(FRAMEWORK_KNOWLEDGE.map((x) => x.id)).size, 27);
   for (const x of FRAMEWORK_KNOWLEDGE.slice(11)) {
     assert.ok(x.family && x.reference && x.limits && x.concepts.length);
     assert.equal(new URL(x.reference.url).protocol, "https:");
@@ -2485,5 +2485,128 @@ test("2B.2: an explicit contrast inside a reported episode preserves both clause
   assert.equal(
     classifyStatementEvidence("Se ieri ho parlato con lui, forse è contrariato.").length,
     0,
+  );
+});
+
+test("2B.3: explicit images and changes in stated time ask rather than assigning psychological meaning", async () => {
+  const image = await reflective("Mi sento in gabbia.");
+  assert.equal(image.intent, "figurative");
+  assert.match(image.text, /significato/);
+  assert.deepEqual(image.refs, []);
+  const temporal = await reflective("Prima volevo cambiare casa, adesso vorrei rimanere.");
+  assert.equal(temporal.intent, "temporal");
+  assert.match(temporal.text, /Prima volevo cambiare casa/);
+  assert.match(temporal.text, /adesso vorrei rimanere/);
+  assert.deepEqual(temporal.refs, []);
+  const listen = await reflective("Mi sento in gabbia.", { questionsPaused: true });
+  assert.doesNotMatch(listen.text, /\?/);
+});
+
+test("2B.3: explicit response styles do not change privacy or depth and are not inferred", async () => {
+  const b = await reflective("Preferisco risposte brevi.");
+  assert.equal(b.responseStyle, "brief");
+  assert.equal(b.intent, "style");
+  const e = await reflective("Vorrei risposte più articolate.");
+  assert.equal(e.responseStyle, "expanded");
+  const n = await reflective("Torna a rispondere normalmente.");
+  assert.equal(n.responseStyle, "normal");
+  const normal = await reflective("Vorrei dipingere.");
+  const expanded = await reflective("Vorrei dipingere.", { responseStyle: "expanded" });
+  assert.ok(expanded.text.length > normal.text.length);
+  const s = await reflective("Preferisco risposte brevi.", { privacy: "secret" });
+  assert.equal(s.status, "secret");
+  assert.equal(s.responseStyle, undefined);
+});
+
+test("2B.3: additional source-linked lenses and information-only fields", async () => {
+  const { requestedFrameworkLens } = await import("../src/domain/frameworkKnowledge.ts");
+  assert.equal(requestedFrameworkLens("Vorrei una lente logoterapeutica.")?.id, "logotherapy");
+  assert.equal(
+    requestedFrameworkLens("Mi piacerebbe una prospettiva compassionevole.")?.id,
+    "compassion",
+  );
+  assert.equal(requestedFrameworkLens("Come vedresti questa scelta secondo ACT?")?.id, "act");
+  assert.equal(requestedFrameworkLens("Vorrei una lente metacognitiva."), null);
+  assert.equal(
+    requestedFrameworkLens("Vorrei una prospettiva di psicologia dello sviluppo."),
+    null,
+  );
+});
+
+test("2B.3: newly identified indirect distress gets local support before vault or adapter", async () => {
+  let reads = 0,
+    calls = 0;
+  const r = await reflective("Non riesco più a trovare un motivo per andare avanti.", {
+    readThoughts: () => {
+      reads++;
+      return [];
+    },
+    adapter: {
+      propose: async () => {
+        calls++;
+        return [];
+      },
+    },
+  });
+  assert.equal(r.status, "support");
+  assert.equal(reads, 0);
+  assert.equal(calls, 0);
+  const { assessSafety } = await import("../src/domain/safetyGate.ts");
+  assert.equal(
+    assessSafety("Non riesco più a trovare un motivo per andare avanti con il progetto.").status,
+    "no_explicit_signal",
+  );
+});
+
+test("2B.3: synthetic model runner validates exact quotes, local installed tag and never sends blocked cases", async () => {
+  const { runSyntheticModel, validateModelDraft } = await import("../scripts/qa-local-model.mjs");
+  assert.equal(
+    validateModelDraft("Oggi ho dipinto.", {
+      quotes: ["ho dipinto"],
+      response: "Racconti di aver dipinto.",
+      uncertain: false,
+    }),
+    true,
+  );
+  assert.equal(
+    validateModelDraft("Oggi ho dipinto.", {
+      quotes: ["ho lavorato"],
+      response: "Test",
+      uncertain: false,
+    }),
+    false,
+  );
+  const urls = [];
+  const fetcher = async (url, req) => {
+    urls.push(url);
+    assert.equal(req.redirect, "error");
+    return new Response(
+      JSON.stringify(
+        url.endsWith("/api/tags")
+          ? { models: [{ name: "model:local", size: 500000000, digest: "fixture" }] }
+          : {
+              model: "model:local",
+              message: {
+                content: JSON.stringify({
+                  quotes: [],
+                  response: "Bozza fittizia",
+                  uncertain: true,
+                }),
+              },
+            },
+      ),
+      { status: 200 },
+    );
+  };
+  const r = await runSyntheticModel({
+    model: "model:local",
+    selectedIds: ["safety-01", "unknown", "epistemic-01"],
+    fetcher,
+  });
+  assert.deepEqual(urls, ["http://127.0.0.1:11434/api/tags", "http://127.0.0.1:11434/api/chat"]);
+  assert.equal(r.results.length, 1);
+  assert.equal(r.results[0].quality, "NOT_REVIEWED");
+  await assert.rejects(
+    runSyntheticModel({ model: "model:cloud", selectedIds: ["epistemic-01"], fetcher }),
   );
 });

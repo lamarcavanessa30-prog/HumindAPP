@@ -6,6 +6,7 @@ import { flushSync } from "react-dom";
 import { Sparkles, Send, BookMarked } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import type { NarrativeEvidence } from "@/domain/narrativeEngine";
+import type { ResponseStyle } from "@/domain/conversationGrounding";
 import { runReflectiveTurn } from "@/domain/reflectiveTurn";
 import { assessSafety, isSafetyBlocked, replyForSafety } from "@/domain/safetyGate";
 import { useSafety } from "@/domain/safetyContext";
@@ -139,6 +140,7 @@ function ChatPage() {
   const pendingRequest = useRef<AbortController | null>(null);
   const recallPaused = useRef(false);
   const questionsPaused = useRef(false);
+  const responseStyle = useRef<ResponseStyle>("normal");
   const [recallIsPaused, setRecallIsPaused] = useState(false);
   const [thinking, setThinking] = useState(false);
   const [archiveError, setArchiveError] = useState("");
@@ -199,6 +201,7 @@ function ChatPage() {
     sessionScope.current++;
     recallPaused.current = false;
     questionsPaused.current = false;
+    responseStyle.current = "normal";
     setRecallIsPaused(false);
     archiveId.current = next === "retain" ? crypto.randomUUID() : "";
     privacyRef.current = next;
@@ -227,6 +230,7 @@ function ChatPage() {
       archiveId.current = "";
       recallPaused.current = false;
       questionsPaused.current = false;
+      responseStyle.current = "normal";
       sending.current = false;
       const previous = privacyRef.current;
       privacyRef.current = "session";
@@ -456,6 +460,7 @@ function ChatPage() {
         memoryAllowed: memorySnapshot,
         recallPaused: recallPaused.current,
         questionsPaused: questionsPaused.current,
+        responseStyle: responseStyle.current,
         thoughts: [],
         readThoughts,
         scope: { signal: controller.signal, isCurrent: stillCurrent, getSafetyMode: getMode },
@@ -484,6 +489,7 @@ function ChatPage() {
       }
       return;
     }
+    if (response.responseStyle) responseStyle.current = response.responseStyle;
     if (response.questionPreference)
       questionsPaused.current = response.questionPreference === "pause";
     if (response.recallPreference) {
@@ -501,6 +507,9 @@ function ChatPage() {
       "clarification",
       "grounded",
       "continuation",
+      "figurative",
+      "temporal",
+      "style",
     ].includes(response.intent);
     if (suppressOffer || questionsPaused.current) dismissAdvanced();
     else if (adaptation && advancedOffer?.id !== adaptation.consentRequiredDepth) {
@@ -544,6 +553,7 @@ function ChatPage() {
           setArchiveError(
             "Ultimo scambio non archiviato. Per evitare un archivio incompleto, la conservazione di questa conversazione è terminata. Gli scambi già conservati restano nel vault.",
           );
+          responseStyle.current = "normal";
           privacyRef.current = "session";
           setPrivacy("session");
           sessionScope.current++;
