@@ -42,7 +42,8 @@ function MapPage() {
       <header>
         <h1 className="font-display text-4xl md:text-5xl">La mia mappa</h1>
         <p className="text-muted-foreground mt-3">
-          Tocca un tema per rileggere le tue parole in giorni diversi.
+          Tocca un tema per rileggere le tue parole in giorni diversi. I fili sono decorativi: non
+          indicano legami tra temi.
         </p>
       </header>
       {!vaultId && (

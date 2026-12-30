@@ -77,3 +77,5 @@ Solo dopo ricavi: investire nel rafforzamento del prodotto e revisioni cliniche 
 - Attivare pagamenti solo dopo sistemazione della posizione fiscale e autorizzazione Vanessa; nessuna integrazione pagamenti adesso.
 
 **Aggiornamento operativo 29/12 — 2C.2:** seconda direzione UX "Horizon" a seguito del feedback di Vanessa; preferenza onboarding "tutto" separata dai consensi e copy "Report personale". Destinazione d'uso orientata alla riflessione e all'organizzazione personale; le funzionalità effettive e la comunicazione devono essere coerenti, non basta un disclaimer. Fonti ufficiali e checklist in [SPRINT2C2.md](SPRINT2C2.md). Nessun provider/screening/diagnosi/trattamento automatico, nessun merge, deploy o beta.
+
+**Aggiornamento operativo 30/12 — 2C.4 Seta:** identità filamentare blu notte, domande alternate, chat segreta dalla Home, Mappa con nodi e timeline delle evidenze. Collaudo Edge parziale della build PR #15, incluso H-02 in chat segreta, onboarding, Home mobile e vault: [SPRINT2C4.md](SPRINT2C4.md). Restano i gate pre-beta del documento; nessuna attivazione AI reale, beta pubblica o privata con dati reali.

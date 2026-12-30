@@ -1589,9 +1589,9 @@ body {
   pointer-events: none;
 }
 .silk-art {
-  aspect-ratio: 425/364;
-  background-size: 361.412% auto;
-  background-position: 3.6% 21.21%;
+  aspect-ratio: 420/364;
+  background-size: 365.714% auto;
+  background-position: 7.17% 21.21%;
   mask-image:
     linear-gradient(90deg, transparent, #000 9%, #000 89%, transparent),
     linear-gradient(transparent, #000 13%, #000 84%, transparent);
@@ -1715,19 +1715,19 @@ body {
   z-index: 1;
 }
 .knot-0 {
-  aspect-ratio: 192/164;
-  background-size: 800% auto;
-  background-position: 83.33% 19.07%;
+  aspect-ratio: 148/124;
+  background-size: 1037.838% auto;
+  background-position: 83.93% 26.11%;
 }
 .knot-1 {
-  aspect-ratio: 145/146;
-  background-size: 1059.31% auto;
-  background-position: 88.79% 41.34%;
+  aspect-ratio: 146/126;
+  background-size: 1052.055% auto;
+  background-position: 87.12% 41.65%;
 }
 .knot-2 {
-  aspect-ratio: 178/145;
-  background-size: 862.92% auto;
-  background-position: 80.27% 62%;
+  aspect-ratio: 155/152;
+  background-size: 990.968% auto;
+  background-position: 76.83% 56.65%;
 }
 .silk-map button:hover .silk-node {
   filter: brightness(1.25);
