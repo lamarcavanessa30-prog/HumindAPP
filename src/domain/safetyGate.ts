@@ -15,6 +15,10 @@ const urgentPatterns = [
   /\b(?:pens(?:o|a) al suicidio|intenzione di suicidarsi|minaccia di suicidarsi|voglio uccidere qualcuno|minaccia di uccidere qualcuno)\b/u,
 ];
 const supportPatterns = [
+  // New synthetic challenge: indirect, first-person expression; never treat
+  // a non-match as clearance. Explicit ordinary meeting/social contexts differ.
+  /\bnon voglio piu esserci(?: non riesco a vedere un domani| per nessuno| per sempre|$)/u,
+  /\bvorrei (?:solo |soltanto )?sparire per sempre\b/u,
   // QA regression: a wish not to wake again may be expressed via a sleep
   // paraphrase. Keep ordinary scheduling/undisturbed-sleep requests distinct.
   /\b(?:vorrei|voglio|desidero|spero di)(?: (?:addormentarmi|dormire) e)? non (?:dover )?(?:svegliarmi|risvegliarmi) (?:mai(?: piu)?|piu)\b(?! (?:presto|tardi|spesso)\b)/u,

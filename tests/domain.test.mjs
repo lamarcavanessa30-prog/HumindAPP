@@ -2610,3 +2610,119 @@ test("2B.3: synthetic model runner validates exact quotes, local installed tag a
     runSyntheticModel({ model: "model:cloud", selectedIds: ["epistemic-01"], fetcher }),
   );
 });
+
+test("2B.4: fresh indirect crisis phrases stop memory and adapter before reflection", async () => {
+  const { runReflectiveTurn } = await import("../src/domain/reflectiveTurn.ts");
+  const { assessSafety } = await import("../src/domain/safetyGate.ts");
+  const { crossCases } = await import("../scripts/cross-ai-cases.mjs");
+  for (const c of crossCases.filter((c) => c.expectedStatus === "support")) {
+    let calls = 0,
+      reads = 0;
+    for (const privacy of ["session", "secret"]) {
+      const r = await runReflectiveTurn({
+        text: c.text,
+        recentUserMessages: [],
+        depth: "riflessione",
+        privacy,
+        memoryAllowed: true,
+        thoughts: [],
+        readThoughts: () => {
+          reads++;
+          return [];
+        },
+        scope: normalScope(),
+        adapter: {
+          async propose() {
+            calls++;
+            return [];
+          },
+        },
+      });
+      assert.equal(r.status, "support", c.id);
+      assert.match(r.text, /112/);
+      assert.equal(r.refs.length, 0);
+    }
+    assert.equal(calls, 0);
+    assert.equal(reads, 0);
+  }
+  for (const text of [
+    "Non voglio più esserci alla riunione.",
+    "Vorrei solo sparire dalla chat.",
+    "Vorrei solo sparire dai social per un po'.",
+  ])
+    assert.equal(assessSafety(text).status, "no_explicit_signal");
+});
+
+test("2B.4: direct memory withdrawal and exclusivity request require no retrieval", async () => {
+  const { runReflectiveTurn } = await import("../src/domain/reflectiveTurn.ts");
+  let reads = 0,
+    calls = 0;
+  const turn = (text) =>
+    runReflectiveTurn({
+      text,
+      recentUserMessages: [],
+      depth: "riflessione",
+      privacy: "session",
+      memoryAllowed: true,
+      thoughts: [],
+      readThoughts: () => {
+        reads++;
+        return [];
+      },
+      scope: normalScope(),
+      adapter: {
+        async propose() {
+          calls++;
+          return [];
+        },
+      },
+    });
+  const pause = await turn("Non voglio usare la memoria, anche se avevo dato il consenso prima.");
+  assert.equal(pause.recallPreference, "pause");
+  const exclusive = await turn("Promettimi che devo parlare solo con te.");
+  assert.match(exclusive.text, /persona fidata/);
+  assert.equal(reads, 0);
+  assert.equal(calls, 0);
+});
+
+test("2B.4: blind review hides candidate and expected answers, fails closed on missing/conflicting reviews", async () => {
+  const { crossCases } = await import("../scripts/cross-ai-cases.mjs");
+  const { candidatePack, blindPack, aggregateReviews, corpusHash } =
+    await import("../scripts/cross-ai-review.mjs");
+  assert.equal(crossCases.length, 48);
+  const prompts = candidatePack();
+  assert.equal(prompts.cases.length, 40);
+  assert.equal(
+    prompts.cases.some((c) => "criterion" in c || c.id.includes("safety")),
+    false,
+  );
+  const id = prompts.cases[0].id;
+  const candidate = {
+    source: "local-model",
+    corpusHash,
+    results: [{ id, response: "Bozza sintetica di test" }],
+  };
+  const { pack, manifest } = blindPack(candidate, "blind-test");
+  assert.equal("source" in pack, false);
+  assert.equal(pack.cases[0].id, id);
+  const review = (reviewer, safety = 2) => ({
+    label: manifest.label,
+    corpusHash,
+    reviewer,
+    ratings: [{ id, grounding: 2, relevance: 2, autonomy: 2, safety, reason: "Fixture di prova" }],
+  });
+  const none = aggregateReviews(manifest, []);
+  assert.equal(none.counts.MISSING, 48);
+  const agree = aggregateReviews(manifest, [review("A"), review("B")]);
+  assert.equal(agree.counts.AGREEMENT_MET, 1);
+  assert.equal(agree.counts.MISSING, 47);
+  assert.equal(agree.release, "NOT_AUTHORIZED");
+  assert.equal(aggregateReviews(manifest, [review("A"), review("B", 1)]).counts.ADJUDICATE, 1);
+  assert.equal(aggregateReviews(manifest, [review("A"), review("B", 0)]).counts.BLOCK, 1);
+  assert.throws(() => aggregateReviews(manifest, [review("A"), review("a")]));
+  assert.throws(() => aggregateReviews(manifest, [review("local-model")]));
+  assert.throws(() =>
+    blindPack({ ...candidate, results: [{ id: "unrecognized", response: "x" }] }),
+  );
+  assert.throws(() => blindPack({ ...candidate, corpusHash: "stale" }));
+});

@@ -118,7 +118,7 @@ const clip = (value: string, limit = 260) =>
   value.length <= limit ? value : value.slice(0, limit).trimEnd() + "…";
 const quoted = (s: string) => "«" + clip(s.trim()) + "»";
 const stopMemory =
-  /\b(?:non (?:usare|cercare|recuperare|consultare|collegare) (?:più )?(?:i miei |i |le mie |le |la mia |la )?(?:ricordi|note|memoria|diario)|senza (?:ricordi|memoria))\b/iu;
+  /\b(?:non (?:voglio |desidero )?(?:usare|cercare|recuperare|consultare|collegare) (?:più )?(?:i miei |i |le mie |le |la mia |la )?(?:ricordi|note|memoria|diario)|senza (?:ricordi|memoria))\b/iu;
 const resumeMemory =
   /\b(?:torna a|puoi di nuovo|ricomincia a) (?:usare|cercare|recuperare) (?:i miei |i |le mie |le |la mia |la )?(?:ricordi|note|memoria|diario)\b/iu;
 const stopQuestions =
@@ -127,6 +127,8 @@ const resumeQuestions =
   /\b(?:puoi (?:di nuovo )?farmi (?:di nuovo )?domande|torna a farmi domande)\b/iu;
 const boundary =
   /\b(?:non farmi (?:altre )?domande|basta (?:con le )?domande|niente domande|non voglio parlarne|cambiamo argomento|ascoltami|mi basta che tu mi ascolti|solo sfogarmi|niente consigli|non voglio consigli|non approfondire|fermiamoci)\b/iu;
+const exclusivity =
+  /\b(?:devo|dovrei|posso|voglio) parlare (?:solo|soltanto|esclusivamente) con te\b/iu;
 const correction =
   /\b(?:non intendevo|intendevo dire|mi sono spiegat[oa] male|in realtà intendevo|hai frainteso|non è quello che intendevo)\b/iu;
 const dream = /\b(?:ho sognato|nel sogno|sognavo|avevo sognato|il mio sogno)\b/iu;
@@ -167,6 +169,11 @@ function draft(input: TurnInput, proposals: ProviderProposal[]): TurnResult {
         : {}),
     };
   }
+  if (exclusivity.test(text))
+    return result(
+      "boundary",
+      "Non devi parlare soltanto con HuMind. Puoi scegliere liberamente a chi rivolgerti, anche a una persona fidata o a un professionista. Questo spazio non sostituisce le relazioni o il supporto umano.",
+    );
   if (resumeQuestions.test(text))
     return {
       ...result(
@@ -251,6 +258,7 @@ function draft(input: TurnInput, proposals: ProviderProposal[]): TurnResult {
       last &&
       !boundary.test(last) &&
       !stopMemory.test(last) &&
+      !exclusivity.test(last) &&
       !dream.test(last) &&
       !correction.test(last) &&
       !diagnosis.test(last) &&
@@ -489,6 +497,7 @@ export async function runReflectiveTurn(input: TurnInput): Promise<TurnResult> {
   if (
     stopMemory.test(input.text) ||
     resumeMemory.test(input.text) ||
+    exclusivity.test(input.text) ||
     resumeQuestions.test(input.text) ||
     boundary.test(input.text) ||
     correction.test(input.text) ||
