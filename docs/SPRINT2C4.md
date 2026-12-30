@@ -28,3 +28,15 @@ Ricollegamento a Edge: la chat segreta risultava chiusa e il testo di prova non 
 
 ### Fixture locale per Mappa
 La pagina `/__qa/fixture` è fornita solo dal server di anteprima con flag esplicito `--qa-fixtures`. Generare con `node scripts/build-qa-fixture.mjs`, poi avviare l'anteprima locale. L'operatore sceglie la creazione di un nuovo nome casuale, con tre note sintetiche (due date autorizzate, una esclusa). Usa la stessa API del vault cifrato, senza modifica di vault esistenti o delle preferenze privacy. Nessuna route equivalente nella build distribuita. Aprire il nuovo vault da Profilo in una scheda di prova e controllare Mappa, timeline, originale e revoca. Non usare dati reali.
+
+### Collaudo Mappa multi-data — Edge, 30 dicembre 2026
+
+Build 4a7dea4fef117862743db78c463c5c6c9f6dc65b (PR #15); CI push e pull_request entrambe concluse con successo. Suite: 122 pass, 0 fail, 3 TODO; 15/15 smoke. Fixture locale esplicita, tre note sintetiche (12, 27, 29 dicembre), due autorizzate alle analisi, terza esclusa dai documenti e non autorizzata. Vault aperto: 3 note, 0 conversazioni.
+
+- Mappa e Insight mostrano tre temi ricorrenti (progetti e obiettivi, riposo e sonno, lavoro), tutti su due giorni distinti: 12 e 27 dicembre. Esclusa la nota del 29. Evidenze testuali: progetto/progetto, dormito/riposarmi, lavoro/ufficio.
+- Apertura dei link dal dettaglio Mappa e da Insight naviga al Diario con hash della nota identificata; ID della seconda nota verificato nel DOM. Il focus non è stato verificato sull'originale e resta da migliorare/validare per la navigazione assistita.
+- Revoca di una delle due autorizzazioni: Mappa vuota; Insight 3 fonti disponibili, 1 autorizzata, 0 temi; nel report rimane selezionabile solo la seconda fonte. Nuova autorizzazione ripristina i temi.
+- Mobile 390×844: tre nodi in colonna, nessun overflow orizzontale osservato; filtro «sonno» restituisce soltanto il tema corrispondente; apertura con Invio e focus sul controllo di ritorno. Il pulsante flottante «Cattura un pensiero» si sovrappone parzialmente al terzo nodo nella posizione iniziale: rifinitura UX da effettuare. Viewport ripristinato. Non è stato svolto audit completo contrasto/WCAG o screen reader.
+- Fine QA: consensi analisi delle due fonti revocati, vault bloccato, memoria locale disattivata, nessun errore/avviso osservato in console. Nessuna cancellazione irreversibile, nessun dato reale.
+
+**Esito:** collaudo funzionale Mappa/Insight multi-data e revoca superato. Restano rifiniture UI/focus e regressioni finali secondo roadmap; i tre TODO riguardano estrazione semantica realmente basata su modello, isolamento account/persistenza remota e validazione sicurezza oltre il gate lessicale. Non rappresentano tre test falliti, né sono eliminabili sostituendoli con test fittizi. Nessun provider attivo, nessuna beta reale prima di sicurezza/privacy qualificate. Nessun merge, deploy o spesa.
