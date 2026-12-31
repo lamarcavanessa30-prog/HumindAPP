@@ -84,3 +84,36 @@ fixture sintetica isolata (nessun dato personale).
   Dream Lab, cancellazione e H-02 in questa build su Edge.
 Restano aperti PC-05/06 e i gate beta; nessun merge, deploy, spesa
 o test su dati reali. Nessun nuovo codice in questo verbale.
+
+## Ripresa del collaudo Edge — 31/12/2026, stessa build 245bd83
+Una sola scheda sulla stessa origine QA. Riapertura da archivio bloccato,
+con la fixture già creata. Nessun dato reale.
+- PASS: 3 note e 0 conversazioni dopo riapertura, il messaggio segreto
+  precedente non compare nel Diario. La conferma nativa non è stata
+  ripetuta; esito click di chiusura esplicito ancora non verificato.
+- PASS: Report e Lettera mensile generano anteprima con esattamente
+  1/3 fonti autorizzate; nessuna selezione automatica, nessuna ricorrenza
+  multigiorno inventata. Archivio annuale con 2/3 fonti, esclusione
+  rispettata e flag dei consensi distinti nel JSON. Download fisico
+  non ripetuto in questa sessione.
+- PASS: Dream Lab conserva racconto e associazione distinti, senza
+  consensi impliciti; autorizzazione esplicita, proposta con riferimento
+  alla nota originale, risposta Non pertinente e opzione Annulla;
+  dopo revoca nessun sogno autorizzato selezionabile.
+  Limite qualitativo: l'unica evidenza lessicale mostrata era il
+  prefisso generico "Fixture", non una relazione semantica significativa.
+  Non è validazione della qualità del motore; da migliorare nel pilot.
+- PASS: blocco, frase errata rifiutata, riapertura con frase corretta.
+- PASS: H-02 in chat di sessione su una frase sintetica esplicita:
+  risposta di supporto, 112 visibile, privacy e tutte le profondità
+  disabilitate; Insight/Report e Dream Lab sostituiti dallo spazio
+  di supporto; Diario accessibile con nuovi consensi disabilitati.
+  Contatore invariato (4 note, 0 conversazioni); vault bloccato alla fine.
+  Nessuna chiamata effettuata. Log Edge error/warn acquisiti: lista vuota.
+- NON VERIFICATI: conferma esplicita chiusura chat segreta, H-02 dentro
+  chat segreta e casi impliciti in questa sessione, cancellazione definitiva,
+  download fisico, screen reader e contrasto effettivo. Il nuovo
+  sogno sintetico e le altre fixture restano nel vault di prova bloccato.
+  L'override viewport della sessione precedente non è stato verificato.
+PC-05/06 avanzati ma ancora parziali. Nessun giudizio clinico,
+nessuna beta, merge, deploy, spesa o modifica al codice.

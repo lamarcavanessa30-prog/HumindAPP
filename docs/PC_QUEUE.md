@@ -64,3 +64,12 @@ CI build 245bd83: push #71 / PR #72 verdi; 154 PASS, 0 FAIL, 3 TODO.
 Verbale Edge in SPRINT2D5.md: tastiera, navigazione mobile, Mappa,
 provenienza e revoca positivi; chat segreta parziale per dialogo nativo
 che blocca il controllo remoto. Restano da verificare gli altri flussi.
+
+Ripresa Edge (31/12, 245bd83): report/lettera/anno (anteprime),
+Dream Lab/consenso/revoca, blocco e riapertura, frase errata e caso
+esplicito H-02 superati. Chat segreta assente dall'archivio dopo
+riapertura; conferma esplicita ancora non verificata. Console error/warn
+vuota, vault QA lasciato bloccato. Limite qualitativo Dream Lab:
+evidenza lessicale generica, non valida la semantica. Restano
+cancellazione, download fisico e controlli accessibilità/regressioni
+descritti in SPRINT2D5; PC-01/02/03/04 ancora in coda.
