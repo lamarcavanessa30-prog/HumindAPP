@@ -3508,3 +3508,106 @@ test("2B.8: offline pilot intake checks pacing, evidence and paired blind baseli
   partial.transportAudit.push({ ...report.transportAudit[2] });
   assert.throws(() => inspectPilot(partial, toBlindCandidate(partial), baseline));
 });
+
+test("pre-beta feedback: explicit report, minimization, secret/safety/stale gates and verified acknowledgement", async () => {
+  const { prepareResponseFeedback, previewResponseFeedback } =
+    await import("../src/domain/responseFeedback.ts");
+  const target = {
+    source: "generative",
+    response: "Risposta sintetica di prova.",
+    privacy: "session",
+  };
+  const controller = new AbortController();
+  let active = true;
+  let mode = "normal";
+  const scope = { signal: controller.signal, isCurrent: () => active, getSafetyMode: () => mode };
+  const base = { target, scope, category: "misleading" };
+  for (const privacy of ["secret", "unknown"])
+    assert.equal(prepareResponseFeedback({ ...base, target: { ...target, privacy } }), null);
+  for (const source of ["local", "support"])
+    assert.equal(prepareResponseFeedback({ ...base, target: { ...target, source } }), null);
+  assert.equal(prepareResponseFeedback({ ...base, category: "arbitrary" }), null);
+  assert.equal(previewResponseFeedback({ ...base, selection: { start: 0, end: 500 } }), null);
+  mode = "support";
+  assert.equal(prepareResponseFeedback(base), null);
+  mode = "normal";
+  const calls = [];
+  const transport = {
+    async submit(payload) {
+      calls.push(payload);
+      return { requestId: payload.requestId, status: "accepted" };
+    },
+  };
+  const draft = prepareResponseFeedback(base);
+  assert.deepEqual(draft.preview, { category: "misleading" });
+  assert.equal(
+    (await draft.submit({ approved: false, shown: draft.preview, transport })).status,
+    "blocked",
+  );
+  assert.equal(
+    (await draft.submit({ approved: true, shown: { ...draft.preview }, transport })).status,
+    "blocked",
+  );
+  assert.equal(
+    (await draft.submit({ approved: true, shown: draft.preview })).status,
+    "unavailable",
+  );
+  assert.equal(calls.length, 0);
+  assert.equal(
+    (await draft.submit({ approved: true, shown: draft.preview, transport })).status,
+    "accepted",
+  );
+  assert.deepEqual(Object.keys(calls[0]).sort(), ["category", "requestId"]);
+  assert.equal(
+    (await draft.submit({ approved: true, shown: draft.preview, transport })).status,
+    "blocked",
+  );
+  const excerpt = prepareResponseFeedback({ ...base, selection: { start: 0, end: 8 } });
+  assert.equal(excerpt.preview.excerpt, "Risposta");
+  assert.equal(
+    (await excerpt.submit({ approved: true, shown: excerpt.preview, transport })).status,
+    "accepted",
+  );
+  assert.deepEqual(Object.keys(calls[1]).sort(), ["category", "excerpt", "requestId"]);
+  const stale = prepareResponseFeedback(base);
+  active = false;
+  assert.equal(
+    (await stale.submit({ approved: true, shown: stale.preview, transport })).status,
+    "blocked",
+  );
+  active = true;
+  const changed = prepareResponseFeedback(base);
+  target.response = "Risposta cambiata.";
+  assert.equal(
+    (await changed.submit({ approved: true, shown: changed.preview, transport })).status,
+    "blocked",
+  );
+  assert.equal(calls.length, 2);
+  const mismatch = prepareResponseFeedback(base);
+  assert.equal(
+    (
+      await mismatch.submit({
+        approved: true,
+        shown: mismatch.preview,
+        transport: {
+          async submit() {
+            return { requestId: "other", status: "accepted" };
+          },
+        },
+      })
+    ).status,
+    "unconfirmed",
+  );
+  const aborted = prepareResponseFeedback(base);
+  const pending = aborted.submit({
+    approved: true,
+    shown: aborted.preview,
+    transport: {
+      submit() {
+        return new Promise(() => {});
+      },
+    },
+  });
+  controller.abort();
+  assert.equal((await pending).status, "unconfirmed");
+});
