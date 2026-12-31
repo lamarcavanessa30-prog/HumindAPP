@@ -1,6 +1,11 @@
 // No arbitrary prompt, no paid mode, no automatic full benchmark.
 import { writeFile } from "node:fs/promises";
-import { freeModel, openCloudModel } from "./cloud-model-adapter.mjs";
+import {
+  freeModel,
+  openCloudModel,
+  minimumPauseMs,
+  cloudCaseTimeoutMs,
+} from "./cloud-model-adapter.mjs";
 import { selectCrossModelIds, runCrossModelQA, toBlindCandidate } from "./generative-qa.mjs";
 const args = process.argv.slice(2);
 if (
@@ -19,7 +24,11 @@ const adapter = openCloudModel({ model: freeModel, apiKey });
 await writeFile(output + ".report.json", "", { flag: "wx" });
 await writeFile(output + ".candidate.json", "", { flag: "wx" });
 const ids = selectCrossModelIds();
-const report = await runCrossModelQA({ adapter, selectedIds: ids });
+console.log(
+  "Pilot R3-A: massimo 5 casi sintetici; pausa minima 60 s dopo ogni risposta, nessun retry.",
+);
+const report = await runCrossModelQA({ adapter, selectedIds: ids, timeoutMs: cloudCaseTimeoutMs });
+report.minimumPauseMs = minimumPauseMs;
 report.transportAudit = adapter.audit;
 report.catalogAudit = adapter.catalogAudit;
 await writeFile(output + ".report.json", JSON.stringify(report, null, 2));

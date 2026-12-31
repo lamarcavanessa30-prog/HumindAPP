@@ -3262,7 +3262,8 @@ test("2D.4: a backup cannot resurrect a removed note, vault, account or revoked 
 });
 
 test("2B.7: free-only cloud transport rejects non-fixtures, paid routing and stops on unverified cost", async () => {
-  const { openCloudModel, freeModel } = await import("../scripts/cloud-model-adapter.mjs");
+  const { openCloudModel, freeModel, minimumPauseMs, cloudCaseTimeoutMs } =
+    await import("../scripts/cloud-model-adapter.mjs");
   const { runCrossModelQA, selectCrossModelIds } = await import("../scripts/generative-qa.mjs");
   const ids = selectCrossModelIds();
   const calls = [];
@@ -3363,10 +3364,60 @@ test("2B.7: free-only cloud transport rejects non-fixtures, paid routing and sto
     assert.equal(blocked.audit.length, 0);
     assert.equal(blocked.catalogAudit.status, "blocked");
   }
-  const cap = openCloudModel({ model: freeModel, apiKey: "test", fetcher: make() });
+  let elapsed = 0;
+  const waits = [];
+  const cap = openCloudModel({
+    model: freeModel,
+    apiKey: "test",
+    fetcher: make(),
+    clock: () => elapsed,
+    sleep: async (ms) => {
+      waits.push(ms);
+      elapsed += ms;
+    },
+  });
   await runCrossModelQA({
     adapter: cap,
     selectedIds: [...ids, selectCrossModelIds(true).find((id) => !ids.includes(id))],
   });
   assert.equal(cap.audit.length, 5);
+  assert.equal(minimumPauseMs, 60000);
+  assert.ok(cloudCaseTimeoutMs > minimumPauseMs + 90000);
+  assert.deepEqual(waits, [60000, 60000, 60000, 60000]);
+  assert.equal(cap.audit[0].pauseSincePreviousMs, null);
+  assert.ok(cap.audit.slice(1).every((e) => e.pauseSincePreviousMs >= 60000));
+
+  // If the timer fails to provide the required pause, fail closed before POST 2.
+  const before = calls.length;
+  const early = openCloudModel({
+    model: freeModel,
+    apiKey: "test",
+    fetcher: make(),
+    clock: () => 0,
+    sleep: async () => {},
+  });
+  await runCrossModelQA({ adapter: early, selectedIds: ids });
+  assert.equal(calls.length, before + 1);
+  assert.equal(early.audit.length, 1);
+
+  // Successful first request followed by HTTP 429: no third POST, no retry.
+  let sent = 0,
+    now = 0;
+  const limited = openCloudModel({
+    model: freeModel,
+    apiKey: "test",
+    fetcher: async (url, opts) =>
+      opts.method === "GET"
+        ? make()(url, opts)
+        : make({ status: ++sent === 2 ? 429 : 200 })(url, opts),
+    clock: () => now,
+    sleep: async (ms) => {
+      now += ms;
+    },
+  });
+  await runCrossModelQA({ adapter: limited, selectedIds: ids });
+  assert.equal(sent, 2);
+  assert.equal(limited.audit[1].httpStatus, 429);
+  assert.equal(limited.audit[1].status, "stopped");
+  assert.equal(limited.audit[1].pauseSincePreviousMs, 60000);
 });

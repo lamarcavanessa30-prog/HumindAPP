@@ -77,3 +77,20 @@ Il filtro ora accetta solo i cinque casi pilot esatti, anche a livello
 di adapter. I limiti di costo, dati, timeout, chiave e release restano.
 Riesecuzione in ambiente Nino con chiave dedicata già attiva; solo
 fixture sintetiche. H-02 aperto, nessuna autorizzazione beta.
+
+## R3-A — pilot cadenzato, 31/12/2026
+Nino riferisce secondo run R2: primo caso valido, HTTP 200 Decart, costo
+0, 7,9 s; secondo HTTP 429 a circa 1 s; stop; dashboard 1 richiesta,
+422 token, $0.00. Diagnosi riferita: quota chiave intatta e routing
+privacy funzionante sul primo caso; probabile limitazione endpoint
+free. R3-A mantiene modello, payload, dati sintetici e tutti i vincoli
+R2; attende almeno 60 s misurati da fine POST precedente e verifica
+intervallo monotono prima di avviare il successivo. Blocco concorrente,
+timer cancellabile, timeout runner 170 s per contenere pausa + POST,
+timeout POST invariato 90 s. Audit pauseSincePreviousMs; 4 attese
+minime per 5 POST, nessun retry/fallback. Mock copre 5 invii cadenzati,
+timer insufficiente (stop prima del secondo), HTTP 429 al secondo
+(stop prima del terzo) oltre ai gate precedenti. Nessuna inferenza
+reale in questo aggiornamento. Groq candidato alternativo, non attivo:
+piano gratuito e trattamento dati vanno verificati prima del suo uso.
+Nino solo per esecuzione con chiave in cassaforte. H-02 aperto.

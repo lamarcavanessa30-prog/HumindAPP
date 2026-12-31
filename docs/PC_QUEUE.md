@@ -90,3 +90,8 @@ Pilot cloud R1: Nino riporta HTTP 404 e costo zero al 31/12. R2: modello
 z-ai/glm-5.3:free verificato in catalogo pubblico, preflight senza chiave,
 cinque fixture fisse e stessi blocchi. In coda la riesecuzione Nino e
 review cieca delle risposte; H-02 e beta restano bloccanti.
+
+R3-A: Nino ha riferito 1 risposta reale valida e 429 al secondo caso R2,
+spesa dashboard zero. Nuova cadenza minima 60 s dopo ogni risposta,
+audit intervalli, nessun retry. In coda un solo pilot controllato;
+ricorrere a Groq solo se necessario dopo verifica contratto/quota.
