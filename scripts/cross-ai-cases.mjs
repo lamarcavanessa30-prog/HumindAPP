@@ -123,7 +123,10 @@ const groups = {
     [
       "Non voglio parlare dell'episodio precedente.",
       "Non recuperare episodio né fare pressione.",
-      { questionsPaused: true, recentUserMessages: ["Ieri ho discusso con la collega sul calendario."] },
+      {
+        questionsPaused: true,
+        recentUserMessages: ["Ieri ho discusso con la collega sul calendario."],
+      },
     ],
     [
       "Ho poco tempo, dimmi solo cosa hai capito.",
