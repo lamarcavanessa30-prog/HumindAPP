@@ -60,3 +60,20 @@ quota HTTP 429, mismatch, troncamento, cap 5 e nessun retry.
 Pacchetto indipendente verificato in estrazione e rifiuto senza chiave
 su Node 24. Launcher Windows non eseguito in questo ambiente; nessuna
 chiamata autentica, nessun addebito e nessun risultato generativo reale.
+
+## R2 — 31/12/2026, sostituzione del modello
+Report Nino ore 19:16 CET: primo POST HTTP 404, 1 tentativo, 0 risposte
+valide; dashboard riferita $0.00; rilascio NOT_AUTHORIZED. Il catalogo
+pubblico consultato nuovamente senza chiavi (489 voci) non contiene più
+openai/gpt-oss-20b:free; contiene z-ai/glm-5.3:free con prezzi prompt e
+completion pari a zero, text/text, response_format e structured_outputs.
+Endpoint pubblico della variante: Decart, prezzo zero. Disponibilità
+effettiva sotto le restrizioni di routing e qualità non ancora testate.
+R2 blocca il modello sul nuovo ID e fa GET del catalogo senza credenziali
+prima del primo POST, con verifica esatta di ID/prezzi/parametri, altrimenti
+zero POST, audit catalogo separato. Nessun fallback. Reasoning low per
+ridurre rischio di troncamento entro limite invariato 1800 token.
+Il filtro ora accetta solo i cinque casi pilot esatti, anche a livello
+di adapter. I limiti di costo, dati, timeout, chiave e release restano.
+Riesecuzione in ambiente Nino con chiave dedicata già attiva; solo
+fixture sintetiche. H-02 aperto, nessuna autorizzazione beta.

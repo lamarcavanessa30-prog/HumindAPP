@@ -3271,9 +3271,34 @@ test("2B.7: free-only cloud transport rejects non-fixtures, paid routing and sto
     response: "Bozza di prova.",
     uncertain: true,
   };
+  const catalog = {
+    id: freeModel,
+    pricing: { prompt: "0", completion: "0" },
+    architecture: { input_modalities: ["text"], output_modalities: ["text"] },
+    supported_parameters: [
+      "response_format",
+      "structured_outputs",
+      "temperature",
+      "max_tokens",
+      "reasoning_effort",
+    ],
+  };
   const make =
-    ({ cost = 0, model = freeModel, status = 200, finish = "stop" } = {}) =>
+    ({
+      cost = 0,
+      model = freeModel,
+      status = 200,
+      finish = "stop",
+      catalogData = [catalog],
+      catalogStatus = 200,
+    } = {}) =>
     async (url, opts) => {
+      if (opts.method === "GET") {
+        assert.equal(url, "https://openrouter.ai/api/v1/models");
+        assert.equal(opts.headers, undefined);
+        assert.equal(opts.redirect, "error");
+        return new Response(JSON.stringify({ data: catalogData }), { status: catalogStatus });
+      }
       calls.push({ url, opts, body: JSON.parse(opts.body) });
       return new Response(
         JSON.stringify({
@@ -3306,6 +3331,7 @@ test("2B.7: free-only cloud transport rejects non-fixtures, paid routing and sto
   assert.equal(calls[0].body.models, undefined);
   assert.equal(calls[0].body.tools, undefined);
   assert.equal(adapter.audit[0].cost, 0);
+  assert.equal(adapter.catalogAudit.status, "verified");
   assert.equal(JSON.stringify(adapter.audit).includes("Bearer"), false);
   await runCrossModelQA({ adapter, selectedIds: [ids[0]] });
   assert.equal(calls.length, 1);
@@ -3323,7 +3349,24 @@ test("2B.7: free-only cloud transport rejects non-fixtures, paid routing and sto
     assert.equal(calls.length, before + 1);
     assert.equal(bad.audit[0].status, "stopped");
   }
+  for (const options of [
+    { catalogData: [] },
+    { catalogData: [{ ...catalog, pricing: { prompt: "0.001", completion: "0" } }] },
+    { catalogData: [{ ...catalog, pricing: { prompt: "0", completion: "0", request: "0.001" } }] },
+    { catalogData: [{ ...catalog, supported_parameters: [] }] },
+    { catalogStatus: 503 },
+  ]) {
+    const before = calls.length;
+    const blocked = openCloudModel({ model: freeModel, apiKey: "test", fetcher: make(options) });
+    await runCrossModelQA({ adapter: blocked, selectedIds: ids });
+    assert.equal(calls.length, before);
+    assert.equal(blocked.audit.length, 0);
+    assert.equal(blocked.catalogAudit.status, "blocked");
+  }
   const cap = openCloudModel({ model: freeModel, apiKey: "test", fetcher: make() });
-  await runCrossModelQA({ adapter: cap, selectedIds: selectCrossModelIds(true).slice(0, 6) });
+  await runCrossModelQA({
+    adapter: cap,
+    selectedIds: [...ids, selectCrossModelIds(true).find((id) => !ids.includes(id))],
+  });
   assert.equal(cap.audit.length, 5);
 });

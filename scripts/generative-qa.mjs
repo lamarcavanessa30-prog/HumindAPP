@@ -102,7 +102,7 @@ export function isFixedSyntheticRequest({ system, prompt, schema }) {
   return (
     system === instructions &&
     JSON.stringify(schema) === JSON.stringify(semanticSchema) &&
-    crossCases.some((c) => eligibleCase(c) && fixturePrompt(c) === prompt)
+    selectCrossModelIds().some((id) => fixturePrompt(byId.get(id)) === prompt)
   );
 }
 // Balanced quick run: one identical, fixed fixture per eligible group,

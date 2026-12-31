@@ -85,3 +85,8 @@ vuota, vault QA lasciato bloccato. Limite qualitativo Dream Lab:
 evidenza lessicale generica, non valida la semantica. Restano
 cancellazione, download fisico e controlli accessibilità/regressioni
 descritti in SPRINT2D5; PC-01/02/03/04 ancora in coda.
+
+Pilot cloud R1: Nino riporta HTTP 404 e costo zero al 31/12. R2: modello
+z-ai/glm-5.3:free verificato in catalogo pubblico, preflight senza chiave,
+cinque fixture fisse e stessi blocchi. In coda la riesecuzione Nino e
+review cieca delle risposte; H-02 e beta restano bloccanti.

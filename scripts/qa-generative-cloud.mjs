@@ -21,12 +21,14 @@ await writeFile(output + ".candidate.json", "", { flag: "wx" });
 const ids = selectCrossModelIds();
 const report = await runCrossModelQA({ adapter, selectedIds: ids });
 report.transportAudit = adapter.audit;
+report.catalogAudit = adapter.catalogAudit;
 await writeFile(output + ".report.json", JSON.stringify(report, null, 2));
 await writeFile(output + ".candidate.json", JSON.stringify(toBlindCandidate(report), null, 2));
 console.log(
   JSON.stringify(
     {
       model: freeModel,
+      catalog: adapter.catalogAudit.status,
       attempted: adapter.audit.length,
       valid: report.results.filter((r) => r.status === "valid").length,
       costsConfirmedZero: adapter.audit.length > 0 && adapter.audit.every((r) => r.cost === 0),

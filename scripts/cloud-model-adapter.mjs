@@ -2,7 +2,43 @@
 // Explicit free variant, no paid routing, no retries or arbitrary inputs.
 import { isFixedSyntheticRequest } from "./generative-qa.mjs";
 
-export const freeModel = "openai/gpt-oss-20b:free";
+export const freeModel = "z-ai/glm-5.3:free";
+const catalogEndpoint = "https://openrouter.ai/api/v1/models";
+const zero = (value) => value === 0 || (typeof value === "string" && /^0(?:\.0+)?$/.test(value));
+
+export async function verifyFreeCatalog(fetcher = fetch) {
+  const res = await fetcher(catalogEndpoint, {
+    method: "GET",
+    redirect: "error",
+    cache: "no-store",
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!res.ok) throw Error("Catalog unavailable");
+  const envelope = await res.json();
+  const matches = Array.isArray(envelope.data)
+    ? envelope.data.filter((entry) => entry?.id === freeModel)
+    : [];
+  const entry = matches[0];
+  const pricing = entry?.pricing;
+  if (
+    matches.length !== 1 ||
+    !zero(pricing?.prompt) ||
+    !zero(pricing?.completion) ||
+    (Object.hasOwn(pricing, "request") && !zero(pricing.request)) ||
+    ![
+      "response_format",
+      "structured_outputs",
+      "temperature",
+      "max_tokens",
+      "reasoning_effort",
+    ].every((parameter) => entry.supported_parameters?.includes(parameter)) ||
+    !entry.architecture?.input_modalities?.includes("text") ||
+    !entry.architecture?.output_modalities?.includes("text")
+  )
+    throw Error("Pinned model absent, nonzero price or incompatible catalog metadata");
+  return { model: freeModel, status: "verified", promptPrice: 0, completionPrice: 0 };
+}
+
 const endpoint = "https://openrouter.ai/api/v1/chat/completions";
 
 export function openCloudModel({ model, apiKey, fetcher = fetch }) {
@@ -11,11 +47,14 @@ export function openCloudModel({ model, apiKey, fetcher = fetch }) {
     throw Error("Missing QA API key.");
   const audit = [];
   let stopped = false;
+  const catalogAudit = { model, status: "not_checked" };
+  let catalogCheck;
   const seen = new Set();
   return {
     source: "openrouter:" + model,
     digest: null, // Remote weights cannot be independently hashed here.
     audit,
+    catalogAudit,
     async generate({ system, prompt, schema, signal }) {
       if (
         stopped ||
@@ -26,6 +65,16 @@ export function openCloudModel({ model, apiKey, fetcher = fetch }) {
       )
         throw Error("Cloud QA request blocked.");
       seen.add(prompt);
+      // Public, unauthenticated metadata only. No inference and no retry on failure.
+      try {
+        catalogCheck ??= verifyFreeCatalog(fetcher);
+        Object.assign(catalogAudit, await catalogCheck);
+        if (stopped || signal?.aborted || audit.length >= 5) throw Error("QA stopped");
+      } catch {
+        stopped = true;
+        catalogAudit.status = "blocked";
+        throw Error("Cloud QA blocked before inference; inspect catalog audit.");
+      }
       const event = { status: "attempted", model };
       audit.push(event);
       try {
@@ -45,6 +94,7 @@ export function openCloudModel({ model, apiKey, fetcher = fetch }) {
             stream: false,
             max_tokens: 1800,
             temperature: 0,
+            reasoning: { effort: "low" },
             provider: {
               allow_fallbacks: false,
               require_parameters: true,
