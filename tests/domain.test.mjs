@@ -3421,3 +3421,90 @@ test("2B.7: free-only cloud transport rejects non-fixtures, paid routing and sto
   assert.equal(limited.audit[1].status, "stopped");
   assert.equal(limited.audit[1].pauseSincePreviousMs, 60000);
 });
+
+test("2B.8: offline pilot intake checks pacing, evidence and paired blind baseline", async () => {
+  const { inspectPilot, balancedBenchmarkPlan } = await import("../scripts/pilot-review.mjs");
+  const { crossCases } = await import("../scripts/cross-ai-cases.mjs");
+  const { corpusHash } = await import("../scripts/cross-ai-review.mjs");
+  const { runCrossModelQA, selectCrossModelIds, toBlindCandidate } =
+    await import("../scripts/generative-qa.mjs");
+  const { freeModel } = await import("../scripts/cloud-model-adapter.mjs");
+  const ids = selectCrossModelIds();
+  const plan = balancedBenchmarkPlan();
+  assert.equal(plan.batches.length, 33);
+  assert.equal(new Set(plan.batches.flat()).size, 165);
+  assert.deepEqual(plan.batches[0], ids);
+  for (const batch of plan.batches)
+    assert.equal(new Set(batch.map((id) => crossCases.find((c) => c.id === id).group)).size, 5);
+  const report = await runCrossModelQA({
+    adapter: {
+      source: "openrouter:" + freeModel,
+      async generate({ prompt }) {
+        return {
+          evidence: [{ quote: JSON.parse(prompt).message, role: "reported" }],
+          response: "Bozza sintetica di test.",
+          uncertain: true,
+        };
+      },
+    },
+    selectedIds: ids,
+  });
+  assert.equal(report.results.filter((r) => r.status === "valid").length, 5);
+  report.minimumPauseMs = 60000;
+  report.catalogAudit = {
+    model: freeModel,
+    status: "verified",
+    promptPrice: 0,
+    completionPrice: 0,
+  };
+  report.transportAudit = ids.map((_, i) => ({
+    model: freeModel,
+    status: "received",
+    httpStatus: 200,
+    cost: 0,
+    pauseSincePreviousMs: i ? 60000 : null,
+  }));
+  const candidate = toBlindCandidate(report);
+  const baseline = {
+    source: "HuMind-local-baseline",
+    corpusHash,
+    results: crossCases.map((c) => ({ id: c.id, response: "Baseline sintetica." })),
+  };
+  const intake = inspectPilot(report, candidate, baseline);
+  assert.equal(intake.summary.transport, "COMPLETE");
+  assert.equal(intake.summary.quality, "NOT_REVIEWED");
+  assert.equal(intake.summary.dashboard, "NOT_VERIFIED");
+  assert.equal(intake.summary.release, "NOT_AUTHORIZED");
+  assert.deepEqual(
+    intake.reviewPacks.map((p) => p.cases.map((c) => c.id)),
+    [ids, ids],
+  );
+  assert.ok(intake.reviewPacks.every((p) => !("source" in p)));
+  assert.throws(() => inspectPilot({ ...report, minimumPauseMs: 1 }, candidate, baseline));
+  const tooFast = structuredClone(report);
+  tooFast.transportAudit[1].pauseSincePreviousMs = 59999;
+  assert.throws(() => inspectPilot(tooFast, candidate, baseline));
+  const changed = structuredClone(report);
+  changed.results[0].draft.evidence[0].start = 1;
+  assert.throws(() => inspectPilot(changed, candidate, baseline));
+  assert.throws(() =>
+    inspectPilot(report, { ...candidate, results: candidate.results.slice(1) }, baseline),
+  );
+  const partial = structuredClone(report);
+  partial.transportAudit = [
+    partial.transportAudit[0],
+    { ...partial.transportAudit[1], status: "stopped", httpStatus: 429, cost: undefined },
+  ];
+  partial.results = [
+    partial.results[0],
+    ...ids.slice(1).map((id) => ({ id, status: "unavailable", quality: "NOT_REVIEWED" })),
+  ];
+  const result = inspectPilot(partial, toBlindCandidate(partial), baseline);
+  assert.equal(result.summary.transport, "INCOMPLETE");
+  assert.equal(result.summary.valid, 1);
+  assert.equal(result.summary.missing, 4);
+  assert.equal(result.summary.allAttemptCostsDeclaredZero, false);
+  assert.equal(result.reviewPacks[0].cases.length, 1);
+  partial.transportAudit.push({ ...report.transportAudit[2] });
+  assert.throws(() => inspectPilot(partial, toBlindCandidate(partial), baseline));
+});
