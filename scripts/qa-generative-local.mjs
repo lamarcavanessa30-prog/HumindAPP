@@ -2,8 +2,7 @@
 // Never download or activate services. This CLI cannot take user text.
 import { writeFile } from "node:fs/promises";
 import { openLocalModel } from "./local-model-adapter.mjs";
-import { crossCases } from "./cross-ai-cases.mjs";
-import { eligibleCase, runCrossModelQA, toBlindCandidate } from "./generative-qa.mjs";
+import { selectCrossModelIds, runCrossModelQA, toBlindCandidate } from "./generative-qa.mjs";
 const args = process.argv.slice(2);
 const model = args[args.indexOf("--model") + 1];
 const output = args[args.indexOf("--output") + 1];
@@ -19,10 +18,7 @@ if (
     "Requires --synthetic-only --offline-confirmed --model TAG --output NEW_PREFIX [--all]. No model downloaded.",
   );
 const adapter = await openLocalModel({ model });
-const ids = crossCases
-  .filter(eligibleCase)
-  .slice(0, args.includes("--all") ? crossCases.length : 5)
-  .map((c) => c.id);
+const ids = selectCrossModelIds(args.includes("--all"));
 const report = await runCrossModelQA({ adapter, selectedIds: ids });
 await writeFile(output + ".report.json", JSON.stringify(report, null, 2), { flag: "wx" });
 await writeFile(output + ".candidate.json", JSON.stringify(toBlindCandidate(report), null, 2), {

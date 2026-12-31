@@ -198,6 +198,22 @@ export function AppShell() {
           </div>
           <CrisisSupport />
         </div>
+        {memoryAllowed && safetyMode === "normal" && pathname !== "/" && pathname !== "/chat" && (
+          <div className={pathname === "/mappa" ? "px-4 pt-3 md:p-0" : ""}>
+            <Button
+              ref={captureTrigger}
+              onClick={() => setCaptureOpen(true)}
+              className={
+                "h-12 rounded-full px-5 shadow-float " +
+                (pathname === "/mappa"
+                  ? "md:fixed md:bottom-8 md:right-8 md:z-30"
+                  : "fixed bottom-24 right-5 z-30 md:bottom-8 md:right-8")
+              }
+            >
+              <Plus className="size-4" /> Cattura un pensiero
+            </Button>
+          </div>
+        )}
         {canRender ? (
           <Outlet key={`${vaultId ?? "locked"}:${choice}:${memoryAllowed}`} />
         ) : (
@@ -243,15 +259,6 @@ export function AppShell() {
             ),
           )}
         </nav>
-      )}
-      {memoryAllowed && safetyMode === "normal" && pathname !== "/" && pathname !== "/chat" && (
-        <Button
-          ref={captureTrigger}
-          onClick={() => setCaptureOpen(true)}
-          className="fixed bottom-24 right-5 z-30 h-12 rounded-full px-5 shadow-float md:bottom-8 md:right-8"
-        >
-          <Plus className="size-4" /> Cattura un pensiero
-        </Button>
       )}
 
       <Dialog

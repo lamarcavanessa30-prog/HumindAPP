@@ -1,5 +1,6 @@
 import { useOnboarding } from "@/domain/onboardingContext";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useRouterState } from "@tanstack/react-router";
 import { useThoughts } from "@/domain/ThoughtsProvider";
 import { useSafety } from "@/domain/safetyContext";
 import { conversationEvidenceId } from "@/domain/conversationArchive";
@@ -10,6 +11,30 @@ export function ConversationArchive() {
   const { mode } = useSafety();
   const [query, setQuery] = useState("");
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
+  const hash = useRouterState({ select: (state) => state.location.hash });
+  const target = hash.replace(/^#/, "");
+  const archive = useRef<HTMLElement>(null);
+  const completedAnchor = useRef("");
+  const targetExists =
+    target === "conversazioni" ||
+    conversations.some((c) =>
+      c.turns.some((t) => "note-" + conversationEvidenceId(c.id, t.id) === target),
+    );
+  useEffect(() => {
+    completedAnchor.current = "";
+    if (target === "conversazioni" || target.startsWith("note-")) setQuery("");
+  }, [target]);
+  useEffect(() => {
+    if (!vaultId || !targetExists || completedAnchor.current === target) return;
+    const frame = requestAnimationFrame(() => {
+      const element = document.getElementById(target);
+      if (!element || !archive.current?.contains(element)) return;
+      element.focus({ preventScroll: true });
+      element.scrollIntoView({ block: "start", behavior: "instant" });
+      completedAnchor.current = target;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [vaultId, target, targetExists, query]);
   if (!vaultId) return null;
   const filtered = conversations.filter((c) =>
     c.turns.some((t) =>
@@ -17,7 +42,13 @@ export function ConversationArchive() {
     ),
   );
   return (
-    <section id="conversazioni" className="mb-10 rounded-2xl border bg-card p-4 md:p-6 space-y-4">
+    <section
+      ref={archive}
+      id="conversazioni"
+      tabIndex={-1}
+      aria-label="Conversazioni conservate"
+      className="scroll-mt-24 focus:ring-2 focus:ring-ring mb-10 rounded-2xl border bg-card p-4 md:p-6 space-y-4"
+    >
       <h2 className="font-display text-2xl">Conversazioni conservate</h2>
       <p className="text-sm text-muted-foreground">
         Solo conversazioni archiviate per tua scelta, nel vault cifrato. Ritrovale qui oppure
@@ -46,7 +77,9 @@ export function ConversationArchive() {
               <div
                 id={"note-" + conversationEvidenceId(c.id, t.id)}
                 key={t.id}
-                className="scroll-mt-4 rounded-lg bg-muted/40 p-3 space-y-2"
+                tabIndex={-1}
+                aria-label={`Scambio del ${new Date(t.createdAt).toLocaleString("it-IT")}`}
+                className="scroll-mt-24 focus:ring-2 focus:ring-ring rounded-lg bg-muted/40 p-3 space-y-2"
               >
                 <p className="text-xs text-muted-foreground">
                   {new Date(t.createdAt).toLocaleString("it-IT")} · Tu

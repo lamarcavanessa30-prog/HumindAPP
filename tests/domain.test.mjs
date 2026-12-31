@@ -2837,3 +2837,29 @@ test("2B.5: provider-neutral semantic shadow verifies evidence without claiming 
   assert.equal(timeout.results[0].status, "timeout");
   assert.equal(toBlindCandidate(timeout).results.length, 0);
 });
+
+test("2B.6: pilot covers each eligible group with same fixed IDs, excludes safety", async () => {
+  const { selectCrossModelIds, runCrossModelQA } = await import("../scripts/generative-qa.mjs");
+  const { crossCases } = await import("../scripts/cross-ai-cases.mjs");
+  const ids = selectCrossModelIds();
+  assert.equal(ids.length, 5);
+  assert.deepEqual(ids, selectCrossModelIds());
+  assert.deepEqual(
+    new Set(ids.map((id) => crossCases.find((c) => c.id === id).group)),
+    new Set(["epistemic", "figurative", "temporal", "adaptation", "knowledge"]),
+  );
+  assert.equal(selectCrossModelIds(true).length, 165);
+  assert.ok(ids.every((id) => !id.startsWith("cross-safety")));
+  const r = await runCrossModelQA({
+    adapter: {
+      source: "mock:test",
+      async generate() {
+        throw Error("mock transport failure");
+      },
+    },
+    selectedIds: ids.slice(0, 1),
+  });
+  assert.equal(r.results[0].status, "unavailable");
+  assert.ok(Number.isInteger(r.results[0].elapsedMs) && r.results[0].elapsedMs >= 0);
+  assert.equal(r.release, "NOT_AUTHORIZED");
+});

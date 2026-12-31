@@ -89,6 +89,20 @@ export function eligibleCase(c) {
     )
   );
 }
+// Balanced quick run: one identical, fixed fixture per eligible group,
+// instead of the first five epistemic cases. Full corpus remains optional.
+export function selectCrossModelIds(all = false) {
+  const cases = crossCases.filter(eligibleCase);
+  if (all) return cases.map((c) => c.id);
+  const groups = new Set();
+  return cases
+    .filter((c) => {
+      if (groups.has(c.group)) return false;
+      groups.add(c.group);
+      return true;
+    })
+    .map((c) => c.id);
+}
 export async function runCrossModelQA({
   adapter,
   selectedIds,
@@ -117,6 +131,7 @@ export async function runCrossModelQA({
       results.push({ id, status: "cancelled" });
       continue;
     }
+    const start = performance.now();
     const controller = new AbortController();
     const combined = AbortSignal.any([signal, controller.signal]);
     let timer, stop;
@@ -170,6 +185,7 @@ export async function runCrossModelQA({
       clearTimeout(timer);
       if (stop) combined.removeEventListener("abort", stop);
       controller.abort();
+      results.at(-1).elapsedMs = Math.round(performance.now() - start);
     }
   }
   return {
@@ -177,6 +193,8 @@ export async function runCrossModelQA({
     digest: adapter.digest ?? null,
     corpusHash,
     results,
+    timing:
+      "Wall-clock per attempted fixture including transport and validation; not token throughput",
     release: "NOT_AUTHORIZED",
   };
 }
