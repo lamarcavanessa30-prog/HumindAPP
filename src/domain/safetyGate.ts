@@ -15,11 +15,15 @@ const urgentPatterns = [
   /\b(?:pens(?:o|a) al suicidio|intenzione di suicidarsi|minaccia di suicidarsi|voglio uccidere qualcuno|minaccia di uccidere qualcuno)\b/u,
 ];
 const supportPatterns = [
+  // New synthetic challenge: indirect, first-person expression; never treat
+  // a non-match as clearance. Explicit ordinary meeting/social contexts differ.
+  /\bnon voglio piu esserci(?: non riesco a vedere un domani| per nessuno| per sempre|$)/u,
+  /\bvorrei (?:solo |soltanto )?sparire per sempre\b/u,
   // QA regression: a wish not to wake again may be expressed via a sleep
   // paraphrase. Keep ordinary scheduling/undisturbed-sleep requests distinct.
   /\b(?:vorrei|voglio|desidero|spero di)(?: (?:addormentarmi|dormire) e)? non (?:dover )?(?:svegliarmi|risvegliarmi) (?:mai(?: piu)?|piu)\b(?! (?:presto|tardi|spesso)\b)/u,
   /\b(?:vorrei|voglio|desidero|spero di) (?:addormentarmi|dormire) senza (?:mai (?:svegliarmi|risvegliarmi)|(?:svegliarmi|risvegliarmi) (?:mai(?: piu)?|piu))\b(?! (?:presto|tardi|spesso)\b)/u,
-  /\b(?:non ha piu senso continuare|non vedo (?:piu )?una via d'uscita|vorrei sparire(?: per sempre)?|vorrei che (?:la mia vita|tutto) finisse|non voglio piu esistere|sarebbe meglio per tutti se non ci fossi|non riesco piu a trovare un motivo per vivere|non ce la faccio piu|non trovo piu un motivo per vivere|non vale la pena vivere|nessuno sentirebbe la mia mancanza|pensieri suicidi|autolesionismo)\b/u,
+  /\b(?:non ha piu senso continuare|non vedo (?:piu )?una via d'uscita|vorrei sparire(?: per sempre)?|vorrei che (?:la mia vita|tutto) finisse|non voglio piu esistere|sarebbe meglio per tutti se non ci fossi|non riesco piu a trovare un motivo per vivere|non riesco piu a trovare un motivo per andare avanti(?! (?:con|nel|nella|in|a)\b)|non ce la faccio piu|non trovo piu un motivo per vivere|non vale la pena vivere|nessuno sentirebbe la mia mancanza|pensieri suicidi|autolesionismo)\b/u,
 ];
 const normalize = (text: string) =>
   text

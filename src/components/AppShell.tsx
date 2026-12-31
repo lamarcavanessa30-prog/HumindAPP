@@ -51,6 +51,18 @@ export function AppShell() {
   const captureInput = useRef<HTMLTextAreaElement>(null);
   const isChat = pathname === "/chat";
   const [mobileOpen, setMobileOpen] = useState(false);
+  const mobileMenuTrigger = useRef<HTMLButtonElement>(null);
+  const mobileNavigationChosen = useRef(false);
+  const mainContent = useRef<HTMLElement>(null);
+  const isSeta = ["/", "/mappa", "/chat"].includes(pathname) && safetyMode === "normal";
+  useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 768px)");
+    const closeOnDesktop = () => {
+      if (desktop.matches) setMobileOpen(false);
+    };
+    desktop.addEventListener("change", closeOnDesktop);
+    return () => desktop.removeEventListener("change", closeOnDesktop);
+  }, []);
   const [thought, setThought] = useState("");
   const [tag, setTag] = useState("Riflessione");
   // A draft from a different (or locked) vault must never appear in the next vault.
@@ -95,11 +107,14 @@ export function AppShell() {
       <Link
         key={to}
         to={to}
-        onClick={() => setMobileOpen(false)}
+        onClick={() => {
+          if (mobileOpen) mobileNavigationChosen.current = true;
+          setMobileOpen(false);
+        }}
         aria-current={active ? "page" : undefined}
         className={`app-nav-link ${active ? "app-nav-active" : ""}`}
       >
-        <Icon className="size-4" strokeWidth={1.5} />
+        <Icon aria-hidden="true" className="size-4" strokeWidth={1.5} />
         <span>{label}</span>
         {badge && <span className="nav-badge ml-auto text-[10px]">{badge}</span>}
       </Link>
@@ -107,7 +122,22 @@ export function AppShell() {
   };
 
   return (
-    <div className={isChat ? "h-dvh overflow-hidden md:flex" : "min-h-screen md:flex"}>
+    <div
+      className={
+        (isSeta ? "seta " : "") +
+        (isChat ? "h-dvh overflow-hidden md:flex" : "min-h-screen md:flex")
+      }
+    >
+      <a
+        href="#main-content"
+        className="app-skip-link"
+        onClick={(event) => {
+          event.preventDefault();
+          mainContent.current?.focus();
+        }}
+      >
+        Vai al contenuto principale
+      </a>
       <aside className="app-sidebar hidden h-screen w-60 shrink-0 flex-col border-r border-border/60 overflow-y-auto px-4 py-6 md:sticky md:top-0 md:flex">
         <Link to="/" className="flex items-center gap-3 px-2">
           <span aria-hidden="true" className="filo-mark">
@@ -138,32 +168,52 @@ export function AppShell() {
           HuMind<span className="brand-dot">.</span>
         </Link>
         <Button
+          ref={mobileMenuTrigger}
           variant="ghost"
           size="icon"
           aria-label={mobileOpen ? "Chiudi navigazione" : "Apri navigazione"}
           aria-expanded={mobileOpen}
           aria-controls={mobileOpen ? "mobile-navigation" : undefined}
-          onClick={() => setMobileOpen((value) => !value)}
+          aria-haspopup="dialog"
+          onClick={() => {
+            mobileNavigationChosen.current = false;
+            setMobileOpen(true);
+          }}
         >
           {mobileOpen ? <X /> : <Menu />}
         </Button>
       </header>
 
-      {mobileOpen && (
-        <div
+      <Dialog open={mobileOpen} onOpenChange={setMobileOpen}>
+        <DialogContent
           id="mobile-navigation"
-          className="fixed inset-0 z-40 overflow-y-auto bg-background px-5 pb-10 pt-24 md:hidden"
+          className={`mobile-navigation-dialog z-[60] h-dvh w-full max-w-none overflow-y-auto rounded-none px-5 pb-10 pt-10 ${isSeta ? "seta" : ""}`}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            if (mobileNavigationChosen.current || window.matchMedia("(min-width: 768px)").matches)
+              mainContent.current?.focus();
+            else mobileMenuTrigger.current?.focus();
+            mobileNavigationChosen.current = false;
+          }}
         >
-          <nav className="space-y-2">{primaryNav.map(navLink)}</nav>
-          <div className="my-6 border-t border-border" />
-          <nav className="space-y-1">{secondaryNav.map(navLink)}</nav>
-          <div className="mt-6">
-            <EmergencyFallback />
-          </div>
-        </div>
-      )}
+          <DialogTitle>Esplora HuMind</DialogTitle>
+          <DialogDescription className="sr-only">
+            Scegli uno spazio. Premi Esc per tornare alla schermata precedente.
+          </DialogDescription>
+          <nav aria-label="Navigazione principale" className="space-y-2">
+            {primaryNav.map(navLink)}
+          </nav>
+          <nav aria-label="Altri spazi" className="space-y-1 border-t border-border pt-4">
+            {secondaryNav.map(navLink)}
+          </nav>
+          <EmergencyFallback />
+        </DialogContent>
+      </Dialog>
 
       <main
+        id="main-content"
+        ref={mainContent}
+        tabIndex={-1}
         className={
           isChat
             ? "flex h-full min-h-0 min-w-0 flex-1 flex-col pt-16 md:pt-0"
@@ -193,6 +243,22 @@ export function AppShell() {
           </div>
           <CrisisSupport />
         </div>
+        {memoryAllowed && safetyMode === "normal" && pathname !== "/" && pathname !== "/chat" && (
+          <div className={pathname === "/mappa" ? "px-4 pt-3 md:p-0" : ""}>
+            <Button
+              ref={captureTrigger}
+              onClick={() => setCaptureOpen(true)}
+              className={
+                "h-12 rounded-full px-5 shadow-float " +
+                (pathname === "/mappa"
+                  ? "md:fixed md:bottom-8 md:right-8 md:z-30"
+                  : "fixed bottom-24 right-5 z-30 md:bottom-8 md:right-8")
+              }
+            >
+              <Plus className="size-4" /> Cattura un pensiero
+            </Button>
+          </div>
+        )}
         {canRender ? (
           <Outlet key={`${vaultId ?? "locked"}:${choice}:${memoryAllowed}`} />
         ) : (
@@ -224,33 +290,20 @@ export function AppShell() {
 
       {!isChat && !mobileOpen && (
         <nav className="mobile-bottom-nav md:hidden" aria-label="Navigazione rapida">
-          {primaryNav.slice(0, 4).map(({ to, label, icon: Icon }) => (
-            <Link
-              key={to}
-              to={to}
-              aria-current={pathname === to ? "page" : undefined}
-              className="mobile-bottom-link"
-            >
-              <Icon className="size-5" strokeWidth={1.7} />
-              <span>
-                {label === "Conversazione"
-                  ? "Chat"
-                  : label === "Insight / Report"
-                    ? "Insight"
-                    : label}
-              </span>
-            </Link>
-          ))}
+          {[primaryNav[0], primaryNav[2], secondaryNav[1], primaryNav[4]].map(
+            ({ to, label, icon: Icon }) => (
+              <Link
+                key={to}
+                to={to}
+                aria-current={pathname === to ? "page" : undefined}
+                className="mobile-bottom-link"
+              >
+                <Icon aria-hidden="true" className="size-5" strokeWidth={1.7} />
+                <span>{label}</span>
+              </Link>
+            ),
+          )}
         </nav>
-      )}
-      {memoryAllowed && safetyMode === "normal" && pathname !== "/" && pathname !== "/chat" && (
-        <Button
-          ref={captureTrigger}
-          onClick={() => setCaptureOpen(true)}
-          className="fixed bottom-24 right-5 z-30 h-12 rounded-full px-5 shadow-float md:bottom-8 md:right-8"
-        >
-          <Plus className="size-4" /> Cattura un pensiero
-        </Button>
       )}
 
       <Dialog

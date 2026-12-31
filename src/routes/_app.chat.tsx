@@ -6,6 +6,7 @@ import { flushSync } from "react-dom";
 import { Sparkles, Send, BookMarked } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import type { NarrativeEvidence } from "@/domain/narrativeEngine";
+import type { ResponseStyle } from "@/domain/conversationGrounding";
 import { runReflectiveTurn } from "@/domain/reflectiveTurn";
 import { assessSafety, isSafetyBlocked, replyForSafety } from "@/domain/safetyGate";
 import { useSafety } from "@/domain/safetyContext";
@@ -130,14 +131,16 @@ function ChatPage() {
   const { addThought, getMemoryThoughts, hasCurrentVault, vaultId, busy, archiveTurn } =
     useThoughts();
   const { memoryAllowed, getMemoryAllowed } = useOnboarding();
-  const [privacy, setPrivacy] = useState<ConversationPrivacy>("session");
-  const privacyRef = useRef<ConversationPrivacy>("session");
+  const secretEntry = useRouterState({ select: (s) => s.location.hash === "segreta" });
+  const [privacy, setPrivacy] = useState<ConversationPrivacy>(secretEntry ? "secret" : "session");
+  const privacyRef = useRef<ConversationPrivacy>(privacy);
   const sessionScope = useRef(0);
   const archiveId = useRef("");
   const sending = useRef(false);
   const pendingRequest = useRef<AbortController | null>(null);
   const recallPaused = useRef(false);
   const questionsPaused = useRef(false);
+  const responseStyle = useRef<ResponseStyle>("normal");
   const [recallIsPaused, setRecallIsPaused] = useState(false);
   const [thinking, setThinking] = useState(false);
   const [archiveError, setArchiveError] = useState("");
@@ -145,7 +148,7 @@ function ChatPage() {
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const { mode: safetyMode, getMode, inspect } = useSafety();
   const safetyHold = safetyMode !== "normal";
-  const [modeId, setModeId] = useState<ModeId>(DEFAULT_CONVERSATION_MODE);
+  const [modeId, setModeId] = useState<ModeId>(secretEntry ? "ascolto" : DEFAULT_CONVERSATION_MODE);
   const [depthId, setDepthId] = useState<DepthId>("ascolto");
   const [modeRestored, setModeRestored] = useState(false);
   const [acknowledgedAdvanced, setAcknowledgedAdvanced] = useState<Record<string, boolean>>({});
@@ -161,7 +164,9 @@ function ChatPage() {
     {
       id: "intro",
       from: "ai",
-      text: "Questa è una conversazione di prova: il motore locale distingue alcuni intenti, riprende il contesto e propone collegamenti verificabili. Non usa ancora un modello AI. Nessun salvataggio automatico.",
+      text: secretEntry
+        ? "Chat segreta. Nessun recupero di ricordi. Il supporto di sicurezza resta disponibile."
+        : "Questa è una conversazione di prova: il motore locale distingue alcuni intenti, riprende il contesto e propone collegamenti verificabili. Non usa ancora un modello AI. Nessun salvataggio automatico.",
       level: "ascolto",
     },
   ]);
@@ -196,6 +201,7 @@ function ChatPage() {
     sessionScope.current++;
     recallPaused.current = false;
     questionsPaused.current = false;
+    responseStyle.current = "normal";
     setRecallIsPaused(false);
     archiveId.current = next === "retain" ? crypto.randomUUID() : "";
     privacyRef.current = next;
@@ -224,6 +230,7 @@ function ChatPage() {
       archiveId.current = "";
       recallPaused.current = false;
       questionsPaused.current = false;
+      responseStyle.current = "normal";
       sending.current = false;
       const previous = privacyRef.current;
       privacyRef.current = "session";
@@ -453,6 +460,7 @@ function ChatPage() {
         memoryAllowed: memorySnapshot,
         recallPaused: recallPaused.current,
         questionsPaused: questionsPaused.current,
+        responseStyle: responseStyle.current,
         thoughts: [],
         readThoughts,
         scope: { signal: controller.signal, isCurrent: stillCurrent, getSafetyMode: getMode },
@@ -481,6 +489,7 @@ function ChatPage() {
       }
       return;
     }
+    if (response.responseStyle) responseStyle.current = response.responseStyle;
     if (response.questionPreference)
       questionsPaused.current = response.questionPreference === "pause";
     if (response.recallPreference) {
@@ -489,9 +498,19 @@ function ChatPage() {
     }
     // Never suggest a deeper mode after the user imposes a boundary, makes a
     // correction, or asks about diagnosis/dreams. The user retains control.
-    const suppressOffer = ["boundary", "correction", "diagnosis", "dream", "perspective"].includes(
-      response.intent,
-    );
+    const suppressOffer = [
+      "boundary",
+      "correction",
+      "diagnosis",
+      "dream",
+      "perspective",
+      "clarification",
+      "grounded",
+      "continuation",
+      "figurative",
+      "temporal",
+      "style",
+    ].includes(response.intent);
     if (suppressOffer || questionsPaused.current) dismissAdvanced();
     else if (adaptation && advancedOffer?.id !== adaptation.consentRequiredDepth) {
       const offer = getNewAdvancedOffer(adaptation, offeredDepths.current);
@@ -534,6 +553,7 @@ function ChatPage() {
           setArchiveError(
             "Ultimo scambio non archiviato. Per evitare un archivio incompleto, la conservazione di questa conversazione è terminata. Gli scambi già conservati restano nel vault.",
           );
+          responseStyle.current = "normal";
           privacyRef.current = "session";
           setPrivacy("session");
           sessionScope.current++;
@@ -725,6 +745,7 @@ function ChatPage() {
         className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 md:px-12 py-4 md:py-10"
       >
         <div className="max-w-3xl mx-auto space-y-4 md:space-y-6">
+          {!safetyHold && messages.length === 1 && <div aria-hidden className="silk-wave" />}
           {messages.map((m) => {
             const msgDepth = m.level ? DEPTHS.find((d) => d.id === m.level) : null;
             return (
@@ -776,7 +797,16 @@ function ChatPage() {
                         {msgDepth.label}
                       </div>
                     )}
-                    <p className="text-[15px] md:text-base leading-relaxed text-foreground whitespace-pre-wrap break-words">
+                    <p
+                      data-opening={
+                        m.id === "intro" &&
+                        !!openingPrompt &&
+                        promptVisible &&
+                        privacy === "session" &&
+                        !safetyHold
+                      }
+                      className="text-[15px] md:text-base leading-relaxed text-foreground whitespace-pre-wrap break-words"
+                    >
                       {m.id === "intro" &&
                       openingPrompt &&
                       promptVisible &&

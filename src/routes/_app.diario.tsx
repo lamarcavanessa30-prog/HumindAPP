@@ -1,6 +1,6 @@
 import { useOnboarding } from "@/domain/onboardingContext";
-import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { createFileRoute, useRouterState } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
 import { Calendar, Search, BookOpen } from "lucide-react";
 import { useThoughts } from "@/domain/ThoughtsProvider";
 import { useSafety } from "@/domain/safetyContext";
@@ -15,6 +15,9 @@ export const Route = createFileRoute("/_app/diario")({
 function DiarioPage() {
   const [view, setView] = useState<"timeline" | "calendar">("timeline");
   const [query, setQuery] = useState("");
+  const hash = useRouterState({ select: (state) => state.location.hash });
+  const diary = useRef<HTMLDivElement>(null);
+  const completedAnchor = useRef("");
   const {
     thoughts,
     vaultId,
@@ -27,6 +30,31 @@ function DiarioPage() {
   const { memoryAllowed } = useOnboarding();
   const { mode: safetyMode } = useSafety();
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
+  // Follow an evidence link only when the exact original exists in this open
+  // vault. Reset a search/calendar only for an explicit new link, not on edits.
+  const target = hash.replace(/^#/, "");
+  const targetIsNote =
+    target.startsWith("note-") && thoughts.some((thought) => "note-" + thought.id === target);
+  useEffect(() => {
+    completedAnchor.current = "";
+    if (target.startsWith("note-")) {
+      setView("timeline");
+      setQuery("");
+    }
+  }, [target]);
+  useEffect(() => {
+    if (!vaultId || !targetIsNote || view !== "timeline" || completedAnchor.current === target)
+      return;
+    const frame = requestAnimationFrame(() => {
+      const element = document.getElementById(target);
+      if (!element || !diary.current?.contains(element)) return;
+      element.focus({ preventScroll: true });
+      element.scrollIntoView({ block: "start", behavior: "instant" });
+      completedAnchor.current = target;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [vaultId, targetIsNote, target, view, query]);
+
   const filteredThoughts = thoughts.filter((thought) =>
     (thought.text + " " + (thought.dreamAssociation ?? ""))
       .toLowerCase()
@@ -47,7 +75,7 @@ function DiarioPage() {
   const today = now.getDate();
 
   return (
-    <div className="workspace-page">
+    <div ref={diary} className="workspace-page">
       <header className="flex items-end justify-between flex-wrap gap-4 mb-10">
         <div>
           <div className="text-[11px] uppercase tracking-widest text-muted-foreground">Diario</div>
@@ -107,7 +135,9 @@ function DiarioPage() {
                       <article
                         key={it.id}
                         id={"note-" + it.id}
-                        className="rounded-2xl bg-card border border-border/60 p-6 shadow-soft hover:shadow-float transition-all"
+                        tabIndex={-1}
+                        aria-label={`Nota · ${group.date}, ${it.time}`}
+                        className="scroll-mt-24 focus:ring-2 focus:ring-ring rounded-2xl bg-card border border-border/60 p-6 shadow-soft hover:shadow-float transition-all"
                       >
                         <div className="flex items-center gap-2 text-[11px] uppercase tracking-widest text-muted-foreground mb-2">
                           <span className="size-1.5 rounded-full bg-primary" />

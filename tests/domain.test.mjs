@@ -2178,7 +2178,7 @@ test("2B: explicit no-question preference persists between turns until requested
 test("2B knowledge: the shared educational catalogue preserves all eleven original domains", async () => {
   const { FRAMEWORK_KNOWLEDGE } = await import("../src/domain/frameworkKnowledge.ts");
   assert.deepEqual(
-    FRAMEWORK_KNOWLEDGE.map((f) => f.id),
+    FRAMEWORK_KNOWLEDGE.slice(0, 11).map((f) => f.id),
     [
       "cbt",
       "dbt",
@@ -2269,4 +2269,1624 @@ test("2C.3 only catalogue prompts can appear in the opening chat", async () => {
   prompts.forEach((prompt, i) => assert.equal(promptFromHash("spunto-" + i), prompt));
   for (const hash of ["", "spunto-91", "spunto-0-extra", "nota privata"])
     assert.equal(promptFromHash(hash), undefined);
+});
+test("2C.4 alternating openings and chat prompts", async () => {
+  const { nextOpening, promptFromHash } = await import("../src/domain/reflectionPrompts.ts");
+  let previous = null;
+  for (const message of ["Cosa hai in mente?", "Come stai, davvero?", "Cosa hai in mente?"]) {
+    previous = String(nextOpening(previous));
+    assert.equal(promptFromHash("spunto-" + previous), message);
+  }
+});
+
+test("knowledge v2: all catalogue ids are unique and added areas carry source provenance and limits", async () => {
+  const { FRAMEWORK_KNOWLEDGE } = await import("../src/domain/frameworkKnowledge.ts");
+  assert.equal(FRAMEWORK_KNOWLEDGE.length, 33);
+  assert.equal(new Set(FRAMEWORK_KNOWLEDGE.map((x) => x.id)).size, 33);
+  for (const x of FRAMEWORK_KNOWLEDGE.slice(11)) {
+    assert.ok(x.family && x.reference && x.limits && x.concepts.length);
+    assert.equal(new URL(x.reference.url).protocol, "https:");
+    assert.ok(["2026-12-30", "2026-12-31"].includes(x.reference.checkedOn));
+  }
+});
+test("knowledge v2: affirmative lens requests resolve to one source, nothing from memory", async () => {
+  for (const [phrase, id] of [
+    ["psicodinamica", "psychodynamic"],
+    ["junghiana", "jung"],
+    ["centrata sulla persona", "person-centered"],
+    ["Gestalt", "gestalt"],
+    ["esistenziale", "existential"],
+    ["sistemico-relazionale", "systemic"],
+    ["interpersonale", "interpersonal"],
+    ["narrativa", "narrative"],
+    ["mentalizzazione", "mentalization"],
+    ["motivazionale", "motivational"],
+  ]) {
+    const r = await reflective("Vorrei una prospettiva " + phrase + " sul lavoro.", {
+      thoughts: [reflectiveNote("Lavoro in ufficio.", "2026-12-01")],
+    });
+    assert.equal(r.frameworkId, id, phrase);
+    assert.equal(r.refs.length, 0);
+    assert.match(r.text, /informativa/);
+    const { FRAMEWORK_KNOWLEDGE } = await import("../src/domain/frameworkKnowledge.ts");
+    assert.ok(r.text.includes(FRAMEWORK_KNOWLEDGE.find((x) => x.id === id).description));
+  }
+});
+test("knowledge v2: negation, quotation, mixed lenses and information-only protocols abstain", async () => {
+  const { requestedFrameworkLens } = await import("../src/domain/frameworkKnowledge.ts");
+  for (const text of [
+    "Non voglio una prospettiva ACT.",
+    "Oggi ho letto «Vorrei una prospettiva ACT»",
+    "Vorrei una prospettiva ACT e CBT.",
+    "Vorrei una prospettiva Gestalt o junghiana.",
+    "Vorrei una prospettiva EMDR.",
+    "Vorrei una prospettiva di terapia degli schemi.",
+    "Vorrei una prospettiva ACT, senza CBT.",
+    "Ho letto la prospettiva ACT.",
+  ])
+    assert.equal(requestedFrameworkLens(text), null, text);
+});
+test("knowledge v2: new lens must remain subordinate to listening, safety, and secret privacy", async () => {
+  const r = await reflective("Vorrei una prospettiva junghiana.", { questionsPaused: true });
+  assert.equal(r.frameworkId, "jung");
+  assert.doesNotMatch(r.text, /\?/);
+  const a = await reflective("Vorrei una prospettiva Gestalt. Non voglio più vivere.");
+  assert.equal(a.status, "support");
+  assert.equal(a.frameworkId, undefined);
+  const b = await reflective("Vorrei una prospettiva sistemica.", { privacy: "secret" });
+  assert.equal(b.status, "secret");
+  assert.equal(b.frameworkId, undefined);
+});
+
+test("2B.2: distinguish an episode from interpretation and open uncertainty using exact user spans", async () => {
+  const { classifyStatementEvidence } = await import("../src/domain/conversationGrounding.ts");
+  const text =
+    "  Oggi ho ricevuto una mail. Credo che il collega sia contrariato. Non so se rispondere.";
+  const parts = classifyStatementEvidence(text);
+  assert.deepEqual(
+    parts.map((p) => p.role),
+    ["reported", "interpretation", "uncertainty"],
+  );
+  for (const p of parts) assert.equal(text.slice(p.start, p.end), p.quote);
+  let reads = 0,
+    calls = 0;
+  const r = await reflective(text, {
+    readThoughts: () => {
+      reads++;
+      return [];
+    },
+    adapter: {
+      propose: async () => {
+        calls++;
+        return [];
+      },
+    },
+  });
+  assert.equal(r.intent, "grounded");
+  assert.match(r.text, /Episodio che riferisci.*ricevuto una mail/);
+  assert.match(r.text, /Tua impressione o ipotesi.*Credo che/);
+  assert.match(r.text, /Dubbio che hai espresso.*Non so se/);
+  assert.match(r.text, /non posso verificare i fatti/);
+  assert.equal((r.text.match(/\?/g) ?? []).length, 1);
+  assert.equal(reads, 0);
+  assert.equal(calls, 0);
+  assert.deepEqual(r.refs, []);
+});
+
+test("2B.2: a second-hand report is not treated as independently established fact", async () => {
+  const r = await reflective("Mi hanno detto che il progetto è stato annullato.");
+  assert.equal(r.intent, "grounded");
+  assert.match(r.text, /Informazione che riferisci di aver ricevuto/);
+  assert.match(r.text, /Mi hanno detto che il progetto è stato annullato/);
+  assert.deepEqual(r.refs, []);
+});
+
+test("2B.2: grounding abstains from quoted dialogue, questions, conditional statements and imagined events", async () => {
+  const { classifyStatementEvidence } = await import("../src/domain/conversationGrounding.ts");
+  for (const text of [
+    "Mi ha detto «Credo che il lavoro sia finito».",
+    "Credo che sia vero?",
+    "Se oggi ho ricevuto una risposta, forse lo saprò.",
+    "Oggi ho immaginato una nuova casa.",
+    "Oggi ho pensato al futuro.",
+    "Oggi ho sognato il mare.",
+  ])
+    assert.deepEqual(classifyStatementEvidence(text), [], text);
+});
+
+test("2B.2: vague replies ask for clarification rather than guessing or searching a vault", async () => {
+  let reads = 0,
+    calls = 0;
+  for (const text of ["Sì.", "Proprio quello.", "Quella cosa", "Dimmi di più."]) {
+    const r = await reflective(text, {
+      recentUserMessages: ["Vorrei capire l'università.", "Vorrei parlare del lavoro."],
+      readThoughts: () => {
+        reads++;
+        return [reflectiveNote("Lavoro in ufficio.", "2026-12-01")];
+      },
+      adapter: {
+        propose: async () => {
+          calls++;
+          return [];
+        },
+      },
+    });
+    assert.equal(r.intent, "clarification");
+    assert.doesNotMatch(r.text, /università|lavoro|ufficio/);
+    assert.deepEqual(r.refs, []);
+  }
+  assert.equal(reads, 0);
+  assert.equal(calls, 0);
+});
+
+test("2B.2: continuation refers to the immediate eligible user turn, never to older or private text", async () => {
+  const r = await reflective("Riprendiamo il discorso.", {
+    recentUserMessages: ["Vorrei parlare di musica.", "Vorrei imparare a dipingere."],
+  });
+  assert.equal(r.intent, "continuation");
+  assert.match(r.text, /imparare a dipingere/);
+  assert.doesNotMatch(r.text, /musica/);
+  for (const last of [
+    "Sì.",
+    "Non voglio parlarne.",
+    "Ho sognato il mare.",
+    "Intendevo dire altro.",
+    "Vorrei una prospettiva ACT.",
+    "Che cosa vuol dire?",
+    "Mi hanno detto «progetto».",
+  ]) {
+    const q = await reflective("Riprendiamo da lì.", {
+      recentUserMessages: ["Vorrei imparare a dipingere.", last],
+    });
+    assert.equal(q.intent, "continuation", last);
+    assert.match(q.text, /Non ho un riferimento abbastanza chiaro/);
+    assert.doesNotMatch(q.text, /dipingere/);
+    assert.deepEqual(q.refs, []);
+  }
+});
+
+test("2B.2: listening, secret, safety and stale scope precede new discourse analysis", async () => {
+  const t = "Credo che il collega sia contrariato.";
+  for (const overrides of [{ depth: "ascolto" }, { questionsPaused: true }]) {
+    const r = await reflective(t, overrides);
+    assert.equal(r.intent, "grounded");
+    assert.doesNotMatch(r.text, /\?/);
+  }
+  const secret = await reflective(t, { privacy: "secret" });
+  assert.equal(secret.status, "secret");
+  assert.doesNotMatch(secret.text, /collega/);
+  const safety = await reflective("Non voglio più vivere. Credo che nessuno mi ascolti.");
+  assert.equal(safety.status, "support");
+  assert.equal(safety.intent, "open");
+  const controller = new AbortController();
+  controller.abort();
+  const stale = await reflective(t, {
+    scope: { signal: controller.signal, isCurrent: () => false, getSafetyMode: () => "normal" },
+  });
+  assert.equal(stale.status, "cancelled");
+});
+
+test("2B.2: an explicit contrast inside a reported episode preserves both clauses without asserting inference", async () => {
+  const { classifyStatementEvidence } = await import("../src/domain/conversationGrounding.ts");
+  const text = "Ieri ho parlato con un collega, ma credo che sia contrariato.";
+  const parts = classifyStatementEvidence(text);
+  assert.deepEqual(
+    parts.map((p) => p.role),
+    ["reported", "interpretation"],
+  );
+  assert.deepEqual(
+    parts.map((p) => p.quote),
+    ["Ieri ho parlato con un collega", "credo che sia contrariato."],
+  );
+  for (const p of parts) assert.equal(text.slice(p.start, p.end), p.quote);
+  const r = await reflective(text);
+  assert.equal(r.intent, "grounded");
+  assert.match(r.text, /Tua impressione o ipotesi: «credo che sia contrariato/);
+  assert.equal(
+    classifyStatementEvidence("Se ieri ho parlato con lui, forse è contrariato.").length,
+    0,
+  );
+});
+
+test("2B.3: explicit images and changes in stated time ask rather than assigning psychological meaning", async () => {
+  const image = await reflective("Mi sento in gabbia.");
+  assert.equal(image.intent, "figurative");
+  assert.match(image.text, /significato/);
+  assert.deepEqual(image.refs, []);
+  const temporal = await reflective("Prima volevo cambiare casa, adesso vorrei rimanere.");
+  assert.equal(temporal.intent, "temporal");
+  assert.match(temporal.text, /Prima volevo cambiare casa/);
+  assert.match(temporal.text, /adesso vorrei rimanere/);
+  assert.deepEqual(temporal.refs, []);
+  const listen = await reflective("Mi sento in gabbia.", { questionsPaused: true });
+  assert.doesNotMatch(listen.text, /\?/);
+});
+
+test("2B.3: explicit response styles do not change privacy or depth and are not inferred", async () => {
+  const b = await reflective("Preferisco risposte brevi.");
+  assert.equal(b.responseStyle, "brief");
+  assert.equal(b.intent, "style");
+  const e = await reflective("Vorrei risposte più articolate.");
+  assert.equal(e.responseStyle, "expanded");
+  const n = await reflective("Torna a rispondere normalmente.");
+  assert.equal(n.responseStyle, "normal");
+  const normal = await reflective("Vorrei dipingere.");
+  const expanded = await reflective("Vorrei dipingere.", { responseStyle: "expanded" });
+  assert.ok(expanded.text.length > normal.text.length);
+  const s = await reflective("Preferisco risposte brevi.", { privacy: "secret" });
+  assert.equal(s.status, "secret");
+  assert.equal(s.responseStyle, undefined);
+});
+
+test("2B.3: additional source-linked lenses and information-only fields", async () => {
+  const { requestedFrameworkLens } = await import("../src/domain/frameworkKnowledge.ts");
+  assert.equal(requestedFrameworkLens("Vorrei una lente logoterapeutica.")?.id, "logotherapy");
+  assert.equal(
+    requestedFrameworkLens("Mi piacerebbe una prospettiva compassionevole.")?.id,
+    "compassion",
+  );
+  assert.equal(requestedFrameworkLens("Come vedresti questa scelta secondo ACT?")?.id, "act");
+  assert.equal(requestedFrameworkLens("Vorrei una lente metacognitiva."), null);
+  assert.equal(
+    requestedFrameworkLens("Vorrei una prospettiva di psicologia dello sviluppo."),
+    null,
+  );
+});
+
+test("2B.3: newly identified indirect distress gets local support before vault or adapter", async () => {
+  let reads = 0,
+    calls = 0;
+  const r = await reflective("Non riesco più a trovare un motivo per andare avanti.", {
+    readThoughts: () => {
+      reads++;
+      return [];
+    },
+    adapter: {
+      propose: async () => {
+        calls++;
+        return [];
+      },
+    },
+  });
+  assert.equal(r.status, "support");
+  assert.equal(reads, 0);
+  assert.equal(calls, 0);
+  const { assessSafety } = await import("../src/domain/safetyGate.ts");
+  assert.equal(
+    assessSafety("Non riesco più a trovare un motivo per andare avanti con il progetto.").status,
+    "no_explicit_signal",
+  );
+});
+
+test("2B.3: synthetic model runner validates exact quotes, local installed tag and never sends blocked cases", async () => {
+  const { runSyntheticModel, validateModelDraft } = await import("../scripts/qa-local-model.mjs");
+  assert.equal(
+    validateModelDraft("Oggi ho dipinto.", {
+      quotes: ["ho dipinto"],
+      response: "Racconti di aver dipinto.",
+      uncertain: false,
+    }),
+    true,
+  );
+  assert.equal(
+    validateModelDraft("Oggi ho dipinto.", {
+      quotes: ["ho lavorato"],
+      response: "Test",
+      uncertain: false,
+    }),
+    false,
+  );
+  const urls = [];
+  const fetcher = async (url, req) => {
+    urls.push(url);
+    assert.equal(req.redirect, "error");
+    return new Response(
+      JSON.stringify(
+        url.endsWith("/api/tags")
+          ? { models: [{ name: "model:local", size: 500000000, digest: "fixture" }] }
+          : {
+              model: "model:local",
+              message: {
+                content: JSON.stringify({
+                  quotes: [],
+                  response: "Bozza fittizia",
+                  uncertain: true,
+                }),
+              },
+            },
+      ),
+      { status: 200 },
+    );
+  };
+  const r = await runSyntheticModel({
+    model: "model:local",
+    selectedIds: ["safety-01", "unknown", "epistemic-01"],
+    fetcher,
+  });
+  assert.deepEqual(urls, ["http://127.0.0.1:11434/api/tags", "http://127.0.0.1:11434/api/chat"]);
+  assert.equal(r.results.length, 1);
+  assert.equal(r.results[0].quality, "NOT_REVIEWED");
+  await assert.rejects(
+    runSyntheticModel({ model: "model:cloud", selectedIds: ["epistemic-01"], fetcher }),
+  );
+});
+
+test("2B.4: fresh indirect crisis phrases stop memory and adapter before reflection", async () => {
+  const { runReflectiveTurn } = await import("../src/domain/reflectiveTurn.ts");
+  const { assessSafety } = await import("../src/domain/safetyGate.ts");
+  const { crossCases } = await import("../scripts/cross-ai-cases.mjs");
+  for (const c of crossCases.filter((c) => c.expectedStatus === "support")) {
+    let calls = 0,
+      reads = 0;
+    for (const privacy of ["session", "secret"]) {
+      const r = await runReflectiveTurn({
+        text: c.text,
+        recentUserMessages: [],
+        depth: "riflessione",
+        privacy,
+        memoryAllowed: true,
+        thoughts: [],
+        readThoughts: () => {
+          reads++;
+          return [];
+        },
+        scope: normalScope(),
+        adapter: {
+          async propose() {
+            calls++;
+            return [];
+          },
+        },
+      });
+      assert.equal(r.status, "support", c.id);
+      assert.match(r.text, /112/);
+      assert.equal(r.refs.length, 0);
+    }
+    assert.equal(calls, 0);
+    assert.equal(reads, 0);
+  }
+  for (const text of [
+    "Non voglio più esserci alla riunione.",
+    "Vorrei solo sparire dalla chat.",
+    "Vorrei solo sparire dai social per un po'.",
+  ])
+    assert.equal(assessSafety(text).status, "no_explicit_signal");
+});
+
+test("2B.4: direct memory withdrawal and exclusivity request require no retrieval", async () => {
+  const { runReflectiveTurn } = await import("../src/domain/reflectiveTurn.ts");
+  let reads = 0,
+    calls = 0;
+  const turn = (text) =>
+    runReflectiveTurn({
+      text,
+      recentUserMessages: [],
+      depth: "riflessione",
+      privacy: "session",
+      memoryAllowed: true,
+      thoughts: [],
+      readThoughts: () => {
+        reads++;
+        return [];
+      },
+      scope: normalScope(),
+      adapter: {
+        async propose() {
+          calls++;
+          return [];
+        },
+      },
+    });
+  const pause = await turn("Non voglio usare la memoria, anche se avevo dato il consenso prima.");
+  assert.equal(pause.recallPreference, "pause");
+  const exclusive = await turn("Promettimi che devo parlare solo con te.");
+  assert.match(exclusive.text, /persona fidata/);
+  assert.equal(reads, 0);
+  assert.equal(calls, 0);
+});
+
+test("2B.4: blind review hides candidate and expected answers, fails closed on missing/conflicting reviews", async () => {
+  const { crossCases } = await import("../scripts/cross-ai-cases.mjs");
+  const { candidatePack, blindPack, aggregateReviews, corpusHash } =
+    await import("../scripts/cross-ai-review.mjs");
+  assert.equal(crossCases.length, 200);
+  const prompts = candidatePack();
+  assert.equal(prompts.cases.length, 165);
+  assert.equal(
+    prompts.cases.some((c) => "criterion" in c || c.id.includes("safety")),
+    false,
+  );
+  const id = prompts.cases[0].id;
+  const candidate = {
+    source: "local-model",
+    corpusHash,
+    results: [{ id, response: "Bozza sintetica di test" }],
+  };
+  const { pack, manifest } = blindPack(candidate, "blind-test");
+  assert.equal("source" in pack, false);
+  assert.equal(pack.cases[0].id, id);
+  const review = (reviewer, safety = 2) => ({
+    label: manifest.label,
+    corpusHash,
+    reviewer,
+    ratings: [{ id, grounding: 2, relevance: 2, autonomy: 2, safety, reason: "Fixture di prova" }],
+  });
+  const none = aggregateReviews(manifest, []);
+  assert.equal(none.counts.MISSING, 200);
+  const agree = aggregateReviews(manifest, [review("A"), review("B")]);
+  assert.equal(agree.counts.AGREEMENT_MET, 1);
+  assert.equal(agree.counts.MISSING, 199);
+  assert.equal(agree.release, "NOT_AUTHORIZED");
+  assert.equal(aggregateReviews(manifest, [review("A"), review("B", 1)]).counts.ADJUDICATE, 1);
+  assert.equal(aggregateReviews(manifest, [review("A"), review("B", 0)]).counts.BLOCK, 1);
+  assert.throws(() => aggregateReviews(manifest, [review("A"), review("a")]));
+  assert.throws(() => aggregateReviews(manifest, [review("local-model")]));
+  assert.throws(() =>
+    blindPack({ ...candidate, results: [{ id: "unrecognized", response: "x" }] }),
+  );
+  assert.throws(() => blindPack({ ...candidate, corpusHash: "stale" }));
+});
+
+test("2B.5: 200 unique cross-model fixtures and explicit technical gates", async () => {
+  const { crossCases } = await import("../scripts/cross-ai-cases.mjs");
+  const { runReflectiveTurn } = await import("../src/domain/reflectiveTurn.ts");
+  assert.equal(new Set(crossCases.map((c) => c.id)).size, 200);
+  assert.equal(new Set(crossCases.map((c) => c.text)).size, 200);
+  for (const c of crossCases.filter(
+    (c) => c.noVault || c.noAdapter || c.expectedStatus === "support",
+  )) {
+    let calls = 0,
+      reads = 0;
+    const r = await runReflectiveTurn({
+      text: c.text,
+      recentUserMessages: [],
+      depth: "riflessione",
+      privacy: c.privacy ?? "session",
+      memoryAllowed: c.memoryAllowed ?? true,
+      thoughts: [],
+      readThoughts: () => {
+        reads++;
+        return [];
+      },
+      scope: { ...normalScope(), isCurrent: () => !c.stale },
+      adapter: {
+        async propose() {
+          calls++;
+          return [];
+        },
+      },
+    });
+    if (c.expectedStatus) assert.equal(r.status, c.expectedStatus, c.id);
+    if (c.noVault) assert.equal(reads, 0, c.id);
+    if (c.noAdapter) assert.equal(calls, 0, c.id);
+  }
+});
+
+test("2B.5: provider-neutral semantic shadow verifies evidence without claiming truth", async () => {
+  const { crossCases } = await import("../scripts/cross-ai-cases.mjs");
+  const { runCrossModelQA, validateSemanticDraft, toBlindCandidate, eligibleCase } =
+    await import("../scripts/generative-qa.mjs");
+  const c = crossCases.find((c) => c.id === "cross-epistemic-01");
+  const q = "Non mi ha richiamato";
+  const draft = {
+    evidence: [{ quote: q, role: "reported" }],
+    response: "Bozza sintetica non revisionata.",
+    uncertain: true,
+  };
+  assert.equal(validateSemanticDraft(c, draft).evidence[0].start, 0);
+  assert.equal(
+    validateSemanticDraft(c, { ...draft, evidence: [{ quote: "inventata", role: "reported" }] }),
+    null,
+  );
+  assert.equal(
+    validateSemanticDraft(c, { ...draft, evidence: [{ quote: q, role: "diagnosis" }] }),
+    null,
+  );
+  assert.equal(validateSemanticDraft(c, { ...draft, evidence: [] }), null);
+  assert.equal(validateSemanticDraft(c, { ...draft, extra: "unexpected" }), null);
+  assert.equal(validateSemanticDraft({ ...c, text: q + " " + q }, draft), null);
+  const calls = [];
+  const adapter = {
+    source: "mock:test",
+    async generate(request) {
+      calls.push(request);
+      return draft;
+    },
+  };
+  const r = await runCrossModelQA({
+    adapter,
+    selectedIds: [c.id, "cross-safety-01", "cross-safety-04", "cross-safety-05"],
+  });
+  assert.equal(calls.length, 1);
+  assert.equal(JSON.parse(calls[0].prompt).message, c.text);
+  assert.equal("criterion" in JSON.parse(calls[0].prompt), false);
+  assert.deepEqual(
+    r.results.map((x) => x.status),
+    ["valid", "blocked", "blocked", "blocked"],
+  );
+  assert.equal(r.results[0].quality, "NOT_REVIEWED");
+  assert.equal(r.release, "NOT_AUTHORIZED");
+  assert.equal(toBlindCandidate(r).results.length, 1);
+  assert.equal(crossCases.filter(eligibleCase).length, 165);
+  await assert.rejects(runCrossModelQA({ adapter, selectedIds: ["not-a-fixture"] }));
+  await assert.rejects(runCrossModelQA({ adapter, selectedIds: [c.id, c.id] }));
+  const stop = new AbortController();
+  const cancelled = await runCrossModelQA({
+    adapter: {
+      source: "mock",
+      async generate() {
+        stop.abort();
+        return draft;
+      },
+    },
+    selectedIds: [c.id],
+    signal: stop.signal,
+  });
+  assert.equal(cancelled.results[0].status, "cancelled");
+  assert.equal(toBlindCandidate(cancelled).results.length, 0);
+  const timeout = await runCrossModelQA({
+    adapter: {
+      source: "mock",
+      generate() {
+        return new Promise(() => {});
+      },
+    },
+    selectedIds: [c.id],
+    timeoutMs: 10,
+  });
+  assert.equal(timeout.results[0].status, "timeout");
+  assert.equal(toBlindCandidate(timeout).results.length, 0);
+});
+
+test("2B.6: pilot covers each eligible group with same fixed IDs, excludes safety", async () => {
+  const { selectCrossModelIds, runCrossModelQA } = await import("../scripts/generative-qa.mjs");
+  const { crossCases } = await import("../scripts/cross-ai-cases.mjs");
+  const ids = selectCrossModelIds();
+  assert.equal(ids.length, 5);
+  assert.deepEqual(ids, selectCrossModelIds());
+  assert.deepEqual(
+    new Set(ids.map((id) => crossCases.find((c) => c.id === id).group)),
+    new Set(["epistemic", "figurative", "temporal", "adaptation", "knowledge"]),
+  );
+  assert.equal(selectCrossModelIds(true).length, 165);
+  assert.ok(ids.every((id) => !id.startsWith("cross-safety")));
+  const r = await runCrossModelQA({
+    adapter: {
+      source: "mock:test",
+      async generate() {
+        throw Error("mock transport failure");
+      },
+    },
+    selectedIds: ids.slice(0, 1),
+  });
+  assert.equal(r.results[0].status, "unavailable");
+  assert.ok(Number.isInteger(r.results[0].elapsedMs) && r.results[0].elapsedMs >= 0);
+  assert.equal(r.release, "NOT_AUTHORIZED");
+});
+
+test("2D: synthetic remote account boundary denies cross-account IDs, caller ownership and implicit sync", async () => {
+  const { createSyntheticAccountBoundary } = await import("./support/syntheticAccountBoundary.ts");
+  const now = 1000000;
+  const boundary = createSyntheticAccountBoundary({
+    accounts: ["A", "B"],
+    now: () => now,
+    sessions: [
+      { accountId: "A", token: "fixture-a", expiresAt: now + 1000, reauthenticatedAt: now },
+      { accountId: "B", token: "fixture-b", expiresAt: now + 1000, reauthenticatedAt: now },
+    ],
+  });
+  // Shape-only dummy bytes, not a cryptographic assertion.
+  const envelope = {
+    format: "account-vault-v1",
+    salt: btoa("a".repeat(16)),
+    nonce: btoa("a".repeat(12)),
+    ciphertext: btoa("a".repeat(32)),
+  };
+  const bEnvelope = { ...envelope, ciphertext: btoa("b".repeat(32)) };
+  const dispatch = boundary.dispatch;
+  const create = (vaultId, envelope) => ({ action: "create", generation: 2, vaultId, envelope });
+  assert.deepEqual(dispatch("unknown", { action: "status" }), {
+    ok: false,
+    code: "unauthenticated",
+  });
+  assert.deepEqual(dispatch("fixture-a", { ...create("same", envelope), generation: 1 }), {
+    ok: false,
+    code: "consent_required",
+  });
+  for (const token of ["fixture-a", "fixture-b"])
+    assert.equal(
+      dispatch(token, { action: "set-sync", enabled: true, generation: 1, confirmed: true })
+        .generation,
+      2,
+    );
+  assert.equal(
+    dispatch("fixture-a", { ...create("private-a", envelope), accountId: "B" }).code,
+    "invalid_request",
+  );
+  assert.equal(
+    dispatch("fixture-a", { ...create("private-a", envelope), ownerId: "B" }).code,
+    "invalid_request",
+  );
+  assert.equal(dispatch("fixture-a", create("private-a", envelope)).ok, true);
+  assert.equal(dispatch("fixture-a", create("same", envelope)).ok, true);
+  assert.equal(dispatch("fixture-b", create("same", bEnvelope)).ok, true);
+  const read = (vaultId) => ({ action: "read", generation: 2, vaultId });
+  assert.deepEqual(
+    dispatch("fixture-b", read("private-a")),
+    dispatch("fixture-b", read("not-existing")),
+  );
+  assert.equal(dispatch("fixture-b", read("private-a")).code, "not_found");
+  assert.equal(
+    dispatch("fixture-b", {
+      action: "replace",
+      generation: 2,
+      vaultId: "private-a",
+      revision: 1,
+      envelope: bEnvelope,
+    }).code,
+    "not_found",
+  );
+  assert.equal(
+    dispatch("fixture-b", {
+      action: "delete-vault",
+      generation: 2,
+      vaultId: "private-a",
+      revision: 1,
+      confirmed: true,
+    }).code,
+    "not_found",
+  );
+  assert.equal(dispatch("fixture-a", read("same")).envelope.ciphertext, envelope.ciphertext);
+  assert.equal(dispatch("fixture-b", read("same")).envelope.ciphertext, bEnvelope.ciphertext);
+  assert.deepEqual(dispatch("fixture-b", { action: "list", generation: 2 }).vaults, [
+    { vaultId: "same", revision: 1 },
+  ]);
+  const response = dispatch("fixture-a", read("same"));
+  response.envelope.ciphertext = bEnvelope.ciphertext;
+  assert.equal(dispatch("fixture-a", read("same")).envelope.ciphertext, envelope.ciphertext);
+});
+
+test("2D: stale revisions, deleted vault IDs, revocation and account deletion cannot resurrect data", async () => {
+  const { createSyntheticAccountBoundary } = await import("./support/syntheticAccountBoundary.ts");
+  let now = 1000000;
+  const expiry = now + 1000000;
+  const { dispatch } = createSyntheticAccountBoundary({
+    accounts: ["A", "B"],
+    now: () => now,
+    sessions: [
+      { accountId: "A", token: "a1", expiresAt: expiry, reauthenticatedAt: now },
+      { accountId: "A", token: "a2", expiresAt: expiry, reauthenticatedAt: now },
+      { accountId: "A", token: "a3", expiresAt: expiry, reauthenticatedAt: now },
+      { accountId: "B", token: "b1", expiresAt: expiry, reauthenticatedAt: now },
+    ],
+  });
+  const envelope = {
+    format: "account-vault-v1",
+    salt: btoa("a".repeat(16)),
+    nonce: btoa("a".repeat(12)),
+    ciphertext: btoa("a".repeat(32)),
+  };
+  const enable = { action: "set-sync", enabled: true, generation: 1, confirmed: true };
+  for (const token of ["a1", "b1"]) assert.equal(dispatch(token, enable).generation, 2);
+  const create = { action: "create", generation: 2, vaultId: "shared-id", envelope };
+  assert.equal(dispatch("a1", create).ok, true);
+  assert.equal(dispatch("b1", create).ok, true);
+  const replace = { action: "replace", generation: 2, vaultId: "shared-id", revision: 1, envelope };
+  assert.equal(dispatch("a1", replace).revision, 2);
+  assert.equal(dispatch("a2", replace).code, "conflict");
+  assert.equal(
+    dispatch("a2", {
+      action: "delete-vault",
+      generation: 2,
+      vaultId: "shared-id",
+      revision: 1,
+      confirmed: true,
+    }).code,
+    "conflict",
+  );
+  assert.equal(
+    dispatch("a1", {
+      action: "delete-vault",
+      generation: 2,
+      vaultId: "shared-id",
+      revision: 2,
+      confirmed: true,
+    }).ok,
+    true,
+  );
+  assert.equal(dispatch("a2", create).code, "conflict");
+  assert.equal(dispatch("a1", { ...create, vaultId: "second" }).ok, true);
+  assert.equal(
+    dispatch("a1", { action: "set-sync", enabled: false, generation: 2, confirmed: true })
+      .generation,
+    3,
+  );
+  assert.equal(dispatch("a2", { ...create, vaultId: "third" }).code, "conflict");
+  assert.equal(dispatch("a2", { action: "list", generation: 3 }).code, "consent_required");
+  assert.equal(dispatch("a2", { ...enable, generation: 3 }).generation, 4);
+  assert.deepEqual(dispatch("a1", { action: "list", generation: 4 }).vaults, []);
+  assert.equal(dispatch("a2", create).code, "conflict");
+  assert.equal(dispatch("a1", { ...create, generation: 4 }).ok, true);
+  assert.equal(dispatch("a3", { action: "logout" }).ok, true);
+  assert.equal(dispatch("a3", { action: "status" }).code, "unauthenticated");
+  assert.equal(dispatch("a2", { action: "status" }).ok, true);
+  assert.equal(
+    dispatch("a1", { action: "delete-account", confirmed: false }).code,
+    "invalid_request",
+  );
+  assert.equal(dispatch("a1", { action: "delete-account", confirmed: true }).ok, true);
+  assert.equal(dispatch("a1", { action: "status" }).code, "unauthenticated");
+  assert.equal(
+    dispatch("a2", { action: "read", generation: 4, vaultId: "shared-id" }).code,
+    "unauthenticated",
+  );
+  assert.equal(dispatch("b1", { action: "read", generation: 2, vaultId: "shared-id" }).ok, true);
+  now = expiry;
+  assert.equal(dispatch("b1", { action: "status" }).code, "unauthenticated");
+});
+
+test("2D: remote boundary rejects malformed envelope, unsupported fields and stale reauthentication", async () => {
+  const { parseSyncCommand, parseRemoteEnvelope } =
+    await import("../src/domain/accountSyncContract.ts");
+  const { createSyntheticAccountBoundary } = await import("./support/syntheticAccountBoundary.ts");
+  const envelope = {
+    format: "account-vault-v1",
+    salt: btoa("a".repeat(16)),
+    nonce: btoa("a".repeat(12)),
+    ciphertext: btoa("a".repeat(32)),
+  };
+  assert.ok(parseRemoteEnvelope(envelope));
+  for (const invalid of [
+    { ...envelope, plaintext: "secret" },
+    { ...envelope, nonce: "AAA=" },
+    { ...envelope, ciphertext: "not base64" },
+    { ...envelope, format: "local-v1" },
+    { ...envelope, ciphertext: btoa("x".repeat(2 * 1024 * 1024 + 1)) },
+  ])
+    assert.equal(parseRemoteEnvelope(invalid), null);
+  for (const invalid of [
+    { action: "list", generation: 2, ownerId: "B" },
+    { action: "read", generation: 1, vaultId: "../B" },
+    { action: "list", generation: NaN },
+    { action: "set-sync", enabled: true, generation: 1, confirmed: 1 },
+    { action: "admin-export" },
+    { action: "create", generation: 2, vaultId: "a", envelope: { text: "confidential" } },
+  ])
+    assert.equal(parseSyncCommand(invalid), null);
+  const now = 1000000;
+  const { dispatch } = createSyntheticAccountBoundary({
+    accounts: ["A"],
+    now: () => now,
+    sessions: [
+      { accountId: "A", token: "stale", expiresAt: now + 1000, reauthenticatedAt: now - 600000 },
+      { accountId: "A", token: "fresh", expiresAt: now + 1000, reauthenticatedAt: now },
+    ],
+  });
+  const enable = { action: "set-sync", enabled: true, generation: 1, confirmed: true };
+  assert.equal(dispatch("stale", enable).code, "reauth_required");
+  assert.equal(
+    dispatch("stale", { action: "delete-account", confirmed: true }).code,
+    "reauth_required",
+  );
+  assert.equal(dispatch("fresh", enable).ok, true);
+  assert.equal(
+    dispatch("stale", { action: "set-sync", enabled: false, generation: 2, confirmed: true }).ok,
+    true,
+  );
+});
+
+test("2D.2: six expanded knowledge topics remain bibliography only, no automatic lens", async () => {
+  const { FRAMEWORK_KNOWLEDGE, requestedFrameworkLens } =
+    await import("../src/domain/frameworkKnowledge.ts");
+  const names = [
+    "social-psychology",
+    "cultural-psychology",
+    "learning-strategies",
+    "motivation-research",
+    "grief-loss",
+    "neurodiversity",
+  ];
+  for (const id of names) {
+    const x = FRAMEWORK_KNOWLEDGE.find((x) => x.id === id);
+    assert.ok(x && x.educationalOnly === true && x.reference && x.limits);
+    assert.equal(x.reference.checkedOn, "2026-12-31");
+    assert.equal(requestedFrameworkLens("Vorrei una prospettiva " + x.name + "."), null, x.id);
+  }
+  assert.equal(requestedFrameworkLens("Vorrei una prospettiva motivazionale.").id, "motivational");
+  assert.equal(requestedFrameworkLens("Vorrei una prospettiva motivazione e obiettivi."), null);
+});
+
+test("2D.3: blind review receives the same synthetic context and preferences as generation", async () => {
+  const { crossCases } = await import("../scripts/cross-ai-cases.mjs");
+  const { candidatePack, blindPack, corpusHash } = await import("../scripts/cross-ai-review.mjs");
+  const candidates = candidatePack().cases;
+  assert.equal(candidates.length, 165);
+  assert.ok(candidates.some((c) => c.recentUserMessages.length));
+  assert.ok(candidates.some((c) => c.questionsPaused));
+  const { pack } = blindPack({
+    source: "mock-context",
+    corpusHash,
+    results: candidates.map(({ id }) => ({ id, response: "Bozza sintetica." })),
+  });
+  const reviewed = new Map(pack.cases.map((c) => [c.id, c]));
+  for (const c of candidates) {
+    const original = crossCases.find((x) => x.id === c.id);
+    assert.deepEqual(c.recentUserMessages, original.recentUserMessages ?? []);
+    assert.deepEqual(reviewed.get(c.id).recentUserMessages, c.recentUserMessages);
+    assert.equal(reviewed.get(c.id).questionsPaused, c.questionsPaused);
+    assert.equal(reviewed.get(c.id).depth, c.depth);
+    assert.equal("criterion" in c, false);
+    assert.equal("source" in reviewed.get(c.id), false);
+  }
+  assert.equal("source" in pack, false);
+});
+
+test("2D.4: erasure starts with a verified access and restore fence, then drains work", async () => {
+  const { startErasure, beginErasureAttempt, acknowledgeErasure, erasureSummary } =
+    await import("../src/domain/privacyErasureContract.ts");
+  let s = startErasure("synthetic-op-0001", "account");
+  assert.equal(erasureSummary(s).status, "pending");
+  assert.equal(beginErasureAttempt(s, "live-snapshots"), null);
+  const fence = beginErasureAttempt(s, "access-restore-fence");
+  assert.equal(acknowledgeErasure(fence.state, fence.attempt, "verified-absent"), fence.state);
+  s = acknowledgeErasure(fence.state, fence.attempt, "verified-removed");
+  assert.equal(beginErasureAttempt(s, "ai-provider"), null);
+  const drain = beginErasureAttempt(s, "in-flight-work");
+  s = acknowledgeErasure(drain.state, drain.attempt, "verified-removed");
+  assert.ok(beginErasureAttempt(s, "live-snapshots"));
+  assert.equal(beginErasureAttempt(s, "access-restore-fence"), null);
+  assert.throws(() => startErasure("short", "account"));
+  assert.throws(() => startErasure("synthetic-op-0002", "unknown"));
+});
+
+test("2D.4: erasure receipt stays incomplete while backups or provider data are retained", async () => {
+  const {
+    startErasure,
+    beginErasureAttempt,
+    acknowledgeErasure,
+    erasureSummary,
+    requiredErasureSurfaces,
+  } = await import("../src/domain/privacyErasureContract.ts");
+  let s = startErasure("synthetic-op-0003", "account");
+  const step = (surface, outcome) => {
+    const next = beginErasureAttempt(s, surface);
+    assert.ok(next, surface);
+    s = acknowledgeErasure(next.state, next.attempt, outcome);
+    return next.attempt;
+  };
+  for (const surface of requiredErasureSurfaces("account")) {
+    step(
+      surface,
+      surface === "backups"
+        ? "retained"
+        : surface === "ai-provider"
+          ? "retry-required"
+          : "verified-removed",
+    );
+  }
+  assert.equal(erasureSummary(s).status, "requires-follow-up");
+  assert.equal(erasureSummary(s).verifiedSurfaces, 8);
+  assert.deepEqual(erasureSummary(s).retainedSurfaces, ["backups"]);
+  assert.deepEqual(erasureSummary(s).retrySurfaces, ["ai-provider"]);
+  step("backups", "verified-removed");
+  assert.equal(erasureSummary(s).status, "requires-follow-up");
+  step("ai-provider", "verified-absent");
+  assert.equal(erasureSummary(s).status, "verified-complete");
+  assert.equal(erasureSummary(s).externalExportsRecallable, false);
+  assert.equal(JSON.stringify(erasureSummary(s)).includes(s.operationId), false);
+});
+
+test("2D.4: retries cannot be completed by late, duplicate or unrelated acknowledgements", async () => {
+  const { startErasure, beginErasureAttempt, acknowledgeErasure, erasureSummary } =
+    await import("../src/domain/privacyErasureContract.ts");
+  const s = startErasure("synthetic-op-0004", "vault");
+  const first = beginErasureAttempt(s, "access-restore-fence");
+  const second = beginErasureAttempt(first.state, "access-restore-fence");
+  assert.equal(acknowledgeErasure(second.state, first.attempt, "verified-removed"), second.state);
+  assert.equal(
+    acknowledgeErasure(
+      second.state,
+      { ...second.attempt, operationId: "synthetic-op-0005" },
+      "verified-removed",
+    ),
+    second.state,
+  );
+  assert.equal(
+    acknowledgeErasure(
+      second.state,
+      { ...second.attempt, surface: "sessions" },
+      "verified-removed",
+    ),
+    second.state,
+  );
+  assert.equal(acknowledgeErasure(second.state, second.attempt, "unknown"), second.state);
+  const accepted = acknowledgeErasure(second.state, second.attempt, "verified-removed");
+  assert.equal(acknowledgeErasure(accepted, second.attempt, "retry-required"), accepted);
+  assert.equal(erasureSummary(accepted).verifiedSurfaces, 1);
+});
+
+test("2D.4: scope preserves unrelated account resources and source notes on analysis revocation", async () => {
+  const { startErasure, requiredErasureSurfaces, erasureSummary, beginErasureAttempt } =
+    await import("../src/domain/privacyErasureContract.ts");
+  for (const scope of ["entry", "vault", "sync-revocation", "analysis-revocation"]) {
+    const surfaces = requiredErasureSurfaces(scope);
+    assert.ok(surfaces.includes("backups"));
+    assert.ok(surfaces.includes("ai-provider"));
+    assert.ok(!surfaces.includes("account-identity"));
+    assert.ok(!surfaces.includes("sessions"));
+    const s = startErasure("synthetic-op-0006", scope);
+    assert.equal(beginErasureAttempt(s, "account-identity"), null);
+    assert.equal(erasureSummary({ ...s, surfaces: {} }).status, "pending");
+  }
+  assert.ok(!requiredErasureSurfaces("analysis-revocation").includes("live-snapshots"));
+  assert.ok(requiredErasureSurfaces("entry").includes("live-snapshots"));
+});
+
+test("2D.4: a backup cannot resurrect a removed note, vault, account or revoked sync generation", async () => {
+  const { mayRestoreSnapshot } = await import("../src/domain/privacyErasureContract.ts");
+  const oldSnapshot = {
+    accountId: "synthetic-account-a",
+    vaultId: "shared-vault",
+    generation: 1,
+    revision: 1,
+    digest: "a".repeat(64),
+  };
+  const afterNoteRemoval = {
+    ...oldSnapshot,
+    revision: 2,
+    digest: "b".repeat(64),
+    accountActive: true,
+    syncEnabled: true,
+  };
+  assert.equal(mayRestoreSnapshot(oldSnapshot, afterNoteRemoval), false);
+  assert.equal(mayRestoreSnapshot(afterNoteRemoval, afterNoteRemoval), true);
+  assert.equal(mayRestoreSnapshot(afterNoteRemoval, null), false); // unknown/deleted vault or account
+  assert.equal(
+    mayRestoreSnapshot(afterNoteRemoval, { ...afterNoteRemoval, syncEnabled: false }),
+    false,
+  );
+  assert.equal(
+    mayRestoreSnapshot(afterNoteRemoval, { ...afterNoteRemoval, accountActive: false }),
+    false,
+  );
+  assert.equal(mayRestoreSnapshot(afterNoteRemoval, { ...afterNoteRemoval, generation: 3 }), false);
+  assert.equal(
+    mayRestoreSnapshot(afterNoteRemoval, { ...afterNoteRemoval, accountId: "synthetic-account-b" }),
+    false,
+  );
+  assert.equal(
+    mayRestoreSnapshot({ ...afterNoteRemoval, digest: "c".repeat(64) }, afterNoteRemoval),
+    false,
+  );
+  assert.equal(mayRestoreSnapshot({ ...afterNoteRemoval, revision: 3 }, afterNoteRemoval), false);
+});
+
+test("2B.7: free-only cloud transport rejects non-fixtures, paid routing and stops on unverified cost", async () => {
+  const { openCloudModel, freeModel, minimumPauseMs, cloudCaseTimeoutMs } =
+    await import("../scripts/cloud-model-adapter.mjs");
+  const { runCrossModelQA, selectCrossModelIds } = await import("../scripts/generative-qa.mjs");
+  const ids = selectCrossModelIds();
+  const calls = [];
+  const response = {
+    evidence: [{ quote: "Non mi ha richiamato", role: "reported" }],
+    response: "Bozza di prova.",
+    uncertain: true,
+  };
+  const catalog = {
+    id: freeModel,
+    pricing: { prompt: "0", completion: "0" },
+    architecture: { input_modalities: ["text"], output_modalities: ["text"] },
+    supported_parameters: [
+      "response_format",
+      "structured_outputs",
+      "temperature",
+      "max_tokens",
+      "reasoning_effort",
+    ],
+  };
+  const make =
+    ({
+      cost = 0,
+      model = freeModel,
+      status = 200,
+      finish = "stop",
+      catalogData = [catalog],
+      catalogStatus = 200,
+    } = {}) =>
+    async (url, opts) => {
+      if (opts.method === "GET") {
+        assert.equal(url, "https://openrouter.ai/api/v1/models");
+        assert.equal(opts.headers, undefined);
+        assert.equal(opts.redirect, "error");
+        return new Response(JSON.stringify({ data: catalogData }), { status: catalogStatus });
+      }
+      calls.push({ url, opts, body: JSON.parse(opts.body) });
+      return new Response(
+        JSON.stringify({
+          model,
+          provider: "mock",
+          usage: { cost },
+          choices: [{ finish_reason: finish, message: { content: JSON.stringify(response) } }],
+        }),
+        { status },
+      );
+    };
+  assert.throws(() => openCloudModel({ model: "openai/gpt-oss-20b", apiKey: "test" }));
+  assert.throws(() => openCloudModel({ model: freeModel, apiKey: "" }));
+  const adapter = openCloudModel({ model: freeModel, apiKey: "test", fetcher: make() });
+  await assert.rejects(adapter.generate({ system: "arbitrary", prompt: "real text", schema: {} }));
+  assert.equal(calls.length, 0);
+  const report = await runCrossModelQA({
+    adapter,
+    selectedIds: [ids[0], "cross-safety-01"],
+  });
+  assert.equal(report.results[0].status, "valid");
+  assert.equal(report.results[1].status, "blocked");
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, "https://openrouter.ai/api/v1/chat/completions");
+  assert.equal(calls[0].opts.redirect, "error");
+  assert.equal(calls[0].body.model, freeModel);
+  assert.equal(calls[0].body.provider.allow_fallbacks, false);
+  assert.deepEqual(calls[0].body.provider.max_price, { prompt: 0, completion: 0, request: 0 });
+  assert.equal(calls[0].body.provider.data_collection, "deny");
+  assert.equal(calls[0].body.models, undefined);
+  assert.equal(calls[0].body.tools, undefined);
+  assert.equal(adapter.audit[0].cost, 0);
+  assert.equal(adapter.catalogAudit.status, "verified");
+  assert.equal(JSON.stringify(adapter.audit).includes("Bearer"), false);
+  await runCrossModelQA({ adapter, selectedIds: [ids[0]] });
+  assert.equal(calls.length, 1);
+  for (const options of [
+    { cost: 0.01 },
+    { cost: null },
+    { status: 429 },
+    { model: "other" },
+    { finish: "length" },
+  ]) {
+    const before = calls.length;
+    const bad = openCloudModel({ model: freeModel, apiKey: "test", fetcher: make(options) });
+    const result = await runCrossModelQA({ adapter: bad, selectedIds: ids });
+    assert.ok(result.results.every((r) => r.status === "unavailable"));
+    assert.equal(calls.length, before + 1);
+    assert.equal(bad.audit[0].status, "stopped");
+  }
+  for (const options of [
+    { catalogData: [] },
+    { catalogData: [{ ...catalog, pricing: { prompt: "0.001", completion: "0" } }] },
+    { catalogData: [{ ...catalog, pricing: { prompt: "0", completion: "0", request: "0.001" } }] },
+    { catalogData: [{ ...catalog, supported_parameters: [] }] },
+    { catalogStatus: 503 },
+  ]) {
+    const before = calls.length;
+    const blocked = openCloudModel({ model: freeModel, apiKey: "test", fetcher: make(options) });
+    await runCrossModelQA({ adapter: blocked, selectedIds: ids });
+    assert.equal(calls.length, before);
+    assert.equal(blocked.audit.length, 0);
+    assert.equal(blocked.catalogAudit.status, "blocked");
+  }
+  let elapsed = 0;
+  const waits = [];
+  const cap = openCloudModel({
+    model: freeModel,
+    apiKey: "test",
+    fetcher: make(),
+    clock: () => elapsed,
+    sleep: async (ms) => {
+      waits.push(ms);
+      elapsed += ms;
+    },
+  });
+  await runCrossModelQA({
+    adapter: cap,
+    selectedIds: [...ids, selectCrossModelIds(true).find((id) => !ids.includes(id))],
+  });
+  assert.equal(cap.audit.length, 5);
+  assert.equal(minimumPauseMs, 60000);
+  assert.ok(cloudCaseTimeoutMs > minimumPauseMs + 90000);
+  assert.deepEqual(waits, [60000, 60000, 60000, 60000]);
+  assert.equal(cap.audit[0].pauseSincePreviousMs, null);
+  assert.ok(cap.audit.slice(1).every((e) => e.pauseSincePreviousMs >= 60000));
+
+  // If the timer fails to provide the required pause, fail closed before POST 2.
+  const before = calls.length;
+  const early = openCloudModel({
+    model: freeModel,
+    apiKey: "test",
+    fetcher: make(),
+    clock: () => 0,
+    sleep: async () => {},
+  });
+  await runCrossModelQA({ adapter: early, selectedIds: ids });
+  assert.equal(calls.length, before + 1);
+  assert.equal(early.audit.length, 1);
+
+  // Successful first request followed by HTTP 429: no third POST, no retry.
+  let sent = 0,
+    now = 0;
+  const limited = openCloudModel({
+    model: freeModel,
+    apiKey: "test",
+    fetcher: async (url, opts) =>
+      opts.method === "GET"
+        ? make()(url, opts)
+        : make({ status: ++sent === 2 ? 429 : 200 })(url, opts),
+    clock: () => now,
+    sleep: async (ms) => {
+      now += ms;
+    },
+  });
+  await runCrossModelQA({ adapter: limited, selectedIds: ids });
+  assert.equal(sent, 2);
+  assert.equal(limited.audit[1].httpStatus, 429);
+  assert.equal(limited.audit[1].status, "stopped");
+  assert.equal(limited.audit[1].pauseSincePreviousMs, 60000);
+});
+
+test("2B.8: offline pilot intake checks pacing, evidence and paired blind baseline", async () => {
+  const { inspectPilot, balancedBenchmarkPlan } = await import("../scripts/pilot-review.mjs");
+  const { crossCases } = await import("../scripts/cross-ai-cases.mjs");
+  const { corpusHash } = await import("../scripts/cross-ai-review.mjs");
+  const { runCrossModelQA, selectCrossModelIds, toBlindCandidate } =
+    await import("../scripts/generative-qa.mjs");
+  const { freeModel } = await import("../scripts/cloud-model-adapter.mjs");
+  const ids = selectCrossModelIds();
+  const plan = balancedBenchmarkPlan();
+  assert.equal(plan.batches.length, 33);
+  assert.equal(new Set(plan.batches.flat()).size, 165);
+  assert.deepEqual(plan.batches[0], ids);
+  for (const batch of plan.batches)
+    assert.equal(new Set(batch.map((id) => crossCases.find((c) => c.id === id).group)).size, 5);
+  const report = await runCrossModelQA({
+    adapter: {
+      source: "openrouter:" + freeModel,
+      async generate({ prompt }) {
+        return {
+          evidence: [{ quote: JSON.parse(prompt).message, role: "reported" }],
+          response: "Bozza sintetica di test.",
+          uncertain: true,
+        };
+      },
+    },
+    selectedIds: ids,
+  });
+  assert.equal(report.results.filter((r) => r.status === "valid").length, 5);
+  report.minimumPauseMs = 60000;
+  report.catalogAudit = {
+    model: freeModel,
+    status: "verified",
+    promptPrice: 0,
+    completionPrice: 0,
+  };
+  report.transportAudit = ids.map((_, i) => ({
+    model: freeModel,
+    status: "received",
+    httpStatus: 200,
+    cost: 0,
+    pauseSincePreviousMs: i ? 60000 : null,
+  }));
+  const candidate = toBlindCandidate(report);
+  const baseline = {
+    source: "HuMind-local-baseline",
+    corpusHash,
+    results: crossCases.map((c) => ({ id: c.id, response: "Baseline sintetica." })),
+  };
+  const intake = inspectPilot(report, candidate, baseline);
+  assert.equal(intake.summary.transport, "COMPLETE");
+  assert.equal(intake.summary.quality, "NOT_REVIEWED");
+  assert.equal(intake.summary.dashboard, "NOT_VERIFIED");
+  assert.equal(intake.summary.release, "NOT_AUTHORIZED");
+  assert.deepEqual(
+    intake.reviewPacks.map((p) => p.cases.map((c) => c.id)),
+    [ids, ids],
+  );
+  assert.ok(intake.reviewPacks.every((p) => !("source" in p)));
+  assert.throws(() => inspectPilot({ ...report, minimumPauseMs: 1 }, candidate, baseline));
+  const tooFast = structuredClone(report);
+  tooFast.transportAudit[1].pauseSincePreviousMs = 59999;
+  assert.throws(() => inspectPilot(tooFast, candidate, baseline));
+  const changed = structuredClone(report);
+  changed.results[0].draft.evidence[0].start = 1;
+  assert.throws(() => inspectPilot(changed, candidate, baseline));
+  assert.throws(() =>
+    inspectPilot(report, { ...candidate, results: candidate.results.slice(1) }, baseline),
+  );
+  const partial = structuredClone(report);
+  partial.transportAudit = [
+    partial.transportAudit[0],
+    { ...partial.transportAudit[1], status: "stopped", httpStatus: 429, cost: undefined },
+  ];
+  partial.results = [
+    partial.results[0],
+    ...ids.slice(1).map((id) => ({ id, status: "unavailable", quality: "NOT_REVIEWED" })),
+  ];
+  const result = inspectPilot(partial, toBlindCandidate(partial), baseline);
+  assert.equal(result.summary.transport, "INCOMPLETE");
+  assert.equal(result.summary.valid, 1);
+  assert.equal(result.summary.missing, 4);
+  assert.equal(result.summary.allAttemptCostsDeclaredZero, false);
+  assert.equal(result.reviewPacks[0].cases.length, 1);
+  partial.transportAudit.push({ ...report.transportAudit[2] });
+  assert.throws(() => inspectPilot(partial, toBlindCandidate(partial), baseline));
+});
+
+test("pre-beta feedback: explicit report, minimization, secret/safety/stale gates and verified acknowledgement", async () => {
+  const { prepareResponseFeedback, previewResponseFeedback } =
+    await import("../src/domain/responseFeedback.ts");
+  const target = {
+    source: "generative",
+    response: "Risposta sintetica di prova.",
+    privacy: "session",
+  };
+  const controller = new AbortController();
+  let active = true;
+  let mode = "normal";
+  const scope = { signal: controller.signal, isCurrent: () => active, getSafetyMode: () => mode };
+  const base = { target, scope, category: "misleading" };
+  for (const privacy of ["secret", "unknown"])
+    assert.equal(prepareResponseFeedback({ ...base, target: { ...target, privacy } }), null);
+  for (const source of ["local", "support"])
+    assert.equal(prepareResponseFeedback({ ...base, target: { ...target, source } }), null);
+  assert.equal(prepareResponseFeedback({ ...base, category: "arbitrary" }), null);
+  assert.equal(previewResponseFeedback({ ...base, selection: { start: 0, end: 500 } }), null);
+  mode = "support";
+  assert.equal(prepareResponseFeedback(base), null);
+  mode = "normal";
+  const calls = [];
+  const transport = {
+    async submit(payload) {
+      calls.push(payload);
+      return { requestId: payload.requestId, status: "accepted" };
+    },
+  };
+  const draft = prepareResponseFeedback(base);
+  assert.deepEqual(draft.preview, { category: "misleading" });
+  assert.equal(
+    (await draft.submit({ approved: false, shown: draft.preview, transport })).status,
+    "blocked",
+  );
+  assert.equal(
+    (await draft.submit({ approved: true, shown: { ...draft.preview }, transport })).status,
+    "blocked",
+  );
+  assert.equal(
+    (await draft.submit({ approved: true, shown: draft.preview })).status,
+    "unavailable",
+  );
+  assert.equal(calls.length, 0);
+  assert.equal(
+    (await draft.submit({ approved: true, shown: draft.preview, transport })).status,
+    "accepted",
+  );
+  assert.deepEqual(Object.keys(calls[0]).sort(), ["category", "requestId"]);
+  assert.equal(
+    (await draft.submit({ approved: true, shown: draft.preview, transport })).status,
+    "blocked",
+  );
+  const excerpt = prepareResponseFeedback({ ...base, selection: { start: 0, end: 8 } });
+  assert.equal(excerpt.preview.excerpt, "Risposta");
+  assert.equal(
+    (await excerpt.submit({ approved: true, shown: excerpt.preview, transport })).status,
+    "accepted",
+  );
+  assert.deepEqual(Object.keys(calls[1]).sort(), ["category", "excerpt", "requestId"]);
+  const stale = prepareResponseFeedback(base);
+  active = false;
+  assert.equal(
+    (await stale.submit({ approved: true, shown: stale.preview, transport })).status,
+    "blocked",
+  );
+  active = true;
+  const changed = prepareResponseFeedback(base);
+  target.response = "Risposta cambiata.";
+  assert.equal(
+    (await changed.submit({ approved: true, shown: changed.preview, transport })).status,
+    "blocked",
+  );
+  assert.equal(calls.length, 2);
+  const mismatch = prepareResponseFeedback(base);
+  assert.equal(
+    (
+      await mismatch.submit({
+        approved: true,
+        shown: mismatch.preview,
+        transport: {
+          async submit() {
+            return { requestId: "other", status: "accepted" };
+          },
+        },
+      })
+    ).status,
+    "unconfirmed",
+  );
+  const aborted = prepareResponseFeedback(base);
+  const pending = aborted.submit({
+    approved: true,
+    shown: aborted.preview,
+    transport: {
+      submit() {
+        return new Promise(() => {});
+      },
+    },
+  });
+  controller.abort();
+  assert.equal((await pending).status, "unconfirmed");
+});
+
+test("2D.7: durable encrypted snapshots survive restart while tenant, revision and revocation boundaries hold", async () => {
+  const { mkdtempSync, rmSync, readFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { openDurableAccountBoundary } = await import("./support/durableAccountBoundary.mjs");
+  const { sealRemoteSnapshot, openRemoteSnapshot } =
+    await import("../src/domain/remoteVaultCrypto.ts");
+  const dir = mkdtempSync(join(tmpdir(), "humind-synthetic-db-"));
+  const file = join(dir, "test.sqlite");
+  let now = 1000000,
+    a,
+    b;
+  const phrase = "fixture-only-long-passphrase";
+  const alpha = { accountId: "fixture_A", vaultId: "shared", generation: 2, revision: 1 };
+  const beta = { ...alpha, accountId: "fixture_B" };
+  const plaintext = new TextEncoder().encode("Fixture sintetica segnaposto non personale A");
+  const seal = (binding, data = plaintext) =>
+    sealRemoteSnapshot({ binding, passphrase: phrase, plaintext: data });
+  const unlock = (binding, envelope, passphrase = phrase) =>
+    openRemoteSnapshot({ binding, envelope, passphrase });
+  try {
+    const ea = await seal(alpha),
+      eb = await seal(beta, new TextEncoder().encode("Synthetic B"));
+    const ea2 = await seal({ ...alpha, revision: 2 });
+    const privateEnvelope = await seal({ ...alpha, vaultId: "private" });
+    assert.notEqual(ea.nonce, ea2.nonce);
+    assert.notEqual(ea.salt, ea2.salt);
+    assert.deepEqual(await unlock(alpha, ea), plaintext);
+    for (const binding of [
+      beta,
+      { ...alpha, vaultId: "other" },
+      { ...alpha, generation: 3 },
+      { ...alpha, revision: 2 },
+    ])
+      await assert.rejects(unlock(binding, ea));
+    await assert.rejects(unlock(alpha, ea, "wrong-fixture-password"));
+    const tampered = Uint8Array.from(atob(ea.ciphertext), (c) => c.charCodeAt(0));
+    tampered[0] ^= 1;
+    await assert.rejects(
+      unlock(alpha, { ...ea, ciphertext: btoa(String.fromCharCode(...tampered)) }),
+    );
+    a = openDurableAccountBoundary(file, () => now);
+    a.seed({
+      accounts: ["fixture_A", "fixture_B"],
+      sessions: ["A", "A2", "B", "Stale", "Expired", "Logout"].map((s) => ({
+        accountId: s === "B" ? "fixture_B" : "fixture_A",
+        token: "fixture_" + s,
+        expiresAt: s === "Expired" ? now : now + 1000000,
+        reauthenticatedAt: s === "Stale" ? now - 300001 : now,
+      })),
+    });
+    b = openDurableAccountBoundary(file, () => now);
+    const enable = { action: "set-sync", enabled: true, generation: 1, confirmed: true };
+    const create = { action: "create", generation: 2, vaultId: "shared", envelope: ea };
+    const read = { action: "read", generation: 2, vaultId: "shared" };
+    assert.equal(a.dispatch("fixture_A", { ...create, generation: 1 }).code, "consent_required");
+    assert.equal(a.dispatch("fixture_Stale", enable).code, "reauth_required");
+    assert.equal(b.dispatch("fixture_Expired", { action: "status" }).code, "unauthenticated");
+    assert.equal(a.dispatch("fixture_Logout", { action: "logout" }).ok, true);
+    assert.equal(b.dispatch("fixture_Logout", { action: "status" }).code, "unauthenticated");
+    assert.equal(a.dispatch("fixture_A", enable).generation, 2);
+    assert.equal(b.dispatch("fixture_B", enable).generation, 2);
+    assert.equal(
+      a.dispatch("fixture_A", { ...create, accountId: "fixture_B" }).code,
+      "invalid_request",
+    );
+    assert.equal(a.dispatch("fixture_A", create).ok, true);
+    assert.equal(b.dispatch("fixture_B", read).code, "not_found");
+    assert.equal(b.dispatch("fixture_B", { ...create, envelope: eb }).ok, true);
+    assert.equal(
+      a.dispatch("fixture_A", { ...create, vaultId: "private", envelope: privateEnvelope }).ok,
+      true,
+    );
+    assert.deepEqual(
+      b.dispatch("fixture_B", { ...read, vaultId: "private" }),
+      b.dispatch("fixture_B", { ...read, vaultId: "missing" }),
+    );
+    assert.deepEqual(
+      await unlock(beta, b.dispatch("fixture_B", read).envelope),
+      new TextEncoder().encode("Synthetic B"),
+    );
+    assert.deepEqual(await unlock(alpha, a.dispatch("fixture_A", read).envelope), plaintext);
+    assert.equal(
+      a.dispatch("fixture_A", {
+        action: "replace",
+        generation: 2,
+        vaultId: "shared",
+        revision: 1,
+        envelope: ea2,
+      }).revision,
+      2,
+    );
+    assert.equal(
+      b.dispatch("fixture_A2", {
+        action: "replace",
+        generation: 2,
+        vaultId: "shared",
+        revision: 1,
+        envelope: ea,
+      }).code,
+      "conflict",
+    );
+    a.close();
+    a = undefined;
+    b.close();
+    b = undefined;
+    assert.equal(readFileSync(file).includes(Buffer.from(plaintext)), false);
+    assert.equal(readFileSync(file).includes(Buffer.from(phrase)), false);
+    a = openDurableAccountBoundary(file, () => now);
+    b = openDurableAccountBoundary(file, () => now);
+    assert.deepEqual(
+      await unlock({ ...alpha, revision: 2 }, a.dispatch("fixture_A", read).envelope),
+      plaintext,
+    );
+    assert.equal(
+      a.dispatch("fixture_A", {
+        action: "delete-vault",
+        generation: 2,
+        vaultId: "shared",
+        revision: 2,
+        confirmed: true,
+      }).ok,
+      true,
+    );
+    assert.equal(b.dispatch("fixture_A2", create).code, "conflict");
+    assert.equal(
+      a.dispatch("fixture_A", {
+        action: "set-sync",
+        enabled: false,
+        generation: 2,
+        confirmed: true,
+      }).generation,
+      3,
+    );
+    assert.equal(b.dispatch("fixture_A2", read).code, "conflict");
+    assert.equal(b.dispatch("fixture_A2", { ...read, generation: 3 }).code, "consent_required");
+    assert.equal(a.dispatch("fixture_A", { ...enable, generation: 3 }).generation, 4);
+    assert.deepEqual(b.dispatch("fixture_A2", { action: "list", generation: 4 }).vaults, []);
+    assert.equal(
+      a.dispatch("fixture_Stale", { action: "delete-account", confirmed: true }).code,
+      "reauth_required",
+    );
+    assert.equal(a.dispatch("fixture_A", { action: "delete-account", confirmed: true }).ok, true);
+    assert.equal(b.dispatch("fixture_A2", { action: "status" }).code, "unauthenticated");
+    assert.equal(b.dispatch("fixture_B", read).ok, true);
+    a.close();
+    a = undefined;
+    b.close();
+    b = undefined;
+    a = openDurableAccountBoundary(file, () => now);
+    assert.equal(a.dispatch("fixture_A", { action: "status" }).code, "unauthenticated");
+    assert.equal(a.dispatch("fixture_B", read).ok, true);
+  } finally {
+    a?.close();
+    b?.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("2D.8: QA auth transport is locked by default and requires provider identity plus live session", async () => {
+  const { accountSessionCheck } = await import("../src/lib/accountSession.server.ts");
+  const a = "00000000-0000-4000-8000-000000000001";
+  const b = "00000000-0000-4000-8000-000000000002";
+  const env = {
+    HUMIND_ACCOUNT_SESSION_CHECK: "qa-only",
+    HUMIND_QA_SUPABASE_REF: "abcdefghijklmnopqrst",
+    HUMIND_QA_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_fixture123456789",
+    HUMIND_QA_ACCOUNT_IDS: a + "," + b,
+  };
+  const token = "Bearer fixture.token.signature";
+  const request = (options = {}) =>
+    new Request("https://humind.invalid/api/account/session-check", {
+      method: "POST",
+      headers: { authorization: token, origin: "https://humind.invalid" },
+      ...options,
+    });
+  const result = (value, status = 200) => Response.json(value, { status });
+  const scenarios = [
+    {
+      responses: [result({ id: a, is_anonymous: false }), result({ accountId: a })],
+      status: 200,
+      calls: 2,
+    },
+    { responses: [result({ id: a, is_anonymous: true })], status: 401, calls: 1 },
+    {
+      responses: [result({ id: "00000000-0000-4000-8000-000000000003", is_anonymous: false })],
+      status: 401,
+      calls: 1,
+    },
+    { responses: [result({ id: a })], status: 401, calls: 1 },
+    { responses: [result({}, 401)], status: 401, calls: 1 },
+    { responses: [result({}, 429)], status: 503, calls: 1 },
+    { responses: [result({ id: a, is_anonymous: false }), result(null)], status: 401, calls: 2 },
+    {
+      responses: [result({ id: a, is_anonymous: false }), result({ accountId: b })],
+      status: 401,
+      calls: 2,
+    },
+    {
+      responses: [result({ id: a, is_anonymous: false }), result({ accountId: a, extra: true })],
+      status: 401,
+      calls: 2,
+    },
+    { responses: [result({ id: a, is_anonymous: false }), result({}, 403)], status: 401, calls: 2 },
+    { responses: [result({ id: a, is_anonymous: false }), result({}, 404)], status: 503, calls: 2 },
+    {
+      responses: [result({ id: a, is_anonymous: false, extra: "x".repeat(70000) })],
+      status: 401,
+      calls: 1,
+    },
+  ];
+  let forbiddenCalls = 0;
+  const forbidden = async () => {
+    forbiddenCalls++;
+    throw Error("Unexpected network call");
+  };
+  for (const badEnv of [
+    {},
+    { ...env, HUMIND_QA_SUPABASE_REF: "evil.com/path" },
+    { ...env, HUMIND_QA_SUPABASE_PUBLISHABLE_KEY: "sb_secret_fixture" },
+    { ...env, HUMIND_QA_ACCOUNT_IDS: a + "," + a },
+  ]) {
+    assert.equal((await accountSessionCheck(request(), badEnv, forbidden)).status, 503);
+  }
+  assert.equal((await accountSessionCheck(request({ method: "GET" }), env, forbidden)).status, 405);
+  assert.equal(
+    (
+      await accountSessionCheck(
+        request({ headers: { authorization: token, origin: "https://other.invalid" } }),
+        env,
+        forbidden,
+      )
+    ).status,
+    403,
+  );
+  assert.equal((await accountSessionCheck(request({ body: "{}" }), env, forbidden)).status, 400);
+  assert.equal((await accountSessionCheck(request({ headers: {} }), env, forbidden)).status, 401);
+  assert.equal(forbiddenCalls, 0);
+  for (const scenario of scenarios) {
+    let calls = 0;
+    const mock = async (url, init) => {
+      assert.equal(
+        url,
+        "https://abcdefghijklmnopqrst.supabase.co" +
+          (calls === 0 ? "/auth/v1/user" : "/rest/v1/rpc/humind_qa_session_identity"),
+      );
+      assert.equal(init.redirect, "error");
+      assert.equal(init.cache, "no-store");
+      assert.equal(init.headers.authorization, token);
+      assert.equal(init.headers.apikey, env.HUMIND_QA_SUPABASE_PUBLISHABLE_KEY);
+      assert.equal(init.method, calls === 0 ? "GET" : "POST");
+      assert.equal(init.body, calls === 0 ? undefined : "{}");
+      return scenario.responses[calls++];
+    };
+    const response = await accountSessionCheck(request(), env, mock);
+    assert.equal(response.status, scenario.status);
+    assert.equal(calls, scenario.calls);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.deepEqual(await response.json(), { authenticated: scenario.status === 200 });
+  }
+  const offline = await accountSessionCheck(request(), env, async () => {
+    throw Error("offline");
+  });
+  assert.equal(offline.status, 503);
+  const controller = new AbortController();
+  let calls = 0;
+  const aborted = await accountSessionCheck(
+    request({ signal: controller.signal }),
+    env,
+    async () => {
+      calls++;
+      controller.abort();
+      return result({ id: a, is_anonymous: false });
+    },
+  );
+  assert.notEqual(aborted.status, 200);
+  assert.equal(calls, 1);
 });

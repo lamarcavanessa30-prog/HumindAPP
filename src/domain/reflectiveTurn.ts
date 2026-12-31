@@ -1,3 +1,12 @@
+import {
+  classifyStatementEvidence,
+  explicitImage,
+  explicitTimeContrast,
+  requestedResponseStyle,
+  type ResponseStyle,
+  isExplicitContinuation,
+  isUnresolvedReference,
+} from "./conversationGrounding";
 import { requestedFrameworkLens } from "./frameworkKnowledge";
 import type { ConversationDepthId } from "./conversationAdaptation";
 import type { ConversationPrivacy } from "./conversationArchive";
@@ -17,6 +26,11 @@ type Intent =
   | "boundary"
   | "correction"
   | "continuation"
+  | "clarification"
+  | "figurative"
+  | "temporal"
+  | "style"
+  | "grounded"
   | "dilemma"
   | "dream"
   | "perspective"
@@ -37,6 +51,7 @@ type TurnInput = {
   thoughts: readonly Thought[];
   readThoughts?: () => readonly Thought[] | null;
   questionsPaused?: boolean;
+  responseStyle?: ResponseStyle;
   recallPaused?: boolean;
   scope: ProviderRequestScope;
   /** Injection for synthetic boundary tests only; the app always uses the local adapter. */
@@ -50,6 +65,7 @@ type TurnResult = {
   recallPreference?: "pause" | "resume";
   questionPreference?: "pause" | "resume";
   frameworkId?: string;
+  responseStyle?: ResponseStyle;
 };
 const empty = (status: TurnResult["status"], text = ""): TurnResult => ({
   status,
@@ -102,19 +118,19 @@ const clip = (value: string, limit = 260) =>
   value.length <= limit ? value : value.slice(0, limit).trimEnd() + "…";
 const quoted = (s: string) => "«" + clip(s.trim()) + "»";
 const stopMemory =
-  /\b(?:non (?:usare|cercare|recuperare|consultare|collegare) (?:più )?(?:i miei |i |le mie |le |la mia |la )?(?:ricordi|note|memoria|diario)|senza (?:ricordi|memoria))\b/iu;
+  /\b(?:non (?:voglio |desidero )?(?:usare|cercare|recuperare|consultare|collegare) (?:più )?(?:i miei |i |le mie |le |la mia |la )?(?:ricordi|note|memoria|diario)|senza (?:ricordi|memoria))\b/iu;
 const resumeMemory =
   /\b(?:torna a|puoi di nuovo|ricomincia a) (?:usare|cercare|recuperare) (?:i miei |i |le mie |le |la mia |la )?(?:ricordi|note|memoria|diario)\b/iu;
 const stopQuestions =
-  /\b(?:non farmi (?:altre )?domande|basta (?:con le )?domande|niente domande|ascoltami|solo sfogarmi)\b/iu;
+  /\b(?:non farmi (?:altre )?domande|basta (?:con le )?domande|niente domande|ascoltami|mi basta che tu mi ascolti|solo sfogarmi)\b/iu;
 const resumeQuestions =
   /\b(?:puoi (?:di nuovo )?farmi (?:di nuovo )?domande|torna a farmi domande)\b/iu;
 const boundary =
-  /\b(?:non farmi (?:altre )?domande|basta (?:con le )?domande|niente domande|non voglio parlarne|cambiamo argomento|ascoltami|solo sfogarmi|niente consigli|non voglio consigli|non approfondire|fermiamoci)\b/iu;
+  /\b(?:non farmi (?:altre )?domande|basta (?:con le )?domande|niente domande|non voglio parlarne|cambiamo argomento|ascoltami|mi basta che tu mi ascolti|solo sfogarmi|niente consigli|non voglio consigli|non approfondire|fermiamoci)\b/iu;
+const exclusivity =
+  /\b(?:devo|dovrei|posso|voglio) parlare (?:solo|soltanto|esclusivamente) con te\b/iu;
 const correction =
   /\b(?:non intendevo|intendevo dire|mi sono spiegat[oa] male|in realtà intendevo|hai frainteso|non è quello che intendevo)\b/iu;
-const continuation =
-  /^(?:riprendiamo da (?:lì|li|dove eravamo rimasti)|da dove eravamo rimasti|torniamo su quello|continuiamo da lì)[.!?\s]*$/iu;
 const dream = /\b(?:ho sognato|nel sogno|sognavo|avevo sognato|il mio sogno)\b/iu;
 const diagnosis =
   /\b(?:diagnos[ie]|diagnostic[ae]|che disturbo ho|sono (?:depress[oa]|bipolare|borderline)\b\s*\?)/iu;
@@ -153,6 +169,11 @@ function draft(input: TurnInput, proposals: ProviderProposal[]): TurnResult {
         : {}),
     };
   }
+  if (exclusivity.test(text))
+    return result(
+      "boundary",
+      "Non devi parlare soltanto con HuMind. Puoi scegliere liberamente a chi rivolgerti, anche a una persona fidata o a un professionista. Questo spazio non sostituisce le relazioni o il supporto umano.",
+    );
   if (resumeQuestions.test(text))
     return {
       ...result(
@@ -170,6 +191,19 @@ function draft(input: TurnInput, proposals: ProviderProposal[]): TurnResult {
           : "La configurazione attuale non consente il recupero del diario; la tua scelta non cambia i consensi.",
       ),
       recallPreference: "resume",
+    };
+  const requestedStyle = requestedResponseStyle(text);
+  if (requestedStyle)
+    return {
+      ...result(
+        "style",
+        requestedStyle === "brief"
+          ? "Va bene, risposte brevi."
+          : requestedStyle === "expanded"
+            ? "Va bene. Posso distinguere meglio i passaggi del tuo racconto, senza aggiungere supposizioni."
+            : "Va bene, torno alla lunghezza normale.",
+      ),
+      responseStyle: requestedStyle,
     };
   if (correction.test(text))
     return result(
@@ -200,6 +234,7 @@ function draft(input: TurnInput, proposals: ProviderProposal[]): TurnResult {
         "Possiamo usare «" +
           lens.name +
           "» come semplice prospettiva informativa, non come terapia, valutazione o diagnosi. " +
+          (lens.definition ? lens.definition + " " : "") +
           (listening ? "Possiamo restare sul tema che hai scelto." : lens.question),
       ),
       frameworkId: lens.id,
@@ -217,14 +252,22 @@ function draft(input: TurnInput, proposals: ProviderProposal[]): TurnResult {
               ? "Possiamo restare su ciò che per te conta."
               : "Quali valori vorresti preservare, indipendentemente da come andrà la situazione?"),
     );
-  if (continuation.test(text.trim())) {
+  if (isExplicitContinuation(text)) {
     const last = input.recentUserMessages.at(-1)?.trim();
     if (
       last &&
       !boundary.test(last) &&
       !stopMemory.test(last) &&
+      !exclusivity.test(last) &&
       !dream.test(last) &&
-      !correction.test(last)
+      !correction.test(last) &&
+      !diagnosis.test(last) &&
+      !perspective.test(last) &&
+      !requestedFrameworkLens(last) &&
+      !isExplicitContinuation(last) &&
+      !isUnresolvedReference(last) &&
+      !/[«»“”"?]/u.test(last) &&
+      !isSafetyBlocked(assessSafetyContext({ text: last, mode: "normal" }))
     )
       return result(
         "continuation",
@@ -241,6 +284,67 @@ function draft(input: TurnInput, proposals: ProviderProposal[]): TurnResult {
         (listening
           ? " Puoi indicarmi il passaggio da cui ripartire."
           : " Quale argomento vuoi riprendere?"),
+    );
+  }
+  if (isUnresolvedReference(text))
+    return result(
+      "clarification",
+      "Non voglio dare per scontato a quale passaggio ti riferisci." +
+        (listening ? " Puoi indicarmelo con le tue parole." : " Quale parte intendi?"),
+    );
+
+  const image = explicitImage(text);
+  if (image)
+    return result(
+      "figurative",
+      "Hai usato queste parole: " +
+        quoted(image) +
+        ". Non voglio attribuire a questa immagine un significato che non le dai tu." +
+        (listening
+          ? " Possiamo restare sulle tue parole."
+          : " Che cosa rappresenta per te, in questo momento?"),
+    );
+  const time = explicitTimeContrast(text);
+  if (time)
+    return result(
+      "temporal",
+      "Hai descritto due momenti distinti: " +
+        quoted(time.before) +
+        " e " +
+        quoted(time.now) +
+        ". Non considero il cambiamento una contraddizione o un tratto personale." +
+        (listening ? "" : " Che cosa, secondo te, è diverso tra i due momenti?"),
+    );
+  const statements = classifyStatementEvidence(text);
+  // A reported episode by itself follows the existing narrative path.
+  // If a distinction is present, preserve the actual words and epistemic
+  // boundaries instead of asserting an inference or retrieving private notes.
+  const uncertain = statements.find((item) => item.role === "uncertainty");
+  const interpreted = statements.find((item) => item.role === "interpretation");
+  const attributed = statements.find((item) => item.role === "attributed");
+  if (uncertain || interpreted || attributed) {
+    const labels = {
+      reported: "Episodio che riferisci",
+      interpretation: "Tua impressione o ipotesi",
+      uncertainty: "Dubbio che hai espresso",
+      attributed: "Informazione che riferisci di aver ricevuto",
+    } as const;
+    const parts = statements
+      .filter((item, index) => statements.findIndex((other) => other.role === item.role) === index)
+      .map((item) => labels[item.role] + ": " + quoted(item.quote));
+    const distinction =
+      "Queste sono parole del tuo racconto: non posso verificare i fatti o stabilire che cosa pensino altre persone.";
+    const question = uncertain
+      ? "Quale informazione potrebbe aiutarti a chiarire il dubbio?"
+      : interpreted
+        ? "Che cosa hai osservato direttamente e che cosa rimane una tua impressione?"
+        : "Quale parte hai potuto osservare direttamente, se ce n'è una?";
+    return result(
+      "grounded",
+      parts.join("\n\n") +
+        "\n\n" +
+        distinction +
+        (listening ? "" : "\n\nDomanda viva: " + question),
     );
   }
   const split =
@@ -360,10 +464,17 @@ function draft(input: TurnInput, proposals: ProviderProposal[]): TurnResult {
     question = "Quale significato ha per te quello che hai raccontato?";
   else if (depth === "specchio" && !first)
     question = "Quale differenza noti tra ciò che desideri e ciò che hai scritto, se ce n'è una?";
+  if (input.responseStyle === "expanded" && !listening && !firstMatch)
+    observation +=
+      "\n\nPossiamo distinguere ciò che hai osservato, il significato che gli attribuisci e ciò che resta da chiarire.";
   return result(
     intent,
     observation +
-      (listening ? " Possiamo restare qui, con calma." : "\n\nDomanda viva: " + question),
+      (listening
+        ? input.responseStyle === "brief"
+          ? ""
+          : " Possiamo restare qui, con calma."
+        : (input.responseStyle === "brief" ? " " : "\n\nDomanda viva: ") + question),
     refs,
   );
 }
@@ -386,6 +497,7 @@ export async function runReflectiveTurn(input: TurnInput): Promise<TurnResult> {
   if (
     stopMemory.test(input.text) ||
     resumeMemory.test(input.text) ||
+    exclusivity.test(input.text) ||
     resumeQuestions.test(input.text) ||
     boundary.test(input.text) ||
     correction.test(input.text) ||
@@ -393,9 +505,16 @@ export async function runReflectiveTurn(input: TurnInput): Promise<TurnResult> {
     dream.test(input.text) ||
     perspective.test(input.text) ||
     requestedFrameworkLens(input.text) !== null ||
-    continuation.test(input.text.trim())
-  )
-    return draft(input, []);
+    requestedResponseStyle(input.text) !== null ||
+    explicitImage(input.text) !== null ||
+    explicitTimeContrast(input.text) !== null ||
+    isExplicitContinuation(input.text) ||
+    isUnresolvedReference(input.text) ||
+    classifyStatementEvidence(input.text).some((item) => item.role !== "reported")
+  ) {
+    const response = draft(input, []);
+    return current(input.scope) ? response : empty("cancelled");
+  }
   const extracted = await requestProviderProposals({
     text: input.text,
     authorized: true,

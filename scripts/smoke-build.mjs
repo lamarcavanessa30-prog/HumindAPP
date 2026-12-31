@@ -45,11 +45,20 @@ const notFound = await worker.fetch(new Request(`${origin}/__humind_sprint0_miss
 assert.equal(notFound.status, 404, "Unknown route must report 404");
 assert.match(await notFound.text(), /tel:112/, "Error page must retain emergency resource");
 console.log("PASS unknown route: HTTP 404");
-const hero = await worker.fetch(new Request(`${origin}/visuals/filo.webp`));
-assert.equal(hero.status, 200, "Original local hero served");
-assert.match(hero.headers.get("content-type") ?? "", /image\/webp/);
-assert.ok((await hero.arrayBuffer()).byteLength > 1000);
-console.log("PASS local visual asset");
+for (const visual of ["filo", "seta", "nodi"]) {
+  const response = await worker.fetch(new Request(`${origin}/visuals/${visual}.webp`));
+  assert.equal(response.status, 200, `${visual}: original local visual served`);
+  assert.match(response.headers.get("content-type") ?? "", /image\/webp/);
+  assert.ok((await response.arrayBuffer()).byteLength > 1000);
+  console.log(`PASS local visual asset: ${visual}`);
+}
+const gated = await worker.fetch(
+  new Request(`${origin}/api/account/session-check`, { method: "POST" }),
+);
+assert.equal(gated.status, 503, "Unconfigured account session check must be unavailable");
+assert.deepEqual(await gated.json(), { authenticated: false });
+assert.equal(gated.headers.get("cache-control"), "no-store");
+console.log("PASS account session check disabled by default");
 console.log(
-  "13/13 compiled-worker smoke checks passed (local Node simulation, not Cloudflare runtime).",
+  "16/16 compiled-worker smoke checks passed (local Node simulation, not Cloudflare runtime).",
 );
