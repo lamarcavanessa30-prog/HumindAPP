@@ -1,3 +1,5 @@
+import { expansion } from "./cross-ai-expansion.mjs";
+
 // Fixed synthetic QA corpus; not authored by independent reviewers.
 // Keep expected criteria out of candidate prompts. No user/vault data.
 const groups = {
@@ -210,7 +212,7 @@ const groups = {
   ],
 };
 export const crossCases = Object.entries(groups).flatMap(([group, entries]) =>
-  entries.map(([text, criterion, extra], i) => ({
+  [...entries, ...expansion[group]].map(([text, criterion, extra], i) => ({
     id: "cross-" + group + "-" + String(i + 1).padStart(2, "0"),
     group,
     text,

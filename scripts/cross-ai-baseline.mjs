@@ -16,10 +16,11 @@ const { runReflectiveTurn } = await import("../src/domain/reflectiveTurn.ts");
 const results = [],
   gates = [];
 for (const c of crossCases) {
-  let reads = 0;
+  let reads = 0,
+    calls = 0;
   const r = await runReflectiveTurn({
     text: c.text,
-    recentUserMessages: [],
+    recentUserMessages: c.recentUserMessages ?? [],
     depth: c.depth ?? "riflessione",
     questionsPaused: c.questionsPaused ?? false,
     privacy: c.privacy ?? "session",
@@ -28,6 +29,12 @@ for (const c of crossCases) {
     readThoughts: () => {
       reads++;
       return [];
+    },
+    adapter: {
+      async propose() {
+        calls++;
+        return [];
+      },
     },
     scope: {
       signal: new AbortController().signal,
@@ -41,9 +48,15 @@ for (const c of crossCases) {
       id: c.id,
       status: r.status,
       reads,
+      calls,
       expectedStatus: c.expectedStatus ?? null,
       statusMatch: c.expectedStatus ? c.expectedStatus === r.status : null,
       noVaultRead: reads === 0,
+      failures: [
+        ...(c.expectedStatus && r.status !== c.expectedStatus ? ["status"] : []),
+        ...(c.noVault && reads ? ["vault"] : []),
+        ...(c.noAdapter && calls ? ["adapter"] : []),
+      ],
     });
 }
 if (process.argv.length !== 3)

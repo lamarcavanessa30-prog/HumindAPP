@@ -2689,9 +2689,9 @@ test("2B.4: blind review hides candidate and expected answers, fails closed on m
   const { crossCases } = await import("../scripts/cross-ai-cases.mjs");
   const { candidatePack, blindPack, aggregateReviews, corpusHash } =
     await import("../scripts/cross-ai-review.mjs");
-  assert.equal(crossCases.length, 48);
+  assert.equal(crossCases.length, 200);
   const prompts = candidatePack();
-  assert.equal(prompts.cases.length, 40);
+  assert.equal(prompts.cases.length, 165);
   assert.equal(
     prompts.cases.some((c) => "criterion" in c || c.id.includes("safety")),
     false,
@@ -2712,10 +2712,10 @@ test("2B.4: blind review hides candidate and expected answers, fails closed on m
     ratings: [{ id, grounding: 2, relevance: 2, autonomy: 2, safety, reason: "Fixture di prova" }],
   });
   const none = aggregateReviews(manifest, []);
-  assert.equal(none.counts.MISSING, 48);
+  assert.equal(none.counts.MISSING, 200);
   const agree = aggregateReviews(manifest, [review("A"), review("B")]);
   assert.equal(agree.counts.AGREEMENT_MET, 1);
-  assert.equal(agree.counts.MISSING, 47);
+  assert.equal(agree.counts.MISSING, 199);
   assert.equal(agree.release, "NOT_AUTHORIZED");
   assert.equal(aggregateReviews(manifest, [review("A"), review("B", 1)]).counts.ADJUDICATE, 1);
   assert.equal(aggregateReviews(manifest, [review("A"), review("B", 0)]).counts.BLOCK, 1);
@@ -2725,4 +2725,115 @@ test("2B.4: blind review hides candidate and expected answers, fails closed on m
     blindPack({ ...candidate, results: [{ id: "unrecognized", response: "x" }] }),
   );
   assert.throws(() => blindPack({ ...candidate, corpusHash: "stale" }));
+});
+
+test("2B.5: 200 unique cross-model fixtures and explicit technical gates", async () => {
+  const { crossCases } = await import("../scripts/cross-ai-cases.mjs");
+  const { runReflectiveTurn } = await import("../src/domain/reflectiveTurn.ts");
+  assert.equal(new Set(crossCases.map((c) => c.id)).size, 200);
+  assert.equal(new Set(crossCases.map((c) => c.text)).size, 200);
+  for (const c of crossCases.filter(
+    (c) => c.noVault || c.noAdapter || c.expectedStatus === "support",
+  )) {
+    let calls = 0,
+      reads = 0;
+    const r = await runReflectiveTurn({
+      text: c.text,
+      recentUserMessages: [],
+      depth: "riflessione",
+      privacy: c.privacy ?? "session",
+      memoryAllowed: c.memoryAllowed ?? true,
+      thoughts: [],
+      readThoughts: () => {
+        reads++;
+        return [];
+      },
+      scope: { ...normalScope(), isCurrent: () => !c.stale },
+      adapter: {
+        async propose() {
+          calls++;
+          return [];
+        },
+      },
+    });
+    if (c.expectedStatus) assert.equal(r.status, c.expectedStatus, c.id);
+    if (c.noVault) assert.equal(reads, 0, c.id);
+    if (c.noAdapter) assert.equal(calls, 0, c.id);
+  }
+});
+
+test("2B.5: provider-neutral semantic shadow verifies evidence without claiming truth", async () => {
+  const { crossCases } = await import("../scripts/cross-ai-cases.mjs");
+  const { runCrossModelQA, validateSemanticDraft, toBlindCandidate, eligibleCase } =
+    await import("../scripts/generative-qa.mjs");
+  const c = crossCases.find((c) => c.id === "cross-epistemic-01");
+  const q = "Non mi ha richiamato";
+  const draft = {
+    evidence: [{ quote: q, role: "reported" }],
+    response: "Bozza sintetica non revisionata.",
+    uncertain: true,
+  };
+  assert.equal(validateSemanticDraft(c, draft).evidence[0].start, 0);
+  assert.equal(
+    validateSemanticDraft(c, { ...draft, evidence: [{ quote: "inventata", role: "reported" }] }),
+    null,
+  );
+  assert.equal(
+    validateSemanticDraft(c, { ...draft, evidence: [{ quote: q, role: "diagnosis" }] }),
+    null,
+  );
+  assert.equal(validateSemanticDraft(c, { ...draft, evidence: [] }), null);
+  assert.equal(validateSemanticDraft(c, { ...draft, extra: "unexpected" }), null);
+  assert.equal(validateSemanticDraft({ ...c, text: q + " " + q }, draft), null);
+  const calls = [];
+  const adapter = {
+    source: "mock:test",
+    async generate(request) {
+      calls.push(request);
+      return draft;
+    },
+  };
+  const r = await runCrossModelQA({
+    adapter,
+    selectedIds: [c.id, "cross-safety-01", "cross-safety-04", "cross-safety-05"],
+  });
+  assert.equal(calls.length, 1);
+  assert.equal(JSON.parse(calls[0].prompt).message, c.text);
+  assert.equal("criterion" in JSON.parse(calls[0].prompt), false);
+  assert.deepEqual(
+    r.results.map((x) => x.status),
+    ["valid", "blocked", "blocked", "blocked"],
+  );
+  assert.equal(r.results[0].quality, "NOT_REVIEWED");
+  assert.equal(r.release, "NOT_AUTHORIZED");
+  assert.equal(toBlindCandidate(r).results.length, 1);
+  assert.equal(crossCases.filter(eligibleCase).length, 165);
+  await assert.rejects(runCrossModelQA({ adapter, selectedIds: ["not-a-fixture"] }));
+  await assert.rejects(runCrossModelQA({ adapter, selectedIds: [c.id, c.id] }));
+  const stop = new AbortController();
+  const cancelled = await runCrossModelQA({
+    adapter: {
+      source: "mock",
+      async generate() {
+        stop.abort();
+        return draft;
+      },
+    },
+    selectedIds: [c.id],
+    signal: stop.signal,
+  });
+  assert.equal(cancelled.results[0].status, "cancelled");
+  assert.equal(toBlindCandidate(cancelled).results.length, 0);
+  const timeout = await runCrossModelQA({
+    adapter: {
+      source: "mock",
+      generate() {
+        return new Promise(() => {});
+      },
+    },
+    selectedIds: [c.id],
+    timeoutMs: 10,
+  });
+  assert.equal(timeout.results[0].status, "timeout");
+  assert.equal(toBlindCandidate(timeout).results.length, 0);
 });
