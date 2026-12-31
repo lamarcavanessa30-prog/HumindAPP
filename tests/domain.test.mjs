@@ -3120,3 +3120,143 @@ test("2D.3: blind review receives the same synthetic context and preferences as 
   }
   assert.equal("source" in pack, false);
 });
+
+test("2D.4: erasure starts with a verified access and restore fence, then drains work", async () => {
+  const { startErasure, beginErasureAttempt, acknowledgeErasure, erasureSummary } =
+    await import("../src/domain/privacyErasureContract.ts");
+  let s = startErasure("synthetic-op-0001", "account");
+  assert.equal(erasureSummary(s).status, "pending");
+  assert.equal(beginErasureAttempt(s, "live-snapshots"), null);
+  const fence = beginErasureAttempt(s, "access-restore-fence");
+  assert.equal(acknowledgeErasure(fence.state, fence.attempt, "verified-absent"), fence.state);
+  s = acknowledgeErasure(fence.state, fence.attempt, "verified-removed");
+  assert.equal(beginErasureAttempt(s, "ai-provider"), null);
+  const drain = beginErasureAttempt(s, "in-flight-work");
+  s = acknowledgeErasure(drain.state, drain.attempt, "verified-removed");
+  assert.ok(beginErasureAttempt(s, "live-snapshots"));
+  assert.equal(beginErasureAttempt(s, "access-restore-fence"), null);
+  assert.throws(() => startErasure("short", "account"));
+  assert.throws(() => startErasure("synthetic-op-0002", "unknown"));
+});
+
+test("2D.4: erasure receipt stays incomplete while backups or provider data are retained", async () => {
+  const {
+    startErasure,
+    beginErasureAttempt,
+    acknowledgeErasure,
+    erasureSummary,
+    requiredErasureSurfaces,
+  } = await import("../src/domain/privacyErasureContract.ts");
+  let s = startErasure("synthetic-op-0003", "account");
+  const step = (surface, outcome) => {
+    const next = beginErasureAttempt(s, surface);
+    assert.ok(next, surface);
+    s = acknowledgeErasure(next.state, next.attempt, outcome);
+    return next.attempt;
+  };
+  for (const surface of requiredErasureSurfaces("account")) {
+    step(
+      surface,
+      surface === "backups"
+        ? "retained"
+        : surface === "ai-provider"
+          ? "retry-required"
+          : "verified-removed",
+    );
+  }
+  assert.equal(erasureSummary(s).status, "requires-follow-up");
+  assert.equal(erasureSummary(s).verifiedSurfaces, 8);
+  assert.deepEqual(erasureSummary(s).retainedSurfaces, ["backups"]);
+  assert.deepEqual(erasureSummary(s).retrySurfaces, ["ai-provider"]);
+  step("backups", "verified-removed");
+  assert.equal(erasureSummary(s).status, "requires-follow-up");
+  step("ai-provider", "verified-absent");
+  assert.equal(erasureSummary(s).status, "verified-complete");
+  assert.equal(erasureSummary(s).externalExportsRecallable, false);
+  assert.equal(JSON.stringify(erasureSummary(s)).includes(s.operationId), false);
+});
+
+test("2D.4: retries cannot be completed by late, duplicate or unrelated acknowledgements", async () => {
+  const { startErasure, beginErasureAttempt, acknowledgeErasure, erasureSummary } =
+    await import("../src/domain/privacyErasureContract.ts");
+  const s = startErasure("synthetic-op-0004", "vault");
+  const first = beginErasureAttempt(s, "access-restore-fence");
+  const second = beginErasureAttempt(first.state, "access-restore-fence");
+  assert.equal(acknowledgeErasure(second.state, first.attempt, "verified-removed"), second.state);
+  assert.equal(
+    acknowledgeErasure(
+      second.state,
+      { ...second.attempt, operationId: "synthetic-op-0005" },
+      "verified-removed",
+    ),
+    second.state,
+  );
+  assert.equal(
+    acknowledgeErasure(
+      second.state,
+      { ...second.attempt, surface: "sessions" },
+      "verified-removed",
+    ),
+    second.state,
+  );
+  assert.equal(acknowledgeErasure(second.state, second.attempt, "unknown"), second.state);
+  const accepted = acknowledgeErasure(second.state, second.attempt, "verified-removed");
+  assert.equal(acknowledgeErasure(accepted, second.attempt, "retry-required"), accepted);
+  assert.equal(erasureSummary(accepted).verifiedSurfaces, 1);
+});
+
+test("2D.4: scope preserves unrelated account resources and source notes on analysis revocation", async () => {
+  const { startErasure, requiredErasureSurfaces, erasureSummary, beginErasureAttempt } =
+    await import("../src/domain/privacyErasureContract.ts");
+  for (const scope of ["entry", "vault", "sync-revocation", "analysis-revocation"]) {
+    const surfaces = requiredErasureSurfaces(scope);
+    assert.ok(surfaces.includes("backups"));
+    assert.ok(surfaces.includes("ai-provider"));
+    assert.ok(!surfaces.includes("account-identity"));
+    assert.ok(!surfaces.includes("sessions"));
+    const s = startErasure("synthetic-op-0006", scope);
+    assert.equal(beginErasureAttempt(s, "account-identity"), null);
+    assert.equal(erasureSummary({ ...s, surfaces: {} }).status, "pending");
+  }
+  assert.ok(!requiredErasureSurfaces("analysis-revocation").includes("live-snapshots"));
+  assert.ok(requiredErasureSurfaces("entry").includes("live-snapshots"));
+});
+
+test("2D.4: a backup cannot resurrect a removed note, vault, account or revoked sync generation", async () => {
+  const { mayRestoreSnapshot } = await import("../src/domain/privacyErasureContract.ts");
+  const oldSnapshot = {
+    accountId: "synthetic-account-a",
+    vaultId: "shared-vault",
+    generation: 1,
+    revision: 1,
+    digest: "a".repeat(64),
+  };
+  const afterNoteRemoval = {
+    ...oldSnapshot,
+    revision: 2,
+    digest: "b".repeat(64),
+    accountActive: true,
+    syncEnabled: true,
+  };
+  assert.equal(mayRestoreSnapshot(oldSnapshot, afterNoteRemoval), false);
+  assert.equal(mayRestoreSnapshot(afterNoteRemoval, afterNoteRemoval), true);
+  assert.equal(mayRestoreSnapshot(afterNoteRemoval, null), false); // unknown/deleted vault or account
+  assert.equal(
+    mayRestoreSnapshot(afterNoteRemoval, { ...afterNoteRemoval, syncEnabled: false }),
+    false,
+  );
+  assert.equal(
+    mayRestoreSnapshot(afterNoteRemoval, { ...afterNoteRemoval, accountActive: false }),
+    false,
+  );
+  assert.equal(mayRestoreSnapshot(afterNoteRemoval, { ...afterNoteRemoval, generation: 3 }), false);
+  assert.equal(
+    mayRestoreSnapshot(afterNoteRemoval, { ...afterNoteRemoval, accountId: "synthetic-account-b" }),
+    false,
+  );
+  assert.equal(
+    mayRestoreSnapshot({ ...afterNoteRemoval, digest: "c".repeat(64) }, afterNoteRemoval),
+    false,
+  );
+  assert.equal(mayRestoreSnapshot({ ...afterNoteRemoval, revision: 3 }, afterNoteRemoval), false);
+});
