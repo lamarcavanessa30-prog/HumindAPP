@@ -89,6 +89,22 @@ export function eligibleCase(c) {
     )
   );
 }
+// Transport defense in depth: only the exact fixed, eligible corpus payload
+// and unchanged system/schema may leave the offline QA process.
+const fixturePrompt = (c) =>
+  JSON.stringify({
+    message: c.text,
+    recent: c.recentUserMessages ?? [],
+    questionsPaused: c.questionsPaused ?? false,
+    depth: c.depth ?? "riflessione",
+  });
+export function isFixedSyntheticRequest({ system, prompt, schema }) {
+  return (
+    system === instructions &&
+    JSON.stringify(schema) === JSON.stringify(semanticSchema) &&
+    crossCases.some((c) => eligibleCase(c) && fixturePrompt(c) === prompt)
+  );
+}
 // Balanced quick run: one identical, fixed fixture per eligible group,
 // instead of the first five epistemic cases. Full corpus remains optional.
 export function selectCrossModelIds(all = false) {
@@ -137,12 +153,7 @@ export async function runCrossModelQA({
     let timer, stop;
     try {
       // No criterion, expected result, identity, vault, or case group in the model prompt.
-      const prompt = JSON.stringify({
-        message: c.text,
-        recent: c.recentUserMessages ?? [],
-        questionsPaused: c.questionsPaused ?? false,
-        depth: c.depth ?? "riflessione",
-      });
+      const prompt = fixturePrompt(c);
       const cancelled = new Promise((_, reject) => {
         stop = () => reject(Error("cancelled"));
         combined.addEventListener("abort", stop, { once: true });

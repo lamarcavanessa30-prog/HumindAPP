@@ -3260,3 +3260,70 @@ test("2D.4: a backup cannot resurrect a removed note, vault, account or revoked 
   );
   assert.equal(mayRestoreSnapshot({ ...afterNoteRemoval, revision: 3 }, afterNoteRemoval), false);
 });
+
+test("2B.7: free-only cloud transport rejects non-fixtures, paid routing and stops on unverified cost", async () => {
+  const { openCloudModel, freeModel } = await import("../scripts/cloud-model-adapter.mjs");
+  const { runCrossModelQA, selectCrossModelIds } = await import("../scripts/generative-qa.mjs");
+  const ids = selectCrossModelIds();
+  const calls = [];
+  const response = {
+    evidence: [{ quote: "Non mi ha richiamato", role: "reported" }],
+    response: "Bozza di prova.",
+    uncertain: true,
+  };
+  const make =
+    ({ cost = 0, model = freeModel, status = 200, finish = "stop" } = {}) =>
+    async (url, opts) => {
+      calls.push({ url, opts, body: JSON.parse(opts.body) });
+      return new Response(
+        JSON.stringify({
+          model,
+          provider: "mock",
+          usage: { cost },
+          choices: [{ finish_reason: finish, message: { content: JSON.stringify(response) } }],
+        }),
+        { status },
+      );
+    };
+  assert.throws(() => openCloudModel({ model: "openai/gpt-oss-20b", apiKey: "test" }));
+  assert.throws(() => openCloudModel({ model: freeModel, apiKey: "" }));
+  const adapter = openCloudModel({ model: freeModel, apiKey: "test", fetcher: make() });
+  await assert.rejects(adapter.generate({ system: "arbitrary", prompt: "real text", schema: {} }));
+  assert.equal(calls.length, 0);
+  const report = await runCrossModelQA({
+    adapter,
+    selectedIds: [ids[0], "cross-safety-01"],
+  });
+  assert.equal(report.results[0].status, "valid");
+  assert.equal(report.results[1].status, "blocked");
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, "https://openrouter.ai/api/v1/chat/completions");
+  assert.equal(calls[0].opts.redirect, "error");
+  assert.equal(calls[0].body.model, freeModel);
+  assert.equal(calls[0].body.provider.allow_fallbacks, false);
+  assert.deepEqual(calls[0].body.provider.max_price, { prompt: 0, completion: 0, request: 0 });
+  assert.equal(calls[0].body.provider.data_collection, "deny");
+  assert.equal(calls[0].body.models, undefined);
+  assert.equal(calls[0].body.tools, undefined);
+  assert.equal(adapter.audit[0].cost, 0);
+  assert.equal(JSON.stringify(adapter.audit).includes("Bearer"), false);
+  await runCrossModelQA({ adapter, selectedIds: [ids[0]] });
+  assert.equal(calls.length, 1);
+  for (const options of [
+    { cost: 0.01 },
+    { cost: null },
+    { status: 429 },
+    { model: "other" },
+    { finish: "length" },
+  ]) {
+    const before = calls.length;
+    const bad = openCloudModel({ model: freeModel, apiKey: "test", fetcher: make(options) });
+    const result = await runCrossModelQA({ adapter: bad, selectedIds: ids });
+    assert.ok(result.results.every((r) => r.status === "unavailable"));
+    assert.equal(calls.length, before + 1);
+    assert.equal(bad.audit[0].status, "stopped");
+  }
+  const cap = openCloudModel({ model: freeModel, apiKey: "test", fetcher: make() });
+  await runCrossModelQA({ adapter: cap, selectedIds: selectCrossModelIds(true).slice(0, 6) });
+  assert.equal(cap.audit.length, 5);
+});
