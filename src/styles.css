@@ -1808,3 +1808,49 @@ body {
     }
   }
 }
+
+/* Sprint 2D.5 — keyboard navigation, focus and mobile overlay. */
+.app-skip-link {
+  position: fixed;
+  inset-block-start: 0.75rem;
+  inset-inline-start: 0.75rem;
+  z-index: 70;
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  transform: translateY(-180%);
+}
+.app-skip-link:focus {
+  transform: none;
+}
+#main-content:focus {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.mobile-navigation-dialog {
+  align-content: start;
+  gap: 1.25rem;
+  height: 100dvh;
+  max-height: 100dvh;
+}
+.mobile-navigation-dialog .app-nav-link {
+  min-height: 44px;
+}
+.mobile-navigation-dialog [aria-current="page"] {
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+@media (max-width: 767px) {
+  .app-mobile-header button[aria-haspopup="dialog"] {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .mobile-bottom-link {
+    min-height: 44px;
+  }
+  #main-content :is(a, button, input, textarea, select, [tabindex]):focus-visible {
+    scroll-margin-block: 5rem 6rem;
+  }
+}
