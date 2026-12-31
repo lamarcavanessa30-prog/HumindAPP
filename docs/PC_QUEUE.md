@@ -12,8 +12,8 @@ una scheda di prova, niente dati personali, spese, merge, deploy o beta.
 | PC-02 | IN CODA | Solo dopo PC-01 e conferma del modello/risorse, installare eventuale runtime Ollama e pesi locali gratuiti, verificare offline, nessun servizio a pagamento. | Node compatibile, modello locale/digest verificati, prova di esecuzione senza accesso Internet; se impossibile, fermarsi. |
 | PC-03 | IN CODA | Pilot bilanciato: 5 fixture (una per ciascuna area generativa) identiche per ogni modello candidato, senza vault; prima scelta Qwen, alternative Gemma o GPT-OSS in base a PC-01. | Struttura, esiti (inclusi errori), tempo per richiesta, risposte da sottoporre a review; nessuna affermazione di qualità prima della review. |
 | PC-04 | IN CODA | Solo dopo pilot, eseguire sui candidati praticabili il campione completo di 165 fixture generative e 35 safety sul gate locale. | Valutazione cieca incrociata di contenuto; confrontare stessi ID, non eliminare errori; bloccare selezione se safety incerta o mancano review. |
-| PC-05 | IN CODA | Scaricare/estrarre un unico pacchetto aggiornato del prototipo, avviare anteprima locale; Edge, desktop e responsive mobile su una scheda con vault sintetico nuovo. | Ripetere flussi 2B e 2C previsti in docs/SPRINT2B.md e docs/SPRINT2C4.md. Verificare che su Mappa mobile Cattura sia in flusso e non copra nodi; su Diario il link focalizzi documento/scambio effettivo, conservi accessi e consensi; tastiera, contrasto, console. |
-| PC-06 | IN CODA | Regressioni note/vault, chat segreta, memoria, Dream Lab, report e download, cancellazione e H-02 per ultimo in sessione di test. | Verificare blocco, riapertura, revoche, eliminazione test secondo autorizzazione, niente contenuto personale, niente chiamate reali di emergenza. Registrare risultati e difetti; non autorizza beta. |
+| PC-05 | PARZIALE | Scaricare/estrarre un unico pacchetto aggiornato del prototipo, avviare anteprima locale; Edge, desktop e responsive mobile su una scheda con vault sintetico nuovo. | Ripetere flussi 2B e 2C previsti in docs/SPRINT2B.md e docs/SPRINT2C4.md. Verificare che su Mappa mobile Cattura sia in flusso e non copra nodi; su Diario il link focalizzi documento/scambio effettivo, conservi accessi e consensi; tastiera, contrasto, console. |
+| PC-06 | PARZIALE | Regressioni note/vault, chat segreta, memoria, Dream Lab, report e download, cancellazione e H-02 per ultimo in sessione di test. | Verificare blocco, riapertura, revoche, eliminazione test secondo autorizzazione, niente contenuto personale, niente chiamate reali di emergenza. Registrare risultati e difetti; non autorizza beta. |
 
 Il pilot si esegue dalla directory del repository con il comando documentato
 in SPRINT2B5.md: sostituire TAG realmente installato e un nuovo prefisso.
@@ -24,7 +24,7 @@ Tempo stimato dipende dall'hardware e dalle dimensioni dei pesi: nessuna
 promessa di completamento in un'ora. Prima controllare risorse.
 
 PC-05 e PC-06 sono indipendenti dalla presenza di Ollama: si possono anticipare
-se il download/installazione non è praticabile. Browser non si avvia ora.
+se il download/installazione non è praticabile. Collaudo Edge del 31/12 parziale: vedere verbale SPRINT2D5.md. Riprendere dopo conferma chiusura chat segreta; non toccare altri vault.
 Il report di ogni singolo modello resta QA off-app, nessun risultato inserito
 nell'archivio utente. Non collegare provider o inviare dati reali.
 
@@ -59,3 +59,8 @@ preesistenti; build e smoke worker locale 15/15. Modifiche UI compilate;
 focus reale, contrasto e disposizione responsive non verificati a browser
 in questa revisione. Pilot testato con adapter mock, non modello reale.
 Nuova CI da verificare.
+
+CI build 245bd83: push #71 / PR #72 verdi; 154 PASS, 0 FAIL, 3 TODO.
+Verbale Edge in SPRINT2D5.md: tastiera, navigazione mobile, Mappa,
+provenienza e revoca positivi; chat segreta parziale per dialogo nativo
+che blocca il controllo remoto. Restano da verificare gli altri flussi.

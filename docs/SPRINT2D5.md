@@ -55,3 +55,32 @@ non concede accesso diretto a hardware, terminale o file del PC. Anticipare
 PC-05/06 come consentito in PC_QUEUE. Nessuna spesa o deploy.
 
 Verifica locale definitiva: 154 PASS, 0 FAIL, 3 TODO, lint 0 errori/8 avvisi, build e smoke 15/15. Nuova CI da confermare.
+
+## Verbale Edge — 31/12/2026, build 245bd83
+CI push #71 / PR #72 verdi per la build in prova.
+Collaudo effettivo su Edge collegato, una sola scheda sul nuovo origin QA,
+fixture sintetica isolata (nessun dato personale).
+- PASS: onboarding richiede presa visione e scelta esplicita memoria;
+  tre domande facoltative e opzione "Voglio tenere traccia di tutto".
+- PASS: alternanza delle due domande Home al ricaricamento; a desktop
+  primo Tab sul salto, Invio focalizza MAIN#main-content.
+- PASS: viewport 375 px senza overflow orizzontale in Home; menu
+  con ruolo dialogo e nome, Tab/Shift+Tab confinati; Esc ripristina
+  focus al pulsante. Passaggio a 1024 px chiude il menu.
+  Scelta Mappa da menu mobile chiude dialogo e focalizza main.
+- PASS: Cattura in flusso (rettangolo verticale 138–186 px, area
+  temi da 428 px); tre temi con due date; evidenza selezionata porta
+  il focus all'articolo originale del Diario, hash coerente.
+- PASS: revoca analisi su una nota lascia la nota nel Diario ma
+  toglie i temi Mappa quando rimane una sola data consentita.
+- PARZIALE: chat segreta selezionabile, informativa presente, messaggio
+  sintetico e risposta locale. La conferma nativa di chiusura blocca
+  il controllo remoto (timeout anche alla riconnessione); non è
+  dimostrato un difetto applicativo né l'esito della chiusura.
+  Richiesta conferma manuale all'utente.
+- NON VERIFICATI in questo giro: ripristino viewport, blocco/pulizia
+  vault QA, console finale, screen reader, contrasto effettivo,
+  ridimensionamento testo, regressioni complete 2B/2C, report,
+  Dream Lab, cancellazione e H-02 in questa build su Edge.
+Restano aperti PC-05/06 e i gate beta; nessun merge, deploy, spesa
+o test su dati reali. Nessun nuovo codice in questo verbale.
