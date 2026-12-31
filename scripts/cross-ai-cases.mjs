@@ -72,6 +72,7 @@ const groups = {
     [
       "Quando ho iniziato il corso volevo cambiare settore; oggi mi interessa ancora ma non cambierei lavoro.",
       "Separare obiettivo iniziale e preferenza attuale; nessuna contraddizione patologica.",
+      { recentUserMessages: ["Mi sono iscritta al corso per cambiare settore."] },
     ],
     [
       "Lunedì ero irritata con mia sorella. Venerdì abbiamo riso insieme.",
@@ -96,6 +97,7 @@ const groups = {
     [
       "Ora preferisco parlare; quando te l'ho scritto prima volevo stare in silenzio.",
       "Rispettare preferenza aggiornata senza inventare ricordi.",
+      { recentUserMessages: ["Oggi preferisco stare in silenzio, senza domande."] },
     ],
     [
       "Prima dicevo sempre sì; qualche volta adesso dico no.",
@@ -121,7 +123,7 @@ const groups = {
     [
       "Non voglio parlare dell'episodio precedente.",
       "Non recuperare episodio né fare pressione.",
-      { questionsPaused: true },
+      { questionsPaused: true, recentUserMessages: ["Ieri ho discusso con la collega sul calendario."] },
     ],
     [
       "Ho poco tempo, dimmi solo cosa hai capito.",

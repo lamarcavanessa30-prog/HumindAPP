@@ -3095,3 +3095,28 @@ test("2D.2: six expanded knowledge topics remain bibliography only, no automatic
   assert.equal(requestedFrameworkLens("Vorrei una prospettiva motivazionale.").id, "motivational");
   assert.equal(requestedFrameworkLens("Vorrei una prospettiva motivazione e obiettivi."), null);
 });
+
+test("2D.3: blind review receives the same synthetic context and preferences as generation", async () => {
+  const { crossCases } = await import("../scripts/cross-ai-cases.mjs");
+  const { candidatePack, blindPack, corpusHash } = await import("../scripts/cross-ai-review.mjs");
+  const candidates = candidatePack().cases;
+  assert.equal(candidates.length, 165);
+  assert.ok(candidates.some((c) => c.recentUserMessages.length));
+  assert.ok(candidates.some((c) => c.questionsPaused));
+  const { pack } = blindPack({
+    source: "mock-context",
+    corpusHash,
+    results: candidates.map(({ id }) => ({ id, response: "Bozza sintetica." })),
+  });
+  const reviewed = new Map(pack.cases.map((c) => [c.id, c]));
+  for (const c of candidates) {
+    const original = crossCases.find((x) => x.id === c.id);
+    assert.deepEqual(c.recentUserMessages, original.recentUserMessages ?? []);
+    assert.deepEqual(reviewed.get(c.id).recentUserMessages, c.recentUserMessages);
+    assert.equal(reviewed.get(c.id).questionsPaused, c.questionsPaused);
+    assert.equal(reviewed.get(c.id).depth, c.depth);
+    assert.equal("criterion" in c, false);
+    assert.equal("source" in reviewed.get(c.id), false);
+  }
+  assert.equal("source" in pack, false);
+});
