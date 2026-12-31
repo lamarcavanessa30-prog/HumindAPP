@@ -546,6 +546,121 @@ export const FRAMEWORK_KNOWLEDGE: FrameworkKnowledge[] = [
     },
     educationalOnly: true,
   },
+  {
+    id: "social-psychology",
+    name: "Psicologia sociale",
+    family: "Ricerca · solo informazione",
+    description:
+      "Studia come la presenza reale, immaginata o rappresentata di altre persone si intreccia con pensieri, vissuti e comportamenti.",
+    authors: [],
+    concepts: ["Influenza sociale", "Contesto di gruppo", "Relazioni"],
+    usage: "Conoscere prospettive sul contesto sociale senza interpretare i singoli rapporti.",
+    limits:
+      "Non inferire intenzioni altrui, pressione sociale o caratteristiche del gruppo a partire dal diario.",
+    sources: ["APA Dictionary · Social psychology"],
+    reference: {
+      title: "APA Dictionary · Social psychology",
+      url: "https://dictionary.apa.org/social-psychology",
+      checkedOn: "2026-12-31",
+    },
+    educationalOnly: true,
+  },
+  {
+    id: "cultural-psychology",
+    name: "Psicologia culturale",
+    family: "Ricerca · solo informazione",
+    description:
+      "Esplora i rapporti tra processi psicologici, pratiche culturali, relazioni e contesti sociali.",
+    authors: [],
+    concepts: ["Cultura e contesto", "Pratiche condivise", "Significati"],
+    usage: "Riconoscere la varietà delle prospettive senza supporre norme universali.",
+    limits:
+      "Nessuna attribuzione di credenze, appartenenza culturale, etnia o valori personali da indizi testuali.",
+    sources: ["APA Dictionary · Cultural psychology"],
+    reference: {
+      title: "APA Dictionary · Cultural psychology",
+      url: "https://dictionary.apa.org/cultural-psychology",
+      checkedOn: "2026-12-31",
+    },
+    educationalOnly: true,
+  },
+  {
+    id: "learning-strategies",
+    name: "Apprendimento e strategie",
+    family: "Ricerca · solo informazione",
+    description:
+      "Le strategie di apprendimento riguardano il modo di organizzare, associare e recuperare informazioni.",
+    authors: [],
+    concepts: ["Organizzazione delle informazioni", "Associazioni", "Recupero attivo"],
+    usage: "Conoscere esempi generali di strategie, senza prescrivere un metodo a una persona.",
+    limits:
+      "Non misurare intelligenza, capacità di apprendimento o disturbi specifici; nessun piano di riabilitazione.",
+    sources: ["APA Dictionary · Learning strategy"],
+    reference: {
+      title: "APA Dictionary · Learning strategy",
+      url: "https://dictionary.apa.org/learning-strategy",
+      checkedOn: "2026-12-31",
+    },
+    educationalOnly: true,
+  },
+  {
+    id: "motivation-research",
+    name: "Motivazione e obiettivi",
+    family: "Ricerca · solo informazione",
+    description:
+      "La ricerca sulla motivazione considera i fattori che orientano le azioni verso obiettivi, compresi interessi personali e influenze esterne.",
+    authors: [],
+    concepts: ["Motivazione intrinseca ed estrinseca", "Interessi", "Obiettivi"],
+    usage:
+      "Distinguere concetti generali di motivazione; non confondere con colloquio motivazionale.",
+    limits:
+      "Non dedurre motivi inconsci o mancanza di volontà; niente pressione, dipendenza o classificazioni.",
+    sources: ["APA Dictionary · Motivation"],
+    reference: {
+      title: "APA Dictionary · Motivation",
+      url: "https://dictionary.apa.org/motivation",
+      checkedOn: "2026-12-31",
+    },
+    educationalOnly: true,
+  },
+  {
+    id: "grief-loss",
+    name: "Lutto e perdita",
+    family: "Conoscenza · solo informazione",
+    description:
+      "Il lutto può accompagnare perdite significative; le esperienze e le modalità di espressione possono variare tra persone e contesti.",
+    authors: [],
+    concepts: ["Perdita significativa", "Vissuti individuali", "Espressione del lutto"],
+    usage: "Riferimento descrittivo, senza imporre un percorso o tempi prestabiliti.",
+    limits:
+      "Non valutare lutto complicato, stadi o tempi individuali; nessun intervento di trattamento, il gate H-02 resta indipendente.",
+    sources: ["APA Dictionary · Grief"],
+    reference: {
+      title: "APA Dictionary · Grief",
+      url: "https://dictionary.apa.org/grief",
+      checkedOn: "2026-12-31",
+    },
+    educationalOnly: true,
+  },
+  {
+    id: "neurodiversity",
+    name: "Neurodiversità e differenze individuali",
+    family: "Conoscenza · solo informazione",
+    description:
+      "La neurodiversità richiama la varietà dei modi in cui le persone pensano, percepiscono, comunicano e apprendono; contesti diversi possono incidere sull'esperienza.",
+    authors: [],
+    concepts: ["Differenze individuali", "Accessibilità", "Contesti"],
+    usage: "Conoscere la diversità delle esperienze senza attribuire identità o diagnosi.",
+    limits:
+      "Non individuare ADHD, autismo o altre condizioni, né inferire bisogni di supporto o profili personali.",
+    sources: ["APA · Supporting Neurodiverse Kids (materiale informativo sul concetto)"],
+    reference: {
+      title: "APA · Supporting Neurodiverse Kids (definizione descrittiva)",
+      url: "https://www.apa.org/pubs/magination/pdf/how-are-you-verity-flyer.pdf",
+      checkedOn: "2026-12-31",
+    },
+    educationalOnly: true,
+  },
 ];
 
 // Explicit requests only. A plain mention of a school is never evidence that

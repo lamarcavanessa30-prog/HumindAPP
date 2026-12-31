@@ -2281,12 +2281,12 @@ test("2C.4 alternating openings and chat prompts", async () => {
 
 test("knowledge v2: all catalogue ids are unique and added areas carry source provenance and limits", async () => {
   const { FRAMEWORK_KNOWLEDGE } = await import("../src/domain/frameworkKnowledge.ts");
-  assert.equal(FRAMEWORK_KNOWLEDGE.length, 27);
-  assert.equal(new Set(FRAMEWORK_KNOWLEDGE.map((x) => x.id)).size, 27);
+  assert.equal(FRAMEWORK_KNOWLEDGE.length, 33);
+  assert.equal(new Set(FRAMEWORK_KNOWLEDGE.map((x) => x.id)).size, 33);
   for (const x of FRAMEWORK_KNOWLEDGE.slice(11)) {
     assert.ok(x.family && x.reference && x.limits && x.concepts.length);
     assert.equal(new URL(x.reference.url).protocol, "https:");
-    assert.equal(x.reference.checkedOn, "2026-12-30");
+    assert.ok(["2026-12-30", "2026-12-31"].includes(x.reference.checkedOn));
   }
 });
 test("knowledge v2: affirmative lens requests resolve to one source, nothing from memory", async () => {
@@ -2862,4 +2862,236 @@ test("2B.6: pilot covers each eligible group with same fixed IDs, excludes safet
   assert.equal(r.results[0].status, "unavailable");
   assert.ok(Number.isInteger(r.results[0].elapsedMs) && r.results[0].elapsedMs >= 0);
   assert.equal(r.release, "NOT_AUTHORIZED");
+});
+
+test("2D: synthetic remote account boundary denies cross-account IDs, caller ownership and implicit sync", async () => {
+  const { createSyntheticAccountBoundary } = await import("./support/syntheticAccountBoundary.ts");
+  const now = 1000000;
+  const boundary = createSyntheticAccountBoundary({
+    accounts: ["A", "B"],
+    now: () => now,
+    sessions: [
+      { accountId: "A", token: "fixture-a", expiresAt: now + 1000, reauthenticatedAt: now },
+      { accountId: "B", token: "fixture-b", expiresAt: now + 1000, reauthenticatedAt: now },
+    ],
+  });
+  // Shape-only dummy bytes, not a cryptographic assertion.
+  const envelope = {
+    format: "account-vault-v1",
+    salt: btoa("a".repeat(16)),
+    nonce: btoa("a".repeat(12)),
+    ciphertext: btoa("a".repeat(32)),
+  };
+  const bEnvelope = { ...envelope, ciphertext: btoa("b".repeat(32)) };
+  const dispatch = boundary.dispatch;
+  const create = (vaultId, envelope) => ({ action: "create", generation: 2, vaultId, envelope });
+  assert.deepEqual(dispatch("unknown", { action: "status" }), {
+    ok: false,
+    code: "unauthenticated",
+  });
+  assert.deepEqual(dispatch("fixture-a", { ...create("same", envelope), generation: 1 }), {
+    ok: false,
+    code: "consent_required",
+  });
+  for (const token of ["fixture-a", "fixture-b"])
+    assert.equal(
+      dispatch(token, { action: "set-sync", enabled: true, generation: 1, confirmed: true })
+        .generation,
+      2,
+    );
+  assert.equal(
+    dispatch("fixture-a", { ...create("private-a", envelope), accountId: "B" }).code,
+    "invalid_request",
+  );
+  assert.equal(
+    dispatch("fixture-a", { ...create("private-a", envelope), ownerId: "B" }).code,
+    "invalid_request",
+  );
+  assert.equal(dispatch("fixture-a", create("private-a", envelope)).ok, true);
+  assert.equal(dispatch("fixture-a", create("same", envelope)).ok, true);
+  assert.equal(dispatch("fixture-b", create("same", bEnvelope)).ok, true);
+  const read = (vaultId) => ({ action: "read", generation: 2, vaultId });
+  assert.deepEqual(
+    dispatch("fixture-b", read("private-a")),
+    dispatch("fixture-b", read("not-existing")),
+  );
+  assert.equal(dispatch("fixture-b", read("private-a")).code, "not_found");
+  assert.equal(
+    dispatch("fixture-b", {
+      action: "replace",
+      generation: 2,
+      vaultId: "private-a",
+      revision: 1,
+      envelope: bEnvelope,
+    }).code,
+    "not_found",
+  );
+  assert.equal(
+    dispatch("fixture-b", {
+      action: "delete-vault",
+      generation: 2,
+      vaultId: "private-a",
+      revision: 1,
+      confirmed: true,
+    }).code,
+    "not_found",
+  );
+  assert.equal(dispatch("fixture-a", read("same")).envelope.ciphertext, envelope.ciphertext);
+  assert.equal(dispatch("fixture-b", read("same")).envelope.ciphertext, bEnvelope.ciphertext);
+  assert.deepEqual(dispatch("fixture-b", { action: "list", generation: 2 }).vaults, [
+    { vaultId: "same", revision: 1 },
+  ]);
+  const response = dispatch("fixture-a", read("same"));
+  response.envelope.ciphertext = bEnvelope.ciphertext;
+  assert.equal(dispatch("fixture-a", read("same")).envelope.ciphertext, envelope.ciphertext);
+});
+
+test("2D: stale revisions, deleted vault IDs, revocation and account deletion cannot resurrect data", async () => {
+  const { createSyntheticAccountBoundary } = await import("./support/syntheticAccountBoundary.ts");
+  let now = 1000000;
+  const expiry = now + 1000000;
+  const { dispatch } = createSyntheticAccountBoundary({
+    accounts: ["A", "B"],
+    now: () => now,
+    sessions: [
+      { accountId: "A", token: "a1", expiresAt: expiry, reauthenticatedAt: now },
+      { accountId: "A", token: "a2", expiresAt: expiry, reauthenticatedAt: now },
+      { accountId: "A", token: "a3", expiresAt: expiry, reauthenticatedAt: now },
+      { accountId: "B", token: "b1", expiresAt: expiry, reauthenticatedAt: now },
+    ],
+  });
+  const envelope = {
+    format: "account-vault-v1",
+    salt: btoa("a".repeat(16)),
+    nonce: btoa("a".repeat(12)),
+    ciphertext: btoa("a".repeat(32)),
+  };
+  const enable = { action: "set-sync", enabled: true, generation: 1, confirmed: true };
+  for (const token of ["a1", "b1"]) assert.equal(dispatch(token, enable).generation, 2);
+  const create = { action: "create", generation: 2, vaultId: "shared-id", envelope };
+  assert.equal(dispatch("a1", create).ok, true);
+  assert.equal(dispatch("b1", create).ok, true);
+  const replace = { action: "replace", generation: 2, vaultId: "shared-id", revision: 1, envelope };
+  assert.equal(dispatch("a1", replace).revision, 2);
+  assert.equal(dispatch("a2", replace).code, "conflict");
+  assert.equal(
+    dispatch("a2", {
+      action: "delete-vault",
+      generation: 2,
+      vaultId: "shared-id",
+      revision: 1,
+      confirmed: true,
+    }).code,
+    "conflict",
+  );
+  assert.equal(
+    dispatch("a1", {
+      action: "delete-vault",
+      generation: 2,
+      vaultId: "shared-id",
+      revision: 2,
+      confirmed: true,
+    }).ok,
+    true,
+  );
+  assert.equal(dispatch("a2", create).code, "conflict");
+  assert.equal(dispatch("a1", { ...create, vaultId: "second" }).ok, true);
+  assert.equal(
+    dispatch("a1", { action: "set-sync", enabled: false, generation: 2, confirmed: true })
+      .generation,
+    3,
+  );
+  assert.equal(dispatch("a2", { ...create, vaultId: "third" }).code, "conflict");
+  assert.equal(dispatch("a2", { action: "list", generation: 3 }).code, "consent_required");
+  assert.equal(dispatch("a2", { ...enable, generation: 3 }).generation, 4);
+  assert.deepEqual(dispatch("a1", { action: "list", generation: 4 }).vaults, []);
+  assert.equal(dispatch("a2", create).code, "conflict");
+  assert.equal(dispatch("a1", { ...create, generation: 4 }).ok, true);
+  assert.equal(dispatch("a3", { action: "logout" }).ok, true);
+  assert.equal(dispatch("a3", { action: "status" }).code, "unauthenticated");
+  assert.equal(dispatch("a2", { action: "status" }).ok, true);
+  assert.equal(
+    dispatch("a1", { action: "delete-account", confirmed: false }).code,
+    "invalid_request",
+  );
+  assert.equal(dispatch("a1", { action: "delete-account", confirmed: true }).ok, true);
+  assert.equal(dispatch("a1", { action: "status" }).code, "unauthenticated");
+  assert.equal(
+    dispatch("a2", { action: "read", generation: 4, vaultId: "shared-id" }).code,
+    "unauthenticated",
+  );
+  assert.equal(dispatch("b1", { action: "read", generation: 2, vaultId: "shared-id" }).ok, true);
+  now = expiry;
+  assert.equal(dispatch("b1", { action: "status" }).code, "unauthenticated");
+});
+
+test("2D: remote boundary rejects malformed envelope, unsupported fields and stale reauthentication", async () => {
+  const { parseSyncCommand, parseRemoteEnvelope } =
+    await import("../src/domain/accountSyncContract.ts");
+  const { createSyntheticAccountBoundary } = await import("./support/syntheticAccountBoundary.ts");
+  const envelope = {
+    format: "account-vault-v1",
+    salt: btoa("a".repeat(16)),
+    nonce: btoa("a".repeat(12)),
+    ciphertext: btoa("a".repeat(32)),
+  };
+  assert.ok(parseRemoteEnvelope(envelope));
+  for (const invalid of [
+    { ...envelope, plaintext: "secret" },
+    { ...envelope, nonce: "AAA=" },
+    { ...envelope, ciphertext: "not base64" },
+    { ...envelope, format: "local-v1" },
+    { ...envelope, ciphertext: btoa("x".repeat(2 * 1024 * 1024 + 1)) },
+  ])
+    assert.equal(parseRemoteEnvelope(invalid), null);
+  for (const invalid of [
+    { action: "list", generation: 2, ownerId: "B" },
+    { action: "read", generation: 1, vaultId: "../B" },
+    { action: "list", generation: NaN },
+    { action: "set-sync", enabled: true, generation: 1, confirmed: 1 },
+    { action: "admin-export" },
+    { action: "create", generation: 2, vaultId: "a", envelope: { text: "confidential" } },
+  ])
+    assert.equal(parseSyncCommand(invalid), null);
+  const now = 1000000;
+  const { dispatch } = createSyntheticAccountBoundary({
+    accounts: ["A"],
+    now: () => now,
+    sessions: [
+      { accountId: "A", token: "stale", expiresAt: now + 1000, reauthenticatedAt: now - 600000 },
+      { accountId: "A", token: "fresh", expiresAt: now + 1000, reauthenticatedAt: now },
+    ],
+  });
+  const enable = { action: "set-sync", enabled: true, generation: 1, confirmed: true };
+  assert.equal(dispatch("stale", enable).code, "reauth_required");
+  assert.equal(
+    dispatch("stale", { action: "delete-account", confirmed: true }).code,
+    "reauth_required",
+  );
+  assert.equal(dispatch("fresh", enable).ok, true);
+  assert.equal(
+    dispatch("stale", { action: "set-sync", enabled: false, generation: 2, confirmed: true }).ok,
+    true,
+  );
+});
+
+test("2D.2: six expanded knowledge topics remain bibliography only, no automatic lens", async () => {
+  const { FRAMEWORK_KNOWLEDGE, requestedFrameworkLens } =
+    await import("../src/domain/frameworkKnowledge.ts");
+  const names = [
+    "social-psychology",
+    "cultural-psychology",
+    "learning-strategies",
+    "motivation-research",
+    "grief-loss",
+    "neurodiversity",
+  ];
+  for (const id of names) {
+    const x = FRAMEWORK_KNOWLEDGE.find((x) => x.id === id);
+    assert.ok(x && x.educationalOnly === true && x.reference && x.limits);
+    assert.equal(x.reference.checkedOn, "2026-12-31");
+    assert.equal(requestedFrameworkLens("Vorrei una prospettiva " + x.name + "."), null, x.id);
+  }
+  assert.equal(requestedFrameworkLens("Vorrei una prospettiva motivazionale.").id, "motivational");
+  assert.equal(requestedFrameworkLens("Vorrei una prospettiva motivazione e obiettivi."), null);
 });
