@@ -3770,3 +3770,123 @@ test("2D.7: durable encrypted snapshots survive restart while tenant, revision a
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("2D.8: QA auth transport is locked by default and requires provider identity plus live session", async () => {
+  const { accountSessionCheck } = await import("../src/lib/accountSession.server.ts");
+  const a = "00000000-0000-4000-8000-000000000001";
+  const b = "00000000-0000-4000-8000-000000000002";
+  const env = {
+    HUMIND_ACCOUNT_SESSION_CHECK: "qa-only",
+    HUMIND_QA_SUPABASE_REF: "abcdefghijklmnopqrst",
+    HUMIND_QA_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_fixture123456789",
+    HUMIND_QA_ACCOUNT_IDS: a + "," + b,
+  };
+  const token = "Bearer fixture.token.signature";
+  const request = (options = {}) =>
+    new Request("https://humind.invalid/api/account/session-check", {
+      method: "POST",
+      headers: { authorization: token, origin: "https://humind.invalid" },
+      ...options,
+    });
+  const result = (value, status = 200) => Response.json(value, { status });
+  const scenarios = [
+    {
+      responses: [result({ id: a, is_anonymous: false }), result({ accountId: a })],
+      status: 200,
+      calls: 2,
+    },
+    { responses: [result({ id: a, is_anonymous: true })], status: 401, calls: 1 },
+    {
+      responses: [result({ id: "00000000-0000-4000-8000-000000000003", is_anonymous: false })],
+      status: 401,
+      calls: 1,
+    },
+    { responses: [result({ id: a })], status: 401, calls: 1 },
+    { responses: [result({}, 401)], status: 401, calls: 1 },
+    { responses: [result({}, 429)], status: 503, calls: 1 },
+    { responses: [result({ id: a, is_anonymous: false }), result(null)], status: 401, calls: 2 },
+    {
+      responses: [result({ id: a, is_anonymous: false }), result({ accountId: b })],
+      status: 401,
+      calls: 2,
+    },
+    {
+      responses: [result({ id: a, is_anonymous: false }), result({ accountId: a, extra: true })],
+      status: 401,
+      calls: 2,
+    },
+    { responses: [result({ id: a, is_anonymous: false }), result({}, 403)], status: 401, calls: 2 },
+    { responses: [result({ id: a, is_anonymous: false }), result({}, 404)], status: 503, calls: 2 },
+    {
+      responses: [result({ id: a, is_anonymous: false, extra: "x".repeat(70000) })],
+      status: 401,
+      calls: 1,
+    },
+  ];
+  let forbiddenCalls = 0;
+  const forbidden = async () => {
+    forbiddenCalls++;
+    throw Error("Unexpected network call");
+  };
+  for (const badEnv of [
+    {},
+    { ...env, HUMIND_QA_SUPABASE_REF: "evil.com/path" },
+    { ...env, HUMIND_QA_SUPABASE_PUBLISHABLE_KEY: "sb_secret_fixture" },
+    { ...env, HUMIND_QA_ACCOUNT_IDS: a + "," + a },
+  ]) {
+    assert.equal((await accountSessionCheck(request(), badEnv, forbidden)).status, 503);
+  }
+  assert.equal((await accountSessionCheck(request({ method: "GET" }), env, forbidden)).status, 405);
+  assert.equal(
+    (
+      await accountSessionCheck(
+        request({ headers: { authorization: token, origin: "https://other.invalid" } }),
+        env,
+        forbidden,
+      )
+    ).status,
+    403,
+  );
+  assert.equal((await accountSessionCheck(request({ body: "{}" }), env, forbidden)).status, 400);
+  assert.equal((await accountSessionCheck(request({ headers: {} }), env, forbidden)).status, 401);
+  assert.equal(forbiddenCalls, 0);
+  for (const scenario of scenarios) {
+    let calls = 0;
+    const mock = async (url, init) => {
+      assert.equal(
+        url,
+        "https://abcdefghijklmnopqrst.supabase.co" +
+          (calls === 0 ? "/auth/v1/user" : "/rest/v1/rpc/humind_qa_session_identity"),
+      );
+      assert.equal(init.redirect, "error");
+      assert.equal(init.cache, "no-store");
+      assert.equal(init.headers.authorization, token);
+      assert.equal(init.headers.apikey, env.HUMIND_QA_SUPABASE_PUBLISHABLE_KEY);
+      assert.equal(init.method, calls === 0 ? "GET" : "POST");
+      assert.equal(init.body, calls === 0 ? undefined : "{}");
+      return scenario.responses[calls++];
+    };
+    const response = await accountSessionCheck(request(), env, mock);
+    assert.equal(response.status, scenario.status);
+    assert.equal(calls, scenario.calls);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.deepEqual(await response.json(), { authenticated: scenario.status === 200 });
+  }
+  const offline = await accountSessionCheck(request(), env, async () => {
+    throw Error("offline");
+  });
+  assert.equal(offline.status, 503);
+  const controller = new AbortController();
+  let calls = 0;
+  const aborted = await accountSessionCheck(
+    request({ signal: controller.signal }),
+    env,
+    async () => {
+      calls++;
+      controller.abort();
+      return result({ id: a, is_anonymous: false });
+    },
+  );
+  assert.notEqual(aborted.status, 200);
+  assert.equal(calls, 1);
+});

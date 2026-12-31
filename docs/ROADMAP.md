@@ -113,3 +113,5 @@ Solo dopo ricavi: investire nel rafforzamento del prodotto e revisioni cliniche 
 **Aggiornamento operativo — 2D.6:** [segnalazione risposte AI](SPRINT2D6.md): contratto minimizzato e componente predisposto, nessun backend né invio attivo, chat segreta esclusa. Gate privacy/moderazione/Play e QA browser ancora aperti. Nessun cambiamento pilot/cloud o H-02.
 
 - **Sprint 2D.7 — persistenza account/vault:** prova offline con cifratura autenticata e database SQLite durevole su fixture; integrazione cloud e identità reale ancora da autorizzare e collaudare. Vedi [SPRINT2D7.md](SPRINT2D7.md).
+
+**Aggiornamento operativo 01/01 — 2D.8:** [collegamento autenticazione cloud QA](SPRINT2D8.md): candidato Supabase dedicato; route disabilitata, doppia verifica identity/sessione live, SQL candidato non applicato, test mock. Organizzazione aziendale esistente intatta, nuova organizzazione personale necessaria; niente spese o deploy. Gate account, H-02 e beta invariati.

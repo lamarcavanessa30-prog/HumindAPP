@@ -52,6 +52,13 @@ for (const visual of ["filo", "seta", "nodi"]) {
   assert.ok((await response.arrayBuffer()).byteLength > 1000);
   console.log(`PASS local visual asset: ${visual}`);
 }
+const gated = await worker.fetch(
+  new Request(`${origin}/api/account/session-check`, { method: "POST" }),
+);
+assert.equal(gated.status, 503, "Unconfigured account session check must be unavailable");
+assert.deepEqual(await gated.json(), { authenticated: false });
+assert.equal(gated.headers.get("cache-control"), "no-store");
+console.log("PASS account session check disabled by default");
 console.log(
-  "15/15 compiled-worker smoke checks passed (local Node simulation, not Cloudflare runtime).",
+  "16/16 compiled-worker smoke checks passed (local Node simulation, not Cloudflare runtime).",
 );
