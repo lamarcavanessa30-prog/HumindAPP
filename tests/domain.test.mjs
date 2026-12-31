@@ -3611,3 +3611,162 @@ test("pre-beta feedback: explicit report, minimization, secret/safety/stale gate
   controller.abort();
   assert.equal((await pending).status, "unconfirmed");
 });
+
+test("2D.7: durable encrypted snapshots survive restart while tenant, revision and revocation boundaries hold", async () => {
+  const { mkdtempSync, rmSync, readFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { openDurableAccountBoundary } = await import("./support/durableAccountBoundary.mjs");
+  const { sealRemoteSnapshot, openRemoteSnapshot } =
+    await import("../src/domain/remoteVaultCrypto.ts");
+  const dir = mkdtempSync(join(tmpdir(), "humind-synthetic-db-"));
+  const file = join(dir, "test.sqlite");
+  let now = 1000000,
+    a,
+    b;
+  const phrase = "fixture-only-long-passphrase";
+  const alpha = { accountId: "fixture_A", vaultId: "shared", generation: 2, revision: 1 };
+  const beta = { ...alpha, accountId: "fixture_B" };
+  const plaintext = new TextEncoder().encode("Fixture sintetica segnaposto non personale A");
+  const seal = (binding, data = plaintext) =>
+    sealRemoteSnapshot({ binding, passphrase: phrase, plaintext: data });
+  const unlock = (binding, envelope, passphrase = phrase) =>
+    openRemoteSnapshot({ binding, envelope, passphrase });
+  try {
+    const ea = await seal(alpha),
+      eb = await seal(beta, new TextEncoder().encode("Synthetic B"));
+    const ea2 = await seal({ ...alpha, revision: 2 });
+    const privateEnvelope = await seal({ ...alpha, vaultId: "private" });
+    assert.notEqual(ea.nonce, ea2.nonce);
+    assert.notEqual(ea.salt, ea2.salt);
+    assert.deepEqual(await unlock(alpha, ea), plaintext);
+    for (const binding of [
+      beta,
+      { ...alpha, vaultId: "other" },
+      { ...alpha, generation: 3 },
+      { ...alpha, revision: 2 },
+    ])
+      await assert.rejects(unlock(binding, ea));
+    await assert.rejects(unlock(alpha, ea, "wrong-fixture-password"));
+    const tampered = Uint8Array.from(atob(ea.ciphertext), (c) => c.charCodeAt(0));
+    tampered[0] ^= 1;
+    await assert.rejects(
+      unlock(alpha, { ...ea, ciphertext: btoa(String.fromCharCode(...tampered)) }),
+    );
+    a = openDurableAccountBoundary(file, () => now);
+    a.seed({
+      accounts: ["fixture_A", "fixture_B"],
+      sessions: ["A", "A2", "B", "Stale", "Expired", "Logout"].map((s) => ({
+        accountId: s === "B" ? "fixture_B" : "fixture_A",
+        token: "fixture_" + s,
+        expiresAt: s === "Expired" ? now : now + 1000000,
+        reauthenticatedAt: s === "Stale" ? now - 300001 : now,
+      })),
+    });
+    b = openDurableAccountBoundary(file, () => now);
+    const enable = { action: "set-sync", enabled: true, generation: 1, confirmed: true };
+    const create = { action: "create", generation: 2, vaultId: "shared", envelope: ea };
+    const read = { action: "read", generation: 2, vaultId: "shared" };
+    assert.equal(a.dispatch("fixture_A", { ...create, generation: 1 }).code, "consent_required");
+    assert.equal(a.dispatch("fixture_Stale", enable).code, "reauth_required");
+    assert.equal(b.dispatch("fixture_Expired", { action: "status" }).code, "unauthenticated");
+    assert.equal(a.dispatch("fixture_Logout", { action: "logout" }).ok, true);
+    assert.equal(b.dispatch("fixture_Logout", { action: "status" }).code, "unauthenticated");
+    assert.equal(a.dispatch("fixture_A", enable).generation, 2);
+    assert.equal(b.dispatch("fixture_B", enable).generation, 2);
+    assert.equal(
+      a.dispatch("fixture_A", { ...create, accountId: "fixture_B" }).code,
+      "invalid_request",
+    );
+    assert.equal(a.dispatch("fixture_A", create).ok, true);
+    assert.equal(b.dispatch("fixture_B", read).code, "not_found");
+    assert.equal(b.dispatch("fixture_B", { ...create, envelope: eb }).ok, true);
+    assert.equal(
+      a.dispatch("fixture_A", { ...create, vaultId: "private", envelope: privateEnvelope }).ok,
+      true,
+    );
+    assert.deepEqual(
+      b.dispatch("fixture_B", { ...read, vaultId: "private" }),
+      b.dispatch("fixture_B", { ...read, vaultId: "missing" }),
+    );
+    assert.deepEqual(
+      await unlock(beta, b.dispatch("fixture_B", read).envelope),
+      new TextEncoder().encode("Synthetic B"),
+    );
+    assert.deepEqual(await unlock(alpha, a.dispatch("fixture_A", read).envelope), plaintext);
+    assert.equal(
+      a.dispatch("fixture_A", {
+        action: "replace",
+        generation: 2,
+        vaultId: "shared",
+        revision: 1,
+        envelope: ea2,
+      }).revision,
+      2,
+    );
+    assert.equal(
+      b.dispatch("fixture_A2", {
+        action: "replace",
+        generation: 2,
+        vaultId: "shared",
+        revision: 1,
+        envelope: ea,
+      }).code,
+      "conflict",
+    );
+    a.close();
+    a = undefined;
+    b.close();
+    b = undefined;
+    assert.equal(readFileSync(file).includes(Buffer.from(plaintext)), false);
+    assert.equal(readFileSync(file).includes(Buffer.from(phrase)), false);
+    a = openDurableAccountBoundary(file, () => now);
+    b = openDurableAccountBoundary(file, () => now);
+    assert.deepEqual(
+      await unlock({ ...alpha, revision: 2 }, a.dispatch("fixture_A", read).envelope),
+      plaintext,
+    );
+    assert.equal(
+      a.dispatch("fixture_A", {
+        action: "delete-vault",
+        generation: 2,
+        vaultId: "shared",
+        revision: 2,
+        confirmed: true,
+      }).ok,
+      true,
+    );
+    assert.equal(b.dispatch("fixture_A2", create).code, "conflict");
+    assert.equal(
+      a.dispatch("fixture_A", {
+        action: "set-sync",
+        enabled: false,
+        generation: 2,
+        confirmed: true,
+      }).generation,
+      3,
+    );
+    assert.equal(b.dispatch("fixture_A2", read).code, "conflict");
+    assert.equal(b.dispatch("fixture_A2", { ...read, generation: 3 }).code, "consent_required");
+    assert.equal(a.dispatch("fixture_A", { ...enable, generation: 3 }).generation, 4);
+    assert.deepEqual(b.dispatch("fixture_A2", { action: "list", generation: 4 }).vaults, []);
+    assert.equal(
+      a.dispatch("fixture_Stale", { action: "delete-account", confirmed: true }).code,
+      "reauth_required",
+    );
+    assert.equal(a.dispatch("fixture_A", { action: "delete-account", confirmed: true }).ok, true);
+    assert.equal(b.dispatch("fixture_A2", { action: "status" }).code, "unauthenticated");
+    assert.equal(b.dispatch("fixture_B", read).ok, true);
+    a.close();
+    a = undefined;
+    b.close();
+    b = undefined;
+    a = openDurableAccountBoundary(file, () => now);
+    assert.equal(a.dispatch("fixture_A", { action: "status" }).code, "unauthenticated");
+    assert.equal(a.dispatch("fixture_B", read).ok, true);
+  } finally {
+    a?.close();
+    b?.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

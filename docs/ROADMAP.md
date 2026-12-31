@@ -111,3 +111,5 @@ Solo dopo ricavi: investire nel rafforzamento del prodotto e revisioni cliniche 
 **Aggiornamento operativo 31/12 — 2B.8:** [intake e benchmark bilanciato](SPRINT2B8.md) offline, per verificare report R3-A e confronto cieco con baseline per ID corrispondenti. Piano 33 batch × 5 sintetici, non autorizza chiamate. Pilot corrente invariato, H-02 e beta non chiusi.
 
 **Aggiornamento operativo — 2D.6:** [segnalazione risposte AI](SPRINT2D6.md): contratto minimizzato e componente predisposto, nessun backend né invio attivo, chat segreta esclusa. Gate privacy/moderazione/Play e QA browser ancora aperti. Nessun cambiamento pilot/cloud o H-02.
+
+- **Sprint 2D.7 — persistenza account/vault:** prova offline con cifratura autenticata e database SQLite durevole su fixture; integrazione cloud e identità reale ancora da autorizzare e collaudare. Vedi [SPRINT2D7.md](SPRINT2D7.md).
